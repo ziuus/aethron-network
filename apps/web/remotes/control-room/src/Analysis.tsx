@@ -4,14 +4,14 @@ import {BarChart,ScatterChart,SankeyChart} from 'echarts/charts';
 import {GridComponent,TooltipComponent,DataZoomComponent,LegendComponent,MarkAreaComponent,ToolboxComponent} from 'echarts/components';
 import {CanvasRenderer} from 'echarts/renderers';
 import type {NetworkSnapshot,RecoveryPlan,Requirement,Shipment} from '@sc/contracts';
-import {allocation,stock,utc} from './model';
+import {allocation,stock,utc} from '@sc/ui';
 use([CanvasRenderer,BarChart,ScatterChart,SankeyChart,GridComponent,TooltipComponent,DataZoomComponent,LegendComponent,MarkAreaComponent,ToolboxComponent]);
 type Props={s:NetworkSnapshot;plan?:RecoveryPlan;req:Requirement;sh?:Shipment;panel:string;dark:boolean;pick:(id:string)=>void;focus:(id:string)=>void};
-const orange='#ed752a',green='#169669',red='#df4949',grey='#8796aa';
+const orange='#e78344',green='#499777',red='#d76052',grey='#999994';
 function Chart({options,dark,click}:{options:EChartsCoreOption;dark:boolean;click?:(name:string)=>void}){
 const ref=useRef<HTMLDivElement>(null);
 useEffect(()=>{const el=ref.current!;const chart=init(el);const observer=new ResizeObserver(()=>chart.resize());observer.observe(el);
-chart.setOption({animation:!matchMedia('(prefers-reduced-motion: reduce)').matches,animationDuration:280,textStyle:{fontFamily:'system-ui',color:dark?'#d5dbe5':'#435064'},color:[green,orange,grey,red],tooltip:{trigger:'item',renderMode:'richText',confine:true},toolbox:{feature:{saveAsImage:{title:'Export PNG',backgroundColor:dark?'#191e25':'white'}}},grid:{left:60,right:32,top:52,bottom:66},...options});
+chart.setOption({animation:!matchMedia('(prefers-reduced-motion: reduce)').matches,animationDuration:180,textStyle:{fontFamily:'system-ui',color:dark?'#dadad5':'#435064'},color:[green,orange,grey,red],tooltip:{trigger:'item',renderMode:'richText',confine:true},toolbox:{feature:{saveAsImage:{title:'Export PNG',backgroundColor:dark?'#1b1b1a':'white'}}},grid:{left:60,right:32,top:52,bottom:66},...options});
 chart.on('click',e=>click?.(e.name));return()=>{observer.disconnect();chart.dispose()}},[options,dark,click]);
 return <div ref={ref} style={{height:345,width:'100%'}}/>
 }
@@ -19,7 +19,7 @@ export default function Analysis({s,plan,sh,req,panel,dark,pick,focus}:Props){
 const [sku,setSku]=useState(''),[inspect,show]=useState('');
 const data=stock(s);
 const stages=allocation(req,plan);
-const axis={axisLabel:{color:dark?'#bdc8d9':'#465467'},splitLine:{lineStyle:{color:dark?'#313b49':'#e5e9ee'}}};
+const axis={axisLabel:{color:dark?'#b9b9b3':'#465467'},splitLine:{lineStyle:{color:dark?'#343431':'#ebeae6'}}};
 if(panel==='Temperature'){
  if(!sh)return <p>No shipment selected</p>;
  const samples=s.readings?.[sh.id]??[],products=s.products.filter(p=>sh.cargo.some(c=>c.productId===p.id)),p=products.find(p=>p.id===sku)??products[0];
@@ -50,7 +50,7 @@ if(panel==='Flow'){
  add('Unallocated',req.id,stages.uncovered,grey);
  const names=[...new Set(links.flatMap(l=>[l.source,l.target]))];
  return <><h3>{req.customer} · {req.qtyRequested} {req.productId}</h3><p>{stages.verified} verified · {stages.proposed} in selected option · {stages.outstanding} outstanding</p>
- <Chart dark={dark} click={n=>{show(n);if(s.locations.some(l=>l.id===n))focus(n)}} options={{series:[{type:'sankey',left:12,right:92,top:50,bottom:30,nodeWidth:10,nodeGap:28,label:{color:axis.axisLabel.color},data:names.map(name=>({name,itemStyle:{color:links.find(l=>l.source===name)?.lineStyle.color??grey}})),links,lineStyle:{opacity:.32,curveness:.5},emphasis:{focus:'adjacency'}}]}}/>
+ <Chart dark={dark} click={n=>{show(n);if(s.locations.some(l=>l.id===n))focus(n)}} options={{series:[{type:'sankey',animation:false,left:12,right:92,top:50,bottom:30,nodeWidth:10,nodeGap:28,label:{color:axis.axisLabel.color},data:names.map(name=>({name,itemStyle:{color:links.find(l=>l.source===name)?.lineStyle.color??grey}})),links,lineStyle:{opacity:.32,curveness:.5},emphasis:{focus:'adjacency'}}]}}/>
  {inspect&&<p>{inspect}</p>}{links.map((l,i)=><p key={i}>{l.source} → {l.target} · {l.value}</p>)}
  {s.shipments.filter(x=>x.qualityHold).flatMap(x=>x.cargo.filter(c=>c.productId===req.productId).map(c=><p key={x.id+c.batchId}>{x.id} · {c.qty-c.verifiedQty} held · Excluded from service</p>))}</>
 }

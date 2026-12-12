@@ -1,3 +1,4 @@
+import {NetworkScreen} from './screens/NetworkScreen';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { LoginResponse, NetworkSnapshot, RecoveryPlan } from '@sc/contracts';
@@ -205,7 +206,7 @@ export function AppShell({ apiBase,studio,tools }: { apiBase: string;studio?:(s:
     { key: 'plans', label: 'Recovery' },
     { key: 'alerts', label: 'Alerts' },
   ];
-  if(studio) tabs.splice(3,0,{key:'studio',label:'Explore'});
+  if(studio||Platform.OS!=='web') tabs.splice(3,0,{key:'studio',label:'Explore'});
   if (session.user.permissions.includes('simulator:run')) tabs.push({ key: 'simulation', label: 'Demo' });
   const navigation = (
     <Row style={{ gap: compact ? 3 : 6 }}>
@@ -266,7 +267,7 @@ export function AppShell({ apiBase,studio,tools }: { apiBase: string;studio?:(s:
             <T variant="label">Synchronising ledger</T>
             <T variant="small">Loading…</T>
           </View>
-        ) : tab==='studio' && studio ? studio(snapshot,id=>{setFocusPlanId(id);setTab('plans')}) : tab === 'overview' ? (
+        ) : tab==='studio' ? (studio ? studio(snapshot,id=>{setFocusPlanId(id);setTab('plans')}) : <NetworkScreen s={snapshot} open={id=>{setFocusPlanId(id);setTab('plans')}}/>) : tab === 'overview' ? (
           <OverviewScreen
             snapshot={snapshot}
             busy={cycleBusy}

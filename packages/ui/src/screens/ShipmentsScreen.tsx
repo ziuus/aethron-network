@@ -39,16 +39,16 @@ export function ShipmentsScreen({ snapshot }: { snapshot: NetworkSnapshot }) {
         gap: spacing['2xl'],
         padding: wide ? spacing['3xl'] : spacing.xl,
         paddingBottom: spacing['5xl'],
-        maxWidth: 1280,
+        width:'100%',maxWidth: 1200,
         alignSelf: 'center',
         backgroundColor: colors.bg,
       }}
     >
       {/* Header */}
       <View style={{ gap: spacing.sm }}>
-        <H1 style={{ fontSize: wide ? 36 : 28 }}>Fleet & Shipments</H1>
+        <H1 style={{ fontSize: wide ? 36 : 28 }}>Shipments</H1>
         <Body style={{ color: colors.textMuted }}>
-          Real-time tracking and cold-chain monitoring
+          Simulation · {clockTime(snapshot.now)}
         </Body>
       </View>
 
@@ -91,7 +91,7 @@ export function ShipmentsScreen({ snapshot }: { snapshot: NetworkSnapshot }) {
               variant={filter === id ? 'elevated' : 'flat'}
               padding="md"
               style={{
-                borderWidth: 2,
+                borderWidth: 0,
                 borderColor: filter === id ? colors.orange500 : 'transparent',
                 backgroundColor: filter === id ? colors.orange50 : colors.panel,
               }}
@@ -122,7 +122,8 @@ export function ShipmentsScreen({ snapshot }: { snapshot: NetworkSnapshot }) {
 }
 
 function ShipmentCard({ shipment, snapshot, wide }: { shipment: Shipment; snapshot: NetworkSnapshot; wide: boolean }) {
-  const product = snapshot.products.find((p) => shipment.cargo.some((c) => c.productId === p.id));
+  const products = snapshot.products.filter((p) => shipment.cargo.some((c) => c.productId === p.id));
+  const product=products.length?{tempMinC:Math.max(...products.map(p=>p.tempMinC)),tempMaxC:Math.min(...products.map(p=>p.tempMaxC))}:undefined;
   const breach = temperatureBreach(shipment, snapshot);
   const departed = new Date(shipment.departAt).getTime();
   const eta = new Date(shipment.etaAt).getTime();
@@ -139,9 +140,9 @@ function ShipmentCard({ shipment, snapshot, wide }: { shipment: Shipment; snapsh
       variant="elevated"
       padding="lg"
       style={{
-        width: wide && snapshot.shipments.length>1 ? '49%' : '100%',
+        width: wide && snapshot.shipments.length>1 ? '48%' : '100%',
         gap: spacing.md,
-        borderLeftWidth: 3,
+        borderLeftWidth: 1,
         borderLeftColor: breach ? colors.error :
                         shipment.status === 'delayed' ? colors.warning :
                         shipment.qualityHold ? colors.warning : colors.success,
@@ -179,7 +180,7 @@ function ShipmentCard({ shipment, snapshot, wide }: { shipment: Shipment; snapsh
               alignItems: 'center',
               backgroundColor: tempStatus === 'critical' ? colors.errorBg :
                              tempStatus === 'warning' ? colors.warningBg : colors.successBg,
-              borderWidth: 2,
+              borderWidth: 0,
               borderColor: tempStatus === 'critical' ? colors.error :
                           tempStatus === 'warning' ? colors.warning : colors.success,
             }}

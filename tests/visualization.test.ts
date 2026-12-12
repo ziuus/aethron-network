@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest';
 import {demoSnapshot} from '@sc/domain';
-import {trail,stock,allocation} from '../apps/web/remotes/control-room/src/model';
+import {trail,stock,allocation} from '../packages/ui/src/visual';
 it('plots recorded positions in longitude first order and omits missing coordinates',()=>{
  const s=demoSnapshot();
  s.readings={'SH-1':[{observedAt:s.now,tempC:4},{observedAt:s.now,tempC:5,lon:76,lat:10}]};
@@ -16,4 +16,12 @@ it('reconciles free, reserved, committed and blocked quantities',()=>{
 it('separates hypothetical service from a partial receipt',()=>{
  const r={...demoSnapshot().requirements[0],servedQty:48,qtyRequested:120};
  expect(allocation(r)).toEqual({verified:48,outstanding:72,proposed:0,uncovered:72});
+});
+import {parseRoad,routeUrl} from '../apps/web/remotes/control-room/src/routing';
+it('keeps OSRM behind an explicit same-origin proxy and rejects unusable geometry',()=>{
+ const a:[number,number]=[76,10],b:[number,number]=[77,10];
+ expect(()=>routeUrl('https://third.invalid','https://local.test',a,b)).toThrow();
+ expect(routeUrl('/routing','https://local.test',a,b)).toContain('/routing/route/v1/driving/76,10;77,10');
+ expect(()=>parseRoad({routes:[]})).toThrow();
+ expect(parseRoad({routes:[{distance:15200,duration:601,geometry:{coordinates:[a,b]}}]})).toMatchObject({km:15.2,minutes:11});
 });

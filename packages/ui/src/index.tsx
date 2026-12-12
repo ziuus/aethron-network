@@ -15,3 +15,4 @@ export { Button as LegacyButton, Badge as LegacyBadge } from './components';
 
 // Premium Design System (primary interface)
 export * from './design-system';
+export * from './visual';

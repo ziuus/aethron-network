@@ -4,7 +4,7 @@ const Analysis=lazy(()=>import('./Analysis'));
 import {useState,useEffect,useRef} from 'react';
 import type {NetworkSnapshot} from '@sc/contracts';
 import Geo from './Geo';
-import {utc} from './model';
+import {utc} from '@sc/ui';
 
 export default function Studio({snapshot,open}:{snapshot:NetworkSnapshot;open:(id:string)=>void}){
 const [paused,pause]=useState<NetworkSnapshot>(),s=paused??snapshot;
