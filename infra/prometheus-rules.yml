@@ -1,0 +1,189 @@
+groups:
+  - name: supply_chain_operational_alerts
+    interval: 30s
+    rules:
+      # Shipment tracking and heartbeat monitoring
+      - alert: StaleHeartbeat
+        expr: sc_stale_heartbeats > 0
+        for: 5m
+        labels:
+          severity: warning
+          category: tracking
+        annotations:
+          summary: "Stale vehicle heartbeats detected"
+          description: "{{ $value }} shipments have not reported location in >15 minutes."
+
+      - alert: CriticalHeartbeatLoss
+        expr: sc_oldest_ping_seconds > 1800
+        for: 1m
+        labels:
+          severity: critical
+          category: tracking
+        annotations:
+          summary: "Critical heartbeat loss"
+          description: "Oldest heartbeat is {{ $value }}s old (>30 minutes). Vehicle may be stalled or offline."
+
+      # Requirement fulfilment monitoring
+      - alert: RequirementFulfilmentRate
+        expr: (sc_requirements_fulfilled / sc_requirements_total) < 0.90
+        for: 10m
+        labels:
+          severity: warning
+          category: performance
+        annotations:
+          summary: "Requirement fulfilment below threshold"
+          description: "Only {{ $value | humanizePercentage }} of requirements fulfilled. Target: 90%."
+
+      - alert: UnresolvedIncidents
+        expr: sc_incidents_open > 10
+        for: 5m
+        labels:
+          severity: warning
+          category: operations
+        annotations:
+          summary: "High number of open incidents"
+          description: "{{ $value }} incidents remain open. Review recovery plans."
+
+      # Planning and execution errors
+      - alert: PlanExecutionFailures
+        expr: rate(sc_plan_execution_errors_total[5m]) > 0.1
+        for: 2m
+        labels:
+          severity: critical
+          category: execution
+        annotations:
+          summary: "Plan execution failing"
+          description: "Execution failures at {{ $value | humanize }} per second. Check validation and authorization."
+
+      - alert: ReservationConflicts
+        expr: rate(sc_reservation_errors_total[5m]) > 0.5
+        for: 5m
+        labels:
+          severity: warning
+          category: concurrency
+        annotations:
+          summary: "High reservation conflict rate"
+          description: "Resource conflicts at {{ $value | humanize }} per second. Review concurrency handling."
+
+      # System performance
+      - alert: HighPlanningLatency
+        expr: sc_planning_last_seconds > 5.0
+        for: 2m
+        labels:
+          severity: warning
+          category: performance
+        annotations:
+          summary: "Planning cycle too slow"
+          description: "Last planning cycle took {{ $value }}s (target: <2s). Check computational complexity."
+
+      - alert: HttpLatencyHigh
+        expr: (rate(sc_http_duration_seconds_sum[5m]) / rate(sc_http_requests_total[5m])) > 1.0
+        for: 5m
+        labels:
+          severity: warning
+          category: performance
+        annotations:
+          summary: "API latency elevated"
+          description: "Average HTTP latency {{ $value }}s (target: <500ms)."
+
+  - name: supply_chain_infrastructure_alerts
+    interval: 1m
+    rules:
+      # Database and store health
+      - alert: SnapshotVersionStale
+        expr: changes(sc_snapshot_version[10m]) == 0 and sc_cycles_total > 0
+        for: 15m
+        labels:
+          severity: warning
+          category: infrastructure
+        annotations:
+          summary: "Snapshot version not advancing"
+          description: "No ledger updates in 15 minutes despite active cycles. Check store health."
+
+      # Event ingestion monitoring
+      - alert: TelemetryIngestionStalled
+        expr: rate(sc_telemetry_events_total[5m]) == 0
+        for: 10m
+        labels:
+          severity: warning
+          category: ingestion
+        annotations:
+          summary: "No telemetry events received"
+          description: "Zero telemetry events in 10 minutes. Check device connectivity and ingestion pipeline."
+
+      - alert: LowTelemetryRate
+        expr: rate(sc_telemetry_events_total[5m]) < 0.1
+        for: 10m
+        labels:
+          severity: info
+          category: ingestion
+        annotations:
+          summary: "Telemetry rate below baseline"
+          description: "Receiving {{ $value | humanize }} events/second (baseline: 1-10/s)."
+
+      # Orchestration cycle health
+      - alert: OrchestrationCycleStalled
+        expr: rate(sc_cycles_total[5m]) == 0
+        for: 5m
+        labels:
+          severity: critical
+          category: orchestration
+        annotations:
+          summary: "Orchestration cycles stopped"
+          description: "No cycles executed in 5 minutes. Automated recovery halted."
+
+      # Dispatch volume monitoring
+      - alert: NoDispatchIntents
+        expr: sc_dispatch_intents_total == 0 and sc_plans_total > 0
+        for: 15m
+        labels:
+          severity: warning
+          category: operations
+        annotations:
+          summary: "No dispatch intents generated"
+          description: "Plans exist but no dispatch intents generated. Review authorization and validation."
+
+      - alert: HighDispatchVolume
+        expr: rate(sc_dispatch_intents_total[5m]) > 10
+        for: 5m
+        labels:
+          severity: info
+          category: operations
+        annotations:
+          summary: "High dispatch activity"
+          description: "Dispatching {{ $value | humanize }} intents/second. Monitor execution capacity."
+
+  - name: supply_chain_business_rules
+    interval: 1m
+    rules:
+      # Incident and anomaly tracking
+      - alert: CriticalIncidentsOpen
+        expr: sc_incidents_open > 0
+        for: 1m
+        labels:
+          severity: info
+          category: operations
+        annotations:
+          summary: "Active incidents detected"
+          description: "{{ $value }} incidents open. Monitor for cold-chain breaches, stalled vehicles, delays."
+
+      # Plan generation and dispatch
+      - alert: NoPlanGeneration
+        expr: sc_plans_total == 0 and sc_incidents_open > 0
+        for: 10m
+        labels:
+          severity: warning
+          category: recovery
+        annotations:
+          summary: "No recovery plans despite incidents"
+          description: "Incidents detected but no plans generated. Check cycle execution and skill availability."
+
+      - alert: LowFulfilmentRate
+        expr: (sc_requirements_fulfilled / sc_requirements_total) < 0.80
+        for: 15m
+        labels:
+          severity: critical
+          category: service
+        annotations:
+          summary: "Critical fulfilment rate"
+          description: "Only {{ $value | humanizePercentage }} fulfilled (<80% threshold). Review capacity and recovery effectiveness."
