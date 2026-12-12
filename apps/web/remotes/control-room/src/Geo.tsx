@@ -1,8 +1,10 @@
+import * as Slider from '@radix-ui/react-slider';
+import { Truck, Warehouse } from 'lucide-react';
 import { routeUrl, parseRoad, type Road } from './routing';
 import { useEffect, useRef, useState } from 'react';
 import type { NetworkSnapshot, RecoveryPlan, Shipment } from '@sc/contracts';
 import { bbox } from '@turf/bbox';
-import { point, trail, utc, stock, type XY } from '@sc/ui';
+import { point, trail, utc, type XY } from '@sc/ui';
 import type { Map as GLMap } from 'maplibre-gl';
 import type { MapboxOverlay } from '@deck.gl/mapbox';
 
@@ -106,7 +108,11 @@ export default function Geo({
           [west, south],
           [east, north],
         ],
-        { padding: 76, duration: 0, maxZoom: 13 },
+        {
+          padding: innerWidth > 1100 ? { left: 80, right: 355, top: 95, bottom: 110 } : 65,
+          duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 480,
+          maxZoom: 13,
+        },
       );
   };
   useEffect(() => {
@@ -240,7 +246,10 @@ export default function Geo({
     if (mode !== 'Vector' || !map.current) return;
     const target = pins.find((p) => p.id === selected);
     if (!target) return;
-    if (!map.current.getBounds().contains(target.xy))
+    if (
+      !map.current.getBounds().contains(target.xy) ||
+      map.current.project(target.xy).x > map.current.getContainer().clientWidth - 315
+    )
       map.current.panTo(target.xy, { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 350 });
   }, [selected, mode]);
   const [, redraw] = useState(0);
@@ -280,6 +289,9 @@ export default function Geo({
               getSourceColor: [245, 133, 40],
               getTargetColor: [220, 68, 13],
               getWidth: 4,
+              transitions: matchMedia('(prefers-reduced-motion: reduce)').matches
+                ? {}
+                : { getWidth: { duration: 540, enter: () => [0] } },
             }),
           ],
         });
@@ -294,11 +306,12 @@ export default function Geo({
       return [(p.x / (ref.current?.clientWidth || 1)) * 100, (p.y / (ref.current?.clientHeight || 1)) * 100];
     }
     return [
-      50 + ((xy[0] - west) / (east - west || 1) - 0.5) * 68 * zoom,
+      (innerWidth > 1100 ? 34 : 50) +
+        ((xy[0] - west) / (east - west || 1) - 0.5) * (innerWidth > 1100 ? 52 : 68) * zoom,
       50 - ((xy[1] - south) / (north - south || 1) - 0.5) * 70 * zoom,
     ];
   }
-  const focus = loc(selected);
+
   return (
     <>
       <div className="tools">
@@ -369,11 +382,11 @@ export default function Geo({
               className={
                 'pin ' + (p.truck ? 'truck ' + (s.shipments.find((t) => t.id === p.id)?.qualityHold ? 'hold' : '') : '')
               }
-              style={{ left: x + '%', top: y + '%', marginTop: p.truck ? -52 : 0 }}
+              style={{ left: x + '%', top: y + '%', marginTop: p.truck ? -90 : 0 }}
               aria-pressed={p.id === selected}
               onClick={() => select(p.id)}
             >
-              <i />
+              {p.truck ? <Truck size={17} /> : <Warehouse size={15} />}
               {p.truck ? p.name : p.id}
             </button>
           );
@@ -392,23 +405,33 @@ export default function Geo({
         <div className="tools">
           <button
             onClick={() => {
-              if (!play) seek(0);
+              if (!play && i === samples.length - 1) seek(0);
               playing(!play);
             }}
           >
             {play ? 'Pause' : 'Replay GPS'}
           </button>
-          <input
-            aria-label="GPS sample"
-            type="range"
+          {/* Origin UI slider, controlled by recorded sample index (origin.LICENSE). */}
+          <Slider.Root
+            className="scrub"
             min={0}
-            max={samples.length - 1}
-            value={i}
-            onChange={(e) => {
+            max={Math.max(1, samples.length - 1)}
+            value={[i]}
+            disabled={samples.length === 1}
+            onValueChange={([index]) => {
               playing(false);
-              seek(+e.target.value);
+              seek(index);
             }}
-          />
+          >
+            <Slider.Track className="scrub-track">
+              <Slider.Range className="scrub-range" />
+            </Slider.Track>
+            <Slider.Thumb
+              aria-label="GPS sample"
+              aria-valuetext={utc(samples[i].at) + ' UTC'}
+              className="scrub-thumb"
+            />
+          </Slider.Root>
           {utc(samples[i].at)} UTC · {gps?.map((x) => x.toFixed(4)).join(', ')}
           <button
             onClick={() => {
@@ -419,15 +442,6 @@ export default function Geo({
             Latest
           </button>
         </div>
-      )}
-      {focus && (
-        <p>
-          {focus.name} · {focus.capacityKg.toLocaleString()} kg capacity ·{' '}
-          {stock(s)
-            .filter((h) => h.locationId === focus.id)
-            .map((h) => h.product + ' ' + h.donor + ' transferable')
-            .join(' / ')}
-        </p>
       )}
     </>
   );

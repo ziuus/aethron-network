@@ -35,12 +35,12 @@ try {
     if (theme === 'dark') await p.getByLabel('Toggle theme').click();
     await click('Overview');
     await capture(theme + '-overview');
-    await click('Vaccine');
+    await p.locator('.delivery').filter({ hasText: 'Vaccine' }).click();
     await p
       .getByText(/R-VAX ·/)
       .first()
       .waitFor();
-    await click('Vaccine');
+    await p.locator('.delivery').filter({ hasText: 'Vaccine' }).click();
     await p.keyboard.press('Control+k');
     await p.getByPlaceholder('Go to…').fill('explore');
     await p.keyboard.press('Enter');
@@ -55,21 +55,32 @@ try {
       await click('Offline');
       await p.getByText(/Offline schematic/).waitFor();
     }
+    const slider = p.getByRole('slider', { name: 'GPS sample' });
+    await slider.press('Home');
+    assert.equal(await slider.getAttribute('aria-valuenow'), '0');
+    await slider.press('ArrowRight');
+    assert.equal(await slider.getAttribute('aria-valuenow'), '1');
+    await slider.press('End');
     await click('Replay GPS');
     await p.getByText('Pause', { exact: true }).waitFor();
     await click('Latest');
+    await p.keyboard.press('Control+k');
+    await p.getByPlaceholder('Go to…').fill('central hub');
+    await p.keyboard.press('Enter');
+    await p.locator('aside .site').waitFor();
     await click('Central Hub');
     await p.getByText(/kg capacity/).waitFor();
     await click('Pause updates');
     await click('Resume');
     for (const tab of ['Temperature', 'Incidents', 'Graph', 'Flow', 'Compare', 'Stock', 'Timeline']) {
-      await click(tab);
+      await p.locator('.views').getByText(tab, { exact: true }).click();
       if (['Temperature', 'Stock', 'Flow'].includes(tab)) await p.locator('section canvas').first().waitFor();
       if (tab === 'Graph') await p.locator('.react-flow__node').first().waitFor();
       await capture(theme + '-' + tab);
     }
     await p.setViewportSize({ width: 390, height: 844 });
     await capture(theme + '-compact');
+    await p.getByLabel('Navigation', { exact: true }).click();
     await click('Overview');
     await capture(theme + '-phone');
     await p.setViewportSize({ width: 1440, height: 900 });
@@ -88,10 +99,12 @@ try {
     await capture(name.replaceAll(' ', '-'));
   }
   await p.getByText(/400 verified · 100 outstanding/).waitFor();
-  await click('Assurance ↗');
+  await click('Assurance');
   await click('Planner');
   await p.getByText(/ms last cycle/).waitFor();
   await capture('services');
+  await click('Light theme');
+  await capture('light-services');
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

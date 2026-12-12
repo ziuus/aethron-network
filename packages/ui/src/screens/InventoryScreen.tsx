@@ -1,6 +1,6 @@
 import { ScrollView, View } from 'react-native';
 import type { NetworkSnapshot } from '@sc/contracts';
-import { Divider, Panel, Row, T } from '../components';
+import { Panel, Row, T } from '../components';
 import { colors } from '../theme';
 
 export function InventoryScreen({ snapshot: s }: { snapshot: NetworkSnapshot }) {
@@ -13,9 +13,9 @@ export function InventoryScreen({ snapshot: s }: { snapshot: NetworkSnapshot }) 
   );
   return (
     <ScrollView contentContainerStyle={{ padding: 24, gap: 18 }}>
-      <T variant="title">Inventory</T>
-      <Panel style={{ gap: 16 }}>
-        {s.holdings.map((h, i) => {
+      <T variant="title">Stock by location</T>
+      <View testID="stock-grid" style={{ gap: 16 }}>
+        {s.holdings.map((h) => {
           const batch = s.batches.find((b) => b.id === h.batchId);
           const product = s.products.find((p) => p.id === batch?.productId);
           const free =
@@ -23,9 +23,8 @@ export function InventoryScreen({ snapshot: s }: { snapshot: NetworkSnapshot }) 
               ? h.onHand - h.encumbered - h.reserved - h.unavailable
               : 0;
           return (
-            <View key={h.batchId + h.locationId} style={{ gap: 16 }}>
-              {i > 0 && <Divider />}
-              <Row style={{ justifyContent: 'space-between' }}>
+            <Panel key={h.batchId + h.locationId} style={{ gap: 20 }}>
+              <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
                 <View style={{ gap: 4 }}>
                   <T style={{ fontWeight: '600' }}>{product?.name}</T>
                   <T variant="small">
@@ -33,7 +32,15 @@ export function InventoryScreen({ snapshot: s }: { snapshot: NetworkSnapshot }) 
                   </T>
                 </View>
                 <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                  <T style={{ color: free ? colors.text : colors.red }}>
+                  <T
+                    style={{
+                      fontSize: 21,
+                      lineHeight: 29,
+                      fontWeight: '600',
+                      letterSpacing: -0.6,
+                      color: free ? colors.text : colors.red,
+                    }}
+                  >
                     {free} {product?.unit} available
                   </T>
                   <T variant="small">
@@ -43,7 +50,7 @@ export function InventoryScreen({ snapshot: s }: { snapshot: NetworkSnapshot }) 
               </Row>
               <View
                 style={{
-                  height: 6,
+                  height: 10,
                   borderRadius: 4,
                   backgroundColor: colors.borderSoft,
                   flexDirection: 'row',
@@ -66,10 +73,10 @@ export function InventoryScreen({ snapshot: s }: { snapshot: NetworkSnapshot }) 
                 {h.encumbered} committed · {Math.max(0, h.onHand - free - h.reserved - h.encumbered)} unavailable ·{' '}
                 {free ? (s.transferable?.[h.batchId + '@' + h.locationId] ?? '—') : 0} transferable
               </T>
-            </View>
+            </Panel>
           );
         })}
-      </Panel>
+      </View>
       <T variant="heading">Reorder drafts</T>
       {s.restocks?.map((d) => {
         const req = s.requirements.find((r) => r.id === d.requirementId);

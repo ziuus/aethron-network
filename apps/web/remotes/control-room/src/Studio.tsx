@@ -1,19 +1,30 @@
+import { Selection } from './selection';
+import { useContext } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { lazy, Suspense } from 'react';
 const Graph = lazy(() => import('./Graph'));
 const Analysis = lazy(() => import('./Analysis'));
 import { useState, useEffect, useRef } from 'react';
 import type { NetworkSnapshot } from '@sc/contracts';
 import Geo from './Geo';
-import { utc } from '@sc/ui';
+import { utc, stock } from '@sc/ui';
 
 export default function Studio({ snapshot, open }: { snapshot: NetworkSnapshot; open: (id: string) => void }) {
   const [paused, pause] = useState<NetworkSnapshot>(),
     s = paused ?? snapshot;
-  const [selected, select] = useState(s.shipments[0]?.id ?? ''),
+  const target = useContext(Selection);
+  const [selected, select] = useState(target?.id ?? s.shipments[0]?.id ?? ''),
     [q, search] = useState(''),
     [pid, choose] = useState(''),
     [rid, demand] = useState(''),
-    [panel, view] = useState('Network');
+    [panel, view] = useState<string>(target?.panel ?? 'Network');
+  useEffect(() => {
+    if (target) {
+      focus(target.id);
+      view(target.panel);
+      search('');
+    }
+  }, [target]);
   const root = useRef<HTMLDivElement>(null);
   const [dark, theme] = useState(document.documentElement.dataset.mode === 'dark');
   useEffect(() => {
@@ -43,6 +54,7 @@ export default function Studio({ snapshot, open }: { snapshot: NetworkSnapshot; 
     choose('');
     demand('');
   }
+  const site = s.locations.find((l) => l.id === selected);
   const entities = [
     ...s.shipments.map((x) => ({ id: x.id, label: x.vehicleId + ' · ' + x.id })),
     ...s.locations.map((l) => ({ id: l.id, label: l.name })),
@@ -50,7 +62,7 @@ export default function Studio({ snapshot, open }: { snapshot: NetworkSnapshot; 
   return (
     <div className="studio" ref={root}>
       <div className="tools" style={{ justifyContent: 'space-between', marginBottom: 14 }}>
-        <h2 style={{ margin: 0 }}>Explore</h2>
+        <h2 style={{ margin: 0 }}>{panel}</h2>
         <div className="tools">
           <small>
             Simulation · {utc(s.now)} UTC · v{s.version}
@@ -70,6 +82,16 @@ export default function Studio({ snapshot, open }: { snapshot: NetworkSnapshot; 
       <div className="tools views">
         {['Network', 'Temperature', 'Incidents', 'Graph', 'Flow', 'Compare', 'Stock', 'Timeline'].map((t) => (
           <button key={t} aria-pressed={panel === t} onClick={() => view(t)}>
+            {/* Animate UI MotionHighlight, child mode (animate-ui.LICENSE) */}
+            <AnimatePresence initial={false}>
+              {panel === t && (
+                <motion.i
+                  data-slot="motion-highlight"
+                  layoutId="active-view"
+                  transition={{ type: 'spring', stiffness: 350, damping: 35 }}
+                />
+              )}
+            </AnimatePresence>
             {t}
           </button>
         ))}
@@ -130,6 +152,7 @@ export default function Studio({ snapshot, open }: { snapshot: NetworkSnapshot; 
           {!['Network', 'Graph', 'Incidents'].includes(panel) && req && (
             <Suspense fallback={<p>Loading analysis…</p>}>
               <Analysis
+                key={panel}
                 {...{ s, sh, req, plan, panel, dark, focus }}
                 pick={(id) => {
                   choose(id);
@@ -141,6 +164,19 @@ export default function Studio({ snapshot, open }: { snapshot: NetworkSnapshot; 
           {panel === 'Network' && <Geo s={s} sh={sh} plan={plan} selected={selected} select={focus} dark={dark} />}
         </section>
         <aside className="surface">
+          {site && (
+            <div className="site">
+              <h3>{site.name}</h3>
+              <p>{site.capacityKg.toLocaleString()} kg capacity</p>
+              {stock(s)
+                .filter((h) => h.locationId === site.id)
+                .map((h) => (
+                  <p key={h.batchId}>
+                    {h.product} · {h.donor} transferable
+                  </p>
+                ))}
+            </div>
+          )}
           <h3>
             {sh?.vehicleId ?? 'Facilities'} · {sh?.qualityHold ? 'Quality hold' : sh?.status.replaceAll('_', ' ')}
           </h3>

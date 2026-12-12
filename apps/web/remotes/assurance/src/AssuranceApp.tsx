@@ -33,6 +33,7 @@ function readSession(): Session | undefined {
 }
 
 export function AssuranceApp({ apiBase }: { apiBase: string }) {
+  const [dark, setDark] = useState(document.documentElement.dataset.mode === 'dark');
   const [session] = useState<Session | undefined>(readSession);
   const [snapshot, setSnapshot] = useState<NetworkSnapshot | undefined>();
   const [busyPlanId, setBusyPlanId] = useState<string | undefined>();
@@ -116,9 +117,20 @@ export function AssuranceApp({ apiBase }: { apiBase: string }) {
     <View style={styles.root}>
       <View style={styles.header}>
         <View style={{ gap: 2 }}>
-          <T variant="title">Decision integrity</T>
+          <T style={{ fontSize: 32, lineHeight: 42, fontWeight: '600', letterSpacing: -1 }}>Assurance</T>
         </View>
         <Row style={{ gap: space.sm, alignItems: 'center' }}>
+          <Button
+            label={dark ? 'Light theme' : 'Dark theme'}
+            compact
+            variant="quiet"
+            onPress={() => {
+              const mode = dark ? 'light' : 'dark';
+              document.documentElement.dataset.mode = mode;
+              localStorage.setItem('sentinel.mode', mode);
+              setDark(!dark);
+            }}
+          />
           <Badge label={session.user.role} tone="violet" />
           <Badge label={`${plans.length} plans`} tone="blue" />
           <Button
@@ -173,9 +185,9 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: space.md,
     padding: space.lg,
-    borderBottomWidth: 1,
+    borderBottomWidth: 0,
     borderBottomColor: colors.borderSoft,
-    backgroundColor: colors.panelAlt,
+    backgroundColor: colors.bg,
   },
   content: { padding: space.lg, gap: space.lg },
   metrics: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },

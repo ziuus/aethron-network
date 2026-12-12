@@ -37,17 +37,16 @@ export function ShipmentsScreen({ snapshot }: { snapshot: NetworkSnapshot }) {
     <ScrollView
       contentContainerStyle={{
         gap: spacing['2xl'],
-        padding: wide ? spacing['3xl'] : spacing.xl,
+        padding: wide ? 22 : 14,
         paddingBottom: spacing['5xl'],
         width: '100%',
-        maxWidth: 1200,
         alignSelf: 'center',
         backgroundColor: colors.bg,
       }}
     >
       {/* Header */}
       <View style={{ gap: spacing.sm }}>
-        <H1 style={{ fontSize: wide ? 36 : 28 }}>Shipments</H1>
+        <H1 style={{ fontSize: wide ? 25 : 22 }}>Fleet status</H1>
         <Body style={{ color: colors.textMuted }}>Simulation · {clockTime(snapshot.now)}</Body>
       </View>
 

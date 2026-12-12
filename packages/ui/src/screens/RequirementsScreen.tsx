@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import type { NetworkSnapshot, Priority } from '@sc/contracts';
 import { Badge, Bar, Button, Field, Panel, Pill, Row, T } from '../components';
 import { colors, space } from '../theme';
-import { clockTime, kg, relative, titleCase } from '../format';
+import { clockTime, relative, titleCase } from '../format';
 
 const priorities: (Priority | 'all')[] = ['all', 'life_safety', 'critical', 'essential', 'standard'];
 const statuses = ['all', 'open', 'partially_served', 'missed', 'fulfilled'] as const;
@@ -73,8 +73,9 @@ export function RequirementsScreen({ snapshot }: { snapshot: NetworkSnapshot }) 
         )}
       </View>
 
-      <View style={{ gap: space.sm }}>
+      <View testID="demand-grid" style={{ gap: space.sm }}>
         {filtered.map((requirement) => {
+          const product = snapshot.products.find((p) => p.id === requirement.productId);
           const fill = requirement.qtyRequested ? requirement.servedQty / requirement.qtyRequested : 0;
           const projection = snapshot.outlook?.[requirement.id];
           const tone = !projection?.gapAtDeadline ? 'teal' : requirement.protected ? 'red' : 'amber';
@@ -99,10 +100,14 @@ export function RequirementsScreen({ snapshot }: { snapshot: NetworkSnapshot }) 
               </Row>
 
               <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm }}>
-                <T variant="body">
-                  {kg(requirement.qtyRequested)} · {requirement.productId.replace(/^prod-/, '')} →{' '}
-                  {requirement.locationId.replace(/^loc-/, '')}
-                </T>
+                <View style={{ gap: 3 }}>
+                  <T variant="small">
+                    {product?.name ?? requirement.productId} · {requirement.locationId}
+                  </T>
+                  <T style={{ fontWeight: '600', fontSize: 29, lineHeight: 38, letterSpacing: -1 }}>
+                    {requirement.qtyRequested} {product?.unit ?? 'units'}
+                  </T>
+                </View>
                 <T variant="mono">
                   {requirement.servedQty} verified · {projection?.onTimeQty ?? '—'} expected ·{' '}
                   {projection?.gapAtDeadline ?? '—'} short

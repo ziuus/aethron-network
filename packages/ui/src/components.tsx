@@ -50,7 +50,11 @@ export function Panel({
   tone?: 'default' | 'raised' | 'quiet';
 }) {
   const background = tone === 'raised' ? colors.raised : tone === 'quiet' ? colors.panelAlt : colors.panel;
-  return <View style={[styles.panel, { backgroundColor: background }, style]}>{children}</View>;
+  return (
+    <View testID="panel" style={[styles.panel, { backgroundColor: background }, style]}>
+      {children}
+    </View>
+  );
 }
 
 export function Badge({ label, tone, subtle }: { label: string; tone?: keyof typeof colors; subtle?: boolean }) {

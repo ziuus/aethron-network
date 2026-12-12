@@ -9,13 +9,13 @@ export const time = (iso?: string): string => {
   if (!iso) return '—';
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  return date.toLocaleTimeString([], { timeZone: 'UTC', hour: '2-digit', minute: '2-digit', hour12: false });
 };
 
 export const day = (iso?: string): string => {
   if (!iso) return '—';
   const date = new Date(iso);
-  return date.toLocaleDateString([], { month: 'short', day: '2-digit' });
+  return date.toLocaleDateString([], { timeZone: 'UTC', month: 'short', day: '2-digit' });
 };
 
 export const clockTime = (iso?: string): string => `${day(iso)} ${time(iso)}`;

@@ -59,12 +59,16 @@ export function Topology({ base, token }: { base: string; token: string }) {
   };
   return (
     <div className="studio" style={{ height: 'auto', padding: 0 }}>
-      <div className="surface">
+      <div className="surface topology">
         <h3>Service path</h3>
         <div className="tools">
           {path.map((name, i) => (
             <span key={name}>
-              {i > 0 && ' → '}
+              {i > 0 && (
+                <svg width="44" height="18" viewBox="0 0 44 18" aria-hidden>
+                  <path d="M0 9H42l-5 -4m5 4l-5 4" stroke="var(--muted)" fill="none" />
+                </svg>
+              )}
               <button aria-pressed={selected === name} onClick={() => select(name)}>
                 {name === 'Ledger' ? data.store : name}
               </button>

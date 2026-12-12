@@ -33,7 +33,7 @@ export function PlansScreen({ snapshot, busyPlanId, focusPlanId, onAction }: Pro
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <Row style={{ justifyContent: 'space-between' }}>
-        <T variant="title">Recovery</T>
+        <T variant="title">Plan selection</T>
         <Button
           label={history ? 'Current only' : 'Show history'}
           variant="quiet"
@@ -45,7 +45,12 @@ export function PlansScreen({ snapshot, busyPlanId, focusPlanId, onAction }: Pro
         <View style={[styles.list, { flex: wide ? 0.85 : undefined }]}>
           {plans.length === 0 ? <Empty text="No plans yet. Run a recovery cycle from the overview." /> : null}
           {(showAll ? plans : plans.slice(0, 5)).map((plan) => (
-            <Pressable key={plan.id} onPress={() => setSelectedId(plan.id)}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: plan.id === selected?.id }}
+              key={plan.id}
+              onPress={() => setSelectedId(plan.id)}
+            >
               <Panel style={{ borderColor: plan.id === selected?.id ? colors.limeDim : colors.borderSoft, gap: 6 }}>
                 <Row style={{ justifyContent: 'space-between', gap: 8 }}>
                   <T style={{ flex: 1, fontWeight: '600' }}>{titleCase(plan.actions[0]?.kind ?? 'Review')}</T>
@@ -55,7 +60,12 @@ export function PlansScreen({ snapshot, busyPlanId, focusPlanId, onAction }: Pro
                 </Row>
                 <T variant="small">
                   {plan.expectedService.map((e) => e.requirementId).join(', ') || plan.incidentId} ·{' '}
-                  {kg(plan.expectedService.reduce((n, e) => n + e.qty, 0))}
+                  {plan.expectedService
+                    .map((e) => {
+                      const r = snapshot.requirements.find((r) => r.id === e.requirementId);
+                      return e.qty + ' ' + (snapshot.products.find((p) => p.id === r?.productId)?.unit ?? 'units');
+                    })
+                    .join(' + ')}
                 </T>
               </Panel>
             </Pressable>
@@ -101,7 +111,7 @@ function PlanDetail({
     <View style={{ gap: space.md }}>
       <Panel style={{ gap: 16 }}>
         <Row style={{ justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-          <T variant="heading">
+          <T style={{ fontSize: 21, lineHeight: 29, fontWeight: '600' }}>
             {plan.recommended ? 'Recommended · ' : ''}
             {titleCase(plan.status)}
           </T>

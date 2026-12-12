@@ -33,7 +33,7 @@ export function AlertsScreen({ snapshot, busyId, onAck }: Props) {
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
       <View style={{ gap: 4 }}>
-        <T variant="title">Alerts</T>
+        <T variant="title">Incident queue</T>
       </View>
       <Row style={{ gap: 6 }}>
         <Pill label="Active" active={filter === 'active'} onPress={() => setFilter('active')} />
@@ -41,7 +41,7 @@ export function AlertsScreen({ snapshot, busyId, onAck }: Props) {
         <Pill label="Critical" active={filter === 'critical'} onPress={() => setFilter('critical')} />
       </Row>
 
-      <View style={{ gap: space.sm }}>
+      <View testID="incident-grid" style={{ gap: space.sm }}>
         {incidents.map((incident) => {
           const closed = ['resolved', 'closed_unverified'].includes(incident.status);
           return (

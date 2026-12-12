@@ -68,16 +68,26 @@ export function LoginScreen({ onLogin, busy, error }: Props) {
                 justifyContent: 'center',
               }}
             >
-              <Body style={{ fontSize: 28, color: colors.textInverse, fontWeight: '700' }}>S</Body>
+              <Body
+                style={{
+                  fontSize: 24,
+                  lineHeight: 32,
+                  letterSpacing: -2,
+                  color: colors.textInverse,
+                  fontWeight: '900',
+                }}
+              >
+                ///
+              </Body>
             </View>
-            <Caption style={{ color: colors.orange600, fontWeight: '600', letterSpacing: 2 }}>
-              SUPPLYCHAIN SENTINEL
+            <Caption style={{ color: colors.orange600, fontWeight: '700', fontSize: 15, letterSpacing: -0.3 }}>
+              SupplyChain Sentinel
             </Caption>
           </View>
 
           {/* Header */}
           <View style={{ gap: spacing.sm }}>
-            <H1 style={{ fontSize: 36, letterSpacing: -1.5 }}>Control Room</H1>
+            <H1 style={{ fontSize: 36, letterSpacing: -1.5 }}>Control room</H1>
             <Body style={{ color: colors.textMuted, lineHeight: 24 }}>
               {credentials ? 'Enter your credentials.' : 'Choose a demo role.'}
             </Body>
@@ -115,7 +125,7 @@ export function LoginScreen({ onLogin, busy, error }: Props) {
                     variant={role === id ? 'elevated' : 'default'}
                     padding="md"
                     style={{
-                      borderWidth: 2,
+                      borderWidth: 1,
                       borderColor: role === id ? colors.orange500 : colors.border,
                       backgroundColor: role === id ? colors.orange50 : colors.panel,
                     }}

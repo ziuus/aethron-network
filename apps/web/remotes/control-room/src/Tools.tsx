@@ -1,4 +1,4 @@
-import {Search,Sun,Moon} from 'lucide-react';
+import { Search, Sun, Moon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 export function Tools({ tabs }: { tabs: { label: string; open: () => void }[] }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -7,6 +7,7 @@ export function Tools({ tabs }: { tabs: { label: string; open: () => void }[] })
   function show() {
     query('');
     ref.current?.showModal();
+    ref.current?.querySelector('input')?.focus();
   }
   useEffect(() => {
     function press(e: KeyboardEvent) {
@@ -18,11 +19,13 @@ export function Tools({ tabs }: { tabs: { label: string; open: () => void }[] })
     window.addEventListener('keydown', press);
     return () => window.removeEventListener('keydown', press);
   }, []);
-  const matches = tabs.filter((t) => t.label.toLowerCase().includes(q.toLowerCase()));
+  const matches = tabs.filter((t) => t.label.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 18);
   return (
     <div className="controls">
       <button onClick={show} title="Go to workspace (Ctrl / ⌘ K)">
-        <Search size={17}/><span>Search workspaces</span><kbd>⌘ K</kbd>
+        <Search size={17} />
+        <span>Search Sentinel</span>
+        <kbd>⌘ K</kbd>
       </button>
       <button
         aria-label="Toggle theme"
@@ -33,7 +36,7 @@ export function Tools({ tabs }: { tabs: { label: string; open: () => void }[] })
           set(!dark);
         }}
       >
-        {dark ? <Sun size={18}/> : <Moon size={18}/>}
+        {dark ? <Sun size={18} /> : <Moon size={18} />}
       </button>
       <dialog className="palette" ref={ref} aria-label="Go to workspace">
         <input

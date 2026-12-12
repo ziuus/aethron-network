@@ -5,11 +5,12 @@ import ReactFlow, {
   MarkerType,
   Handle,
   Position,
+  useReactFlow,
   type NodeProps,
   type Node,
   type Edge,
 } from 'reactflow';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import type { NetworkSnapshot, RecoveryPlan, Requirement } from '@sc/contracts';
 type Info = { label: string; detail: string; kind: string; color: string };
 function Step({ data, selected }: NodeProps<Info>) {
@@ -21,7 +22,7 @@ function Step({ data, selected }: NodeProps<Info>) {
         background: 'var(--panel)',
         border: '1px solid ' + (selected ? 'var(--accent)' : 'var(--border)'),
         borderLeft: '4px solid ' + data.color,
-        borderRadius: 10,
+        borderRadius: 16,
       }}
     >
       <Handle type="target" position={Position.Left} />
@@ -30,6 +31,16 @@ function Step({ data, selected }: NodeProps<Info>) {
       <Handle type="source" position={Position.Right} />
     </div>
   );
+}
+function Reframe({ revision }: { revision: string }) {
+  const { fitView } = useReactFlow();
+  useEffect(() => {
+    const t = requestAnimationFrame(
+      () => void fitView({ padding: 0.08, duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 450 }),
+    );
+    return () => cancelAnimationFrame(t);
+  }, [revision, fitView]);
+  return null;
 }
 const types = { step: Step };
 export default function Graph({ s, plan: p, req: r }: { s: NetworkSnapshot; plan?: RecoveryPlan; req: Requirement }) {
@@ -45,6 +56,7 @@ export default function Graph({ s, plan: p, req: r }: { s: NetworkSnapshot; plan
       id: source + ':' + target,
       source,
       target,
+      className: blocked ? 'blocked' : 'dependency',
       style: { stroke: blocked ? '#d94646' : '#d98853', strokeWidth: 2, strokeDasharray: blocked ? '4 5' : undefined },
       markerEnd: { type: MarkerType.ArrowClosed },
     });
@@ -110,9 +122,8 @@ export default function Graph({ s, plan: p, req: r }: { s: NetworkSnapshot; plan
   return (
     <>
       <h3>Decision dependencies</h3>
-      <div style={{ height: 380, background: 'var(--panelAlt)', borderRadius: 10 }}>
+      <div style={{ height: 'clamp(365px,52vh,680px)', background: 'var(--panelAlt)', borderRadius: 16 }}>
         <ReactFlow
-          key={p.id}
           nodes={nodes}
           edges={edges}
           nodeTypes={types}
@@ -123,6 +134,7 @@ export default function Graph({ s, plan: p, req: r }: { s: NetworkSnapshot; plan
           nodesDraggable={false}
           nodesConnectable={false}
         >
+          <Reframe revision={p.id} />
           <Background />
           <Controls showInteractive={false} />
           <MiniMap pannable zoomable style={{ width: 126, height: 72 }} nodeColor={(n) => n.data.color} />

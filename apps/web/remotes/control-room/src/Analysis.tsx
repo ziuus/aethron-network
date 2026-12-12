@@ -34,7 +34,7 @@ type Props = {
   pick: (id: string) => void;
   focus: (id: string) => void;
 };
-const orange = '#e78344',
+const orange = '#f46a35',
   green = '#499777',
   red = '#d76052',
   grey = '#999994';
@@ -50,29 +50,46 @@ function Chart({
   const ref = useRef<HTMLDivElement>(null);
   const inspect = useRef(click);
   inspect.current = click;
+  const instance = useRef<ReturnType<typeof init> | null>(null);
   const signature = JSON.stringify(options);
   useEffect(() => {
     const el = ref.current!;
     const chart = init(el);
     const observer = new ResizeObserver(() => chart.resize());
     observer.observe(el);
-    chart.setOption({
-      animation: !matchMedia('(prefers-reduced-motion: reduce)').matches,
-      animationDuration: 180,
-      textStyle: { fontFamily: 'system-ui', color: dark ? '#dadad5' : '#435064' },
-      color: [green, orange, grey, red],
-      tooltip: { trigger: 'item', renderMode: 'richText', confine: true },
-      toolbox: { feature: { saveAsImage: { title: 'Export PNG', backgroundColor: dark ? '#1b1b1a' : 'white' } } },
-      grid: { left: 60, right: 32, top: 52, bottom: 66 },
-      ...options,
-    });
+    instance.current = chart;
     chart.on('click', (e) => inspect.current?.(e.name));
     return () => {
       observer.disconnect();
       chart.dispose();
     };
+  }, []);
+  useEffect(() => {
+    const chart = instance.current;
+    if (!chart) return;
+    chart.setOption({
+      animation: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+      animationDuration: 470,
+      animationDurationUpdate: 400,
+      textStyle: { fontFamily: 'Manrope Variable', color: dark ? '#dadad5' : '#435064' },
+      color: [green, orange, grey, red],
+
+      toolbox: { feature: { saveAsImage: { title: 'Export PNG', backgroundColor: dark ? '#1b1b1a' : 'white' } } },
+      grid: { left: 60, right: 32, top: 52, bottom: 66 },
+      ...options,
+      tooltip: {
+        trigger: 'item',
+        renderMode: 'richText',
+        confine: true,
+        padding: 13,
+        borderWidth: 0,
+        backgroundColor: dark ? '#303632' : '#fff',
+        textStyle: { fontFamily: 'Manrope Variable', color: dark ? '#fafbf9' : '#20211f' },
+        ...(options.tooltip as object),
+      },
+    });
   }, [signature, dark]);
-  return <div ref={ref} style={{ height: 345, width: '100%' }} />;
+  return <div ref={ref} style={{ height: 'clamp(320px,42vh,530px)', width: '100%' }} />;
 }
 export default function Analysis({ s, plan, sh, req, panel, dark, pick, focus }: Props) {
   const [sku, setSku] = useState(''),
@@ -125,7 +142,7 @@ export default function Analysis({ s, plan, sh, req, panel, dark, pick, focus }:
               {
                 name: '°C',
                 type: 'scatter',
-                symbolSize: 13,
+                symbolSize: 15,
                 markArea: {
                   silent: true,
                   itemStyle: { color: '#16966921' },
@@ -133,7 +150,13 @@ export default function Analysis({ s, plan, sh, req, panel, dark, pick, focus }:
                 },
                 data: samples.map((r) => ({
                   value: [Date.parse(r.observedAt), r.tempC],
-                  itemStyle: { color: outside(r.tempC) ? red : green },
+                  itemStyle: {
+                    color: outside(r.tempC) ? red : green,
+                    borderWidth: 2,
+                    borderColor: dark ? '#222' : 'white',
+                    shadowBlur: 8,
+                    shadowColor: '#12211725',
+                  },
                 })),
               },
             ],
@@ -183,6 +206,7 @@ export default function Analysis({ s, plan, sh, req, panel, dark, pick, focus }:
             },
             series: (['free', 'reserved', 'encumbered', 'blocked'] as const).map((k) => ({
               type: 'bar',
+              itemStyle: { borderRadius: [5, 5, 0, 0] },
               stack: 'lot',
               name: k,
               barMaxWidth: 25,
@@ -255,7 +279,7 @@ export default function Analysis({ s, plan, sh, req, panel, dark, pick, focus }:
             series: [
               {
                 type: 'sankey',
-                animation: false,
+                animation: !matchMedia('(prefers-reduced-motion: reduce)').matches,
                 left: 12,
                 right: 92,
                 top: 50,

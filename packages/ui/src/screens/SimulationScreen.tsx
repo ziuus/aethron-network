@@ -52,7 +52,7 @@ export function SimulationScreen({
   }
   return (
     <ScrollView contentContainerStyle={{ padding: 24, gap: 18 }}>
-      <T variant="title">Simulation</T>
+      <T variant="title">Scenario lab</T>
       <Panel style={{ gap: 16 }}>
         <T variant="heading">Shipment faults</T>
         <Row style={{ gap: 10, flexWrap: 'wrap' }}>
@@ -90,7 +90,7 @@ export function SimulationScreen({
         {results
           ?.filter((r) => r.stage === stage)
           .map((r) => (
-            <View key={r.stage} style={{ gap: 8 }}>
+            <View testID="case-result" key={r.stage} style={{ gap: 12 }}>
               <Divider />
               <T style={{ fontWeight: '600' }}>
                 {r.stage === 'initial'
@@ -99,7 +99,7 @@ export function SimulationScreen({
                     ? 'With emergency supply'
                     : 'Without emergency supply'}
               </T>
-              <T>
+              <T style={{ fontSize: 18, lineHeight: 26, fontWeight: '600' }}>
                 {r.verified} verified · {r.outstanding} outstanding
               </T>
               <Bar value={r.verified / Math.max(1, r.verified + r.outstanding)} tone="teal" />

@@ -1,4 +1,4 @@
-export type { Workspace } from "./AppShell";
+export type { Workspace } from './AppShell';
 export { AppShell } from './AppShell';
 export { LoginScreen } from './screens/LoginScreen';
 export { OverviewScreen } from './screens/OverviewScreen';

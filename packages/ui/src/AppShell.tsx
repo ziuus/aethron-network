@@ -18,10 +18,16 @@ import { LoginScreen } from './screens/LoginScreen';
 type Tab = 'studio' | 'overview' | 'requirements' | 'plans' | 'shipments' | 'alerts' | 'inventory' | 'simulation';
 
 export interface Workspace {
-  tabs: {key: Tab; label:string; open:()=>void}[];
-  tab:Tab; connected:boolean; role:string; logout:()=>void;
-  snapshot?:NetworkSnapshot; busy:boolean; replan:()=>void; openPlan:(id:string)=>void;
-  children:React.ReactNode;
+  tabs: { key: Tab; label: string; open: () => void }[];
+  tab: Tab;
+  connected: boolean;
+  role: string;
+  logout: () => void;
+  snapshot?: NetworkSnapshot;
+  busy: boolean;
+  replan: () => void;
+  openPlan: (id: string) => void;
+  children: React.ReactNode;
 }
 interface Session {
   token: string;
@@ -43,11 +49,12 @@ function storage(): StorageLike | undefined {
 export function AppShell({
   apiBase,
   studio,
-  tools, frame,
+  tools,
+  frame,
 }: {
   apiBase: string;
   studio?: (s: NetworkSnapshot, open: (id: string) => void) => React.ReactNode;
-  frame?: (w:Workspace)=>React.ReactNode;
+  frame?: (w: Workspace) => React.ReactNode;
   tools?: (tabs: { label: string; open: () => void }[]) => React.ReactNode;
 }) {
   const { width } = useWindowDimensions();
@@ -255,75 +262,107 @@ export function AppShell({
     </Row>
   );
   const body = (
-      <View style={styles.body}>
-        {!snapshot ? (
-          <View style={styles.loading}>
-            <T variant="label">Synchronising ledger</T>
-            <T variant="small">Loading…</T>
-          </View>
-        ) : tab === 'studio' ? (
-          studio ? (
-            studio(snapshot, (id) => {
+    <View style={styles.body}>
+      {!snapshot ? (
+        <View style={styles.loading}>
+          <T variant="label">Synchronising ledger</T>
+          <T variant="small">Loading…</T>
+        </View>
+      ) : tab === 'studio' ? (
+        studio ? (
+          studio(snapshot, (id) => {
+            setFocusPlanId(id);
+            setTab('plans');
+          })
+        ) : (
+          <NetworkScreen
+            s={snapshot}
+            open={(id) => {
               setFocusPlanId(id);
               setTab('plans');
-            })
-          ) : (
-            <NetworkScreen
-              s={snapshot}
-              open={(id) => {
-                setFocusPlanId(id);
-                setTab('plans');
-              }}
-            />
-          )
-        ) : tab === 'overview' ? (
-          <OverviewScreen
-            snapshot={snapshot}
-            busy={cycleBusy}
-            onReplan={replan}
-            onOpenPlan={(plan: RecoveryPlan) => {
-              setFocusPlanId(plan.id);
-              setTab('plans');
             }}
-            onOpenAlerts={() => setTab('alerts')}
           />
-        ) : tab === 'simulation' ? (
-          <SimulationScreen client={client} refresh={refresh} snapshot={snapshot} />
-        ) : tab === 'inventory' ? (
-          <InventoryScreen snapshot={snapshot} />
-        ) : tab === 'requirements' ? (
-          <RequirementsScreen snapshot={snapshot} />
-        ) : tab === 'plans' ? (
-          <PlansScreen snapshot={snapshot} busyPlanId={busyPlanId} focusPlanId={focusPlanId} onAction={planAction} />
-        ) : tab === 'shipments' ? (
-          <ShipmentsScreen snapshot={snapshot} />
-        ) : (
-          <AlertsScreen snapshot={snapshot} busyId={busyIncidentId} onAck={acknowledge} />
-        )}
-      </View> );
-  return <View style={styles.root}>
-    {frame ? frame({tabs:tabs.map(t=>({...t,open:()=>{setFocusPlanId(undefined);setTab(t.key)}})),tab,connected,role:session.user.role,logout,snapshot,busy:cycleBusy,replan,openPlan:id=>{setFocusPlanId(id);setTab('plans')},children:body}) : <>
-      <View style={styles.header}>
-        <Brand />
-        {!compact && navigation}
-        <Row style={{ gap: 12 }}>
-          <View
-            accessibilityLabel={connected ? 'Connected' : 'Polling'}
-            style={{ width: 7, height: 7, borderRadius: 5, backgroundColor: connected ? colors.teal : colors.amber }}
-          />
-          {tools?.(tabs.map((t) => ({ label: t.label, open: () => setTab(t.key) })))}
-          {!compact && <T variant="small">{session.user.role}</T>}
-          <Button label="Sign out" variant="quiet" compact onPress={logout} />
-        </Row>
-      </View>
-      {compact && (
-        <View style={{ backgroundColor: colors.panel, padding: 8 }}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {navigation}
-          </ScrollView>
-        </View>
+        )
+      ) : tab === 'overview' ? (
+        <OverviewScreen
+          snapshot={snapshot}
+          busy={cycleBusy}
+          onReplan={replan}
+          onOpenPlan={(plan: RecoveryPlan) => {
+            setFocusPlanId(plan.id);
+            setTab('plans');
+          }}
+          onOpenAlerts={() => setTab('alerts')}
+        />
+      ) : tab === 'simulation' ? (
+        <SimulationScreen client={client} refresh={refresh} snapshot={snapshot} />
+      ) : tab === 'inventory' ? (
+        <InventoryScreen snapshot={snapshot} />
+      ) : tab === 'requirements' ? (
+        <RequirementsScreen snapshot={snapshot} />
+      ) : tab === 'plans' ? (
+        <PlansScreen snapshot={snapshot} busyPlanId={busyPlanId} focusPlanId={focusPlanId} onAction={planAction} />
+      ) : tab === 'shipments' ? (
+        <ShipmentsScreen snapshot={snapshot} />
+      ) : (
+        <AlertsScreen snapshot={snapshot} busyId={busyIncidentId} onAck={acknowledge} />
       )}
-{body}</>}
+    </View>
+  );
+  return (
+    <View style={styles.root}>
+      {frame ? (
+        frame({
+          tabs: tabs.map((t) => ({
+            ...t,
+            open: () => {
+              setFocusPlanId(undefined);
+              setTab(t.key);
+            },
+          })),
+          tab,
+          connected,
+          role: session.user.role,
+          logout,
+          snapshot,
+          busy: cycleBusy,
+          replan,
+          openPlan: (id) => {
+            setFocusPlanId(id);
+            setTab('plans');
+          },
+          children: body,
+        })
+      ) : (
+        <>
+          <View style={styles.header}>
+            <Brand />
+            {!compact && navigation}
+            <Row style={{ gap: 12 }}>
+              <View
+                accessibilityLabel={connected ? 'Connected' : 'Polling'}
+                style={{
+                  width: 7,
+                  height: 7,
+                  borderRadius: 5,
+                  backgroundColor: connected ? colors.teal : colors.amber,
+                }}
+              />
+              {tools?.(tabs.map((t) => ({ label: t.label, open: () => setTab(t.key) })))}
+              {!compact && <T variant="small">{session.user.role}</T>}
+              <Button label="Sign out" variant="quiet" compact onPress={logout} />
+            </Row>
+          </View>
+          {compact && (
+            <View style={{ backgroundColor: colors.panel, padding: 8 }}>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                {navigation}
+              </ScrollView>
+            </View>
+          )}
+          {body}
+        </>
+      )}
 
       {toast ? (
         <View style={styles.toast}>
@@ -334,7 +373,8 @@ export function AppShell({
           <Button label="Dismiss" variant="quiet" compact onPress={() => setToast(undefined)} />
         </View>
       ) : null}
-    </View>;
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
