@@ -1,0 +1,10 @@
+{
+  "name": "@sc/simulator",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@sc/contracts": "1.0.0",
+    "@sc/domain": "1.0.0"
+  }
+}

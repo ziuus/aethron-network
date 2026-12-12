@@ -44,15 +44,18 @@ implemented have code in this repository.
   objectives, execution/reconciliation, deterministic hashing and replay.
 - `packages/ui` — **planned**: shared RN screens for fleet, cold chain, inventory,
   requirements, recovery plans, alerts and simulator.
-- `apps/api` — **planned**: authoritative Fastify service, PostgreSQL ledger + outbox,
-  Mongo telemetry, Kafka ingestion + consumers, orchestrator cycle, reservations,
-  authorization, simulated execution, metrics.
+- `apps/api` — **implemented (Milestone 2)**: authoritative Fastify service with
+  PostgreSQL ledger + outbox, transactional reservations, authorization, simulated
+  execution, telemetry ingestion, audit chain and Prometheus metrics. Memory store is an
+  explicit test/dev adapter; PostgreSQL is the authoritative store.
 - `apps/bff` — **planned**: JWT, REST snapshots, Redis cache, WebSocket push from CDC.
 - `apps/web` — **planned**: React shell + independently built microfrontends.
 - `apps/native` — **planned**: Expo app using the same screens.
-- `apps/simulator` — **planned**: deterministic seed/scenario driver.
-- `infra/` — **planned**: Compose (Postgres logical, Redpanda, Debezium Connect, MongoDB,
-  Redis, Prometheus).
+- `apps/simulator` — **partial**: demo seed into the Postgres ledger; scenario driver planned.
+- `infra/` — **partial**: `docker-compose.yml` and `scripts/infra.sh` for
+  Postgres/Redis/Mongo/Redpanda; CDC/Connect/Prometheus planned. Docker daemon was not
+  running on this host, so compose startup is unverified; PostgreSQL was verified with
+  embedded binaries instead.
 
 ## Verified functionality
 
@@ -89,6 +92,28 @@ Covered by `tests/domain.test.ts` with hand-checkable oracles:
   feasible transfer improves the baseline objective.
 
 
+### Milestone 2 — authoritative API (2026-12-12)
+
+```
+npm run check            # typecheck + lint + 37 tests passed
+npx vitest run           # domain 27, API 7, PostgreSQL 3
+```
+
+Verified by `tests/api.test.ts` and `tests/pg.test.ts`:
+
+- dashboard snapshot and health/metrics endpoints; permissioned cycle returns 403 for a
+  role without `plan:replan`.
+- a deterministic cycle selects plans; dispatch before validation/reservation/
+  authorization returns 409 with zero intents.
+- validate → reserve → authorize → dispatch → execute succeeds; replay of execute returns
+  409; holdings never over-allocate; a duplicate overlapping vehicle claim is rejected.
+- telemetry is deduplicated by `eventId` and a 9.2 °C reading raises a cold-chain incident;
+  incident acknowledgment is audited.
+- PostgreSQL verified with real server binaries (`embedded-postgres`): schema including
+  the `btree_gist` exclusion constraint, seed, cycle persistence, transactional
+  reservation and overlap rejection. Docker daemon was unavailable on this host, so
+  `docker compose` startup remains unverified.
+
 ## Active limitations / blockers
 
 - iOS runtime unavailable on this Linux host. iOS is bundle-verified only. Recorded, not
@@ -101,6 +126,6 @@ Covered by `tests/domain.test.ts` with hand-checkable oracles:
 
 ## Next task
 
-Milestone 2: authoritative API. Add PostgreSQL schema/migrations and the reservation
-transaction, then outbox/ingestion and the orchestrator cycle around `packages/domain`.
-Keep `npm run check` green and append a new milestone entry with exact command output.
+Milestone 3: BFF and shared UI. Build `apps/bff` (JWT/RBAC, versioned REST snapshots,
+Redis cache-aside, WebSocket push from CDC), `packages/ui` screens, then web shell and
+native composition. Keep `npm run check` green and append exact evidence.

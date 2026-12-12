@@ -1,0 +1,550 @@
+import pg from 'pg';
+import type {
+  AuthorizationResult,
+  Batch,
+  DispatchIntent,
+  DomainEvent,
+  Evidence,
+  Holding,
+  Incident,
+  Location,
+  NetworkSnapshot,
+  Product,
+  RawTelemetryEvent,
+  RecoveryPlan,
+  Requirement,
+  ReservationResult,
+  Resource,
+  ResourceClaim,
+  Shipment,
+} from '@sc/contracts';
+import type { CycleResult } from '@sc/domain';
+import {
+  authorizePlan,
+  buildDispatchSequence,
+  detectAll,
+  executePlan,
+  simulateCompletion,
+  simulateReservation,
+  stableHash,
+} from '@sc/domain';
+import type { Actor, ApiStore, ExecuteResult, IngestResult } from './store.js';
+
+type Row = Record<string, any>;
+type Client = pg.PoolClient | pg.Pool;
+
+const num = (value: unknown): number => (value == null ? 0 : Number(value));
+const json = (value: unknown): string => JSON.stringify(value ?? null);
+const iso = (value: unknown): string => new Date(value as string).toISOString();
+
+export async function createPgStore(connectionString: string, clock?: () => string): Promise<PgStore> {
+  const pool = new pg.Pool({ connectionString, max: 10, idleTimeoutMillis: 30_000 });
+  pool.on('error', (error: Error) => {
+    if ((error as { code?: string }).code !== '57P01') console.error('postgres pool error', error);
+  });
+  await pool.query('SELECT 1');
+  return new PgStore(pool, clock);
+}
+
+export class PgStore implements ApiStore {
+  readonly kind = 'postgres' as const;
+
+  constructor(private readonly pool: pg.Pool, private readonly clock: () => string = () => new Date().toISOString()) {}
+
+  private async q<T extends Row = Row>(client: Client, text: string, values: unknown[] = []): Promise<T[]> {
+    const result = await client.query(text, values);
+    return result.rows as T[];
+  }
+
+  async loadSnapshot(): Promise<NetworkSnapshot> {
+    return this.loadSnapshotWith(this.pool);
+  }
+
+  private async loadSnapshotWith(client: Client): Promise<NetworkSnapshot> {
+    const locations = await this.q(client, 'SELECT * FROM locations ORDER BY id');
+    const products = await this.q(client, 'SELECT * FROM products ORDER BY id');
+    const batches = await this.q(client, 'SELECT * FROM batches ORDER BY id');
+    const holdings = await this.q(client, 'SELECT * FROM holdings ORDER BY batch_id, location_id');
+    const shipments = await this.q(client, 'SELECT * FROM shipments ORDER BY id');
+    const cargo = await this.q(client, 'SELECT * FROM shipment_cargo ORDER BY shipment_id, batch_id');
+    const requirements = await this.q(client, 'SELECT * FROM requirements ORDER BY id');
+    const resources = await this.q(client, 'SELECT * FROM resources ORDER BY id');
+    const claims = await this.q(client, 'SELECT * FROM resource_claims ORDER BY id');
+    const evidence = await this.q(client, 'SELECT * FROM evidence ORDER BY id');
+    const incidents = await this.q(client, 'SELECT * FROM incidents ORDER BY id');
+    const plans = await this.q(client, 'SELECT * FROM plans ORDER BY id');
+    const meta = await this.q(client, 'SELECT COALESCE(MAX(snapshot_version), 1) AS version FROM plans');
+    const now = this.clock();
+    return {
+      now,
+      version: Math.max(1, num(meta[0]?.version)),
+      locations: locations.map(mapLocation),
+      products: products.map(mapProduct),
+      batches: batches.map(mapBatch),
+      holdings: holdings.map(mapHolding),
+      shipments: shipments.map((row) => mapShipment(row, cargo)),
+      requirements: requirements.map(mapRequirement),
+      resources: resources.map(mapResource),
+      claims: claims.map(mapClaim),
+      evidence: evidence.map(mapEvidence),
+      incidents: incidents.map(mapIncident),
+      plans: plans.map((row) => row.plan as RecoveryPlan),
+      policy: {
+        horizonHours: 24, protectedFloorPct: 0.2, maxDeferralHours: 6, coldUpperC: 8, coldLowerC: 2,
+        coldWarningSlopeCPerMin: 0.05, decisionLeadMinutes: 20, prepMinutes: 5, maxNodes: 5000, maxHops: 3,
+        maxSplitCombos: 24, maxScenarios: 3, watchdogMs: 2500, spendLimits: {
+          operator: 0, supervisor: 250_000, buyer: 100_000, dispatcher: 25_000, admin: 1_000_000, quality: 25_000, demand_owner: 0,
+        },
+        emergencyRoles: ['supervisor', 'admin'], supplierLeadHours: 2, vehicleSpeedKmh: 55, loadMinutes: 15, inspectionMinutes: 10,
+      },
+    };
+  }
+
+  async seed(snapshot: NetworkSnapshot): Promise<void> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await this.persistSnapshot(client, snapshot);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async saveCycle(result: CycleResult): Promise<void> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      for (const incident of result.incidents) await this.upsertIncident(client, incident);
+      for (const plan of result.plans) await this.upsertPlan(client, plan);
+      await this.appendEvent(client, {
+        id: `evt:cycle:${stableHash(result.selected.map((p) => p.id)).slice(0, 12)}:${Date.now()}`,
+        type: 'plan.proposed',
+        aggregate: { type: 'cycle', id: `v${result.baseline ? '1' : '1'}` },
+        version: 1,
+        occurredAt: new Date().toISOString(),
+        payload: { selected: result.selected.map((p) => p.id), incidents: result.incidents.map((i) => i.id) },
+      } as DomainEvent);
+      await client.query(
+        'INSERT INTO cycle_runs (snapshot_version, incident_count, selected_plan_ids, baseline_objective, notes) VALUES ($1,$2,$3,$4,$5)',
+        [1, result.incidents.length, json(result.selected.map((p) => p.id)), json(result.baseline), json(result.notes)],
+      );
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async getPlan(id: string): Promise<RecoveryPlan | undefined> {
+    const rows = await this.q(this.pool, 'SELECT plan FROM plans WHERE id = $1', [id]);
+    return rows[0]?.plan as RecoveryPlan | undefined;
+  }
+
+  async savePlan(plan: RecoveryPlan): Promise<void> {
+    await this.upsertPlan(this.pool, plan);
+  }
+
+  async reserve(planId: string, actor: Actor): Promise<ReservationResult> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const planRows = await this.q(client, 'SELECT plan FROM plans WHERE id = $1 FOR UPDATE', [planId]);
+      if (!planRows[0]) throw new Error(`unknown plan ${planId}`);
+      const plan = planRows[0].plan as RecoveryPlan;
+      if (plan.reservation?.status === 'reserved') {
+        await client.query('COMMIT');
+        return plan.reservation;
+      }
+      const snapshot = await this.loadSnapshotWith(client);
+      const candidate = simulateReservation(snapshot, plan);
+      if (candidate.status === 'rejected') {
+        plan.reservation = candidate;
+        plan.status = 'rejected';
+        await this.upsertPlan(client, plan);
+        await this.auditWith(client, actor, 'plan.reserve.rejected', planId, { reason: candidate.reason });
+        await client.query('COMMIT');
+        return candidate;
+      }
+      const lines = [...candidate.stock].sort((a, b) => `${a.batchId}@${a.locationId}`.localeCompare(`${b.batchId}@${b.locationId}`));
+      for (const line of lines) {
+        const held = await this.q(
+          client,
+          'SELECT on_hand, encumbered, reserved, unavailable FROM holdings WHERE batch_id=$1 AND location_id=$2 FOR UPDATE',
+          [line.batchId, line.locationId],
+        );
+        if (!held[0]) throw new Error(`holding missing ${line.batchId}@${line.locationId}`);
+        const available = num(held[0].on_hand) - num(held[0].encumbered) - num(held[0].reserved) - num(held[0].unavailable);
+        if (available < line.qty) throw new Error(`insufficient stock at reservation time for ${line.batchId}`);
+        await client.query('UPDATE holdings SET reserved = reserved + $3 WHERE batch_id=$1 AND location_id=$2', [line.batchId, line.locationId, line.qty]);
+      }
+      for (const action of plan.actions) {
+        for (const [index, claim] of action.resourceClaims.entries()) {
+          const id = `claim:${plan.id}:${action.id}:${index}`;
+          await client.query(
+            `INSERT INTO resource_claims (id, resource_id, start_at, end_at, plan_id, action_id, status)
+             VALUES ($1,$2,$3,$4,$5,$6,'reserved') ON CONFLICT (id) DO NOTHING`,
+            [id, claim.resourceId, claim.start, claim.end, planId, action.id],
+          );
+        }
+      }
+      plan.reservation = candidate;
+      plan.status = 'reserved';
+      await this.upsertPlan(client, plan);
+      await client.query('INSERT INTO processed_events (event_id, kind, result) VALUES ($1,$2,$3) ON CONFLICT (event_id) DO NOTHING', [`reserve:${planId}`, 'plan.reserved', json(candidate)]);
+      await this.auditWith(client, actor, 'plan.reserved', planId, { stock: candidate.stock, spend: candidate.spend });
+      await client.query('COMMIT');
+      return candidate;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      if ((error as { code?: string }).code === '23P01') {
+        return { planId, status: 'rejected', reason: 'resource claim overlaps an existing reservation', stock: [], resourceClaimIds: [], spend: 0, expiresAt: new Date().toISOString() };
+      }
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async authorize(planId: string, actor: Actor): Promise<AuthorizationResult> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const rows = await this.q(client, 'SELECT plan FROM plans WHERE id=$1 FOR UPDATE', [planId]);
+      if (!rows[0]) throw new Error(`unknown plan ${planId}`);
+      const plan = rows[0].plan as RecoveryPlan;
+      const snapshot = await this.loadSnapshotWith(client);
+      const result = authorizePlan({ ...snapshot, now: this.clock() }, plan, actor);
+      plan.authorization = result;
+      if (result.decision === 'authorized') plan.status = 'authorized';
+      await this.upsertPlan(client, plan);
+      await this.auditWith(client, actor, `plan.${result.decision}`, planId, { reason: result.reason });
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async dispatch(planId: string): Promise<DispatchIntent[]> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const rows = await this.q(client, 'SELECT plan FROM plans WHERE id=$1 FOR UPDATE', [planId]);
+      if (!rows[0]) throw new Error(`unknown plan ${planId}`);
+      const plan = rows[0].plan as RecoveryPlan;
+      const snapshot = await this.loadSnapshotWith(client);
+      const intents = buildDispatchSequence({ ...snapshot, now: this.clock() }, plan);
+      plan.dispatch = intents;
+      if (intents.length > 0) plan.status = 'dispatched';
+      await this.upsertPlan(client, plan);
+      await this.appendEvent(client, {
+        id: `evt:dispatch:${planId}:${intents.length}`,
+        type: 'plan.dispatched',
+        aggregate: { type: 'plan', id: planId },
+        version: 1,
+        occurredAt: new Date().toISOString(),
+        payload: { intents: intents.map((i) => i.externalId) },
+      } as DomainEvent);
+      await client.query('COMMIT');
+      return intents;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async execute(planId: string, options: { partialQty?: number }): Promise<ExecuteResult> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const rows = await this.q(client, 'SELECT plan FROM plans WHERE id=$1 FOR UPDATE', [planId]);
+      if (!rows[0]) throw new Error(`unknown plan ${planId}`);
+      const plan = rows[0].plan as RecoveryPlan;
+      const processed = await this.q(client, 'SELECT 1 FROM processed_events WHERE event_id=$1', [`execute:${planId}`]);
+      if (processed[0]) {
+        await client.query('COMMIT');
+        return { reports: [], reconciliations: [], events: [], duplicates: [`execute:${planId}`] };
+      }
+      const snapshot = await this.loadSnapshotWith(client);
+      const inputs = simulateCompletion({ ...snapshot, now: this.clock() }, plan, options);
+      const result = executePlan({ ...snapshot, now: this.clock() }, plan, inputs);
+      if (result.reports.length === 0) {
+        await client.query('ROLLBACK');
+        return { reports: [], reconciliations: [], events: [], duplicates: [] };
+      }
+      await this.persistSnapshot(client, result.snapshot);
+      const failed = result.reports.some((r) => r.outcome === 'failed');
+      const partial = result.reports.some((r) => r.outcome === 'partial');
+      plan.status = failed ? 'failed' : partial ? 'partially_executed' : 'verified';
+      await this.upsertPlan(client, plan);
+      await client.query('INSERT INTO processed_events (event_id, kind, result) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [`execute:${planId}`, 'plan.executed', json({ reports: result.reports.length })]);
+      for (const event of result.events) await this.appendEvent(client, event);
+      await client.query('COMMIT');
+      return { reports: result.reports, reconciliations: result.reconciliations, events: result.events, duplicates: result.duplicates };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async ingestTelemetry(events: RawTelemetryEvent[]): Promise<IngestResult> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      let accepted = 0;
+      let duplicates = 0;
+      for (const event of events) {
+        const inserted = await client.query(
+          `INSERT INTO telemetry (event_id, shipment_id, observed_at, recorded_at, temp_c, lat, lon, seq, source)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (event_id) DO NOTHING RETURNING event_id`,
+          [event.eventId, event.shipmentId, event.observedAt, event.recordedAt, event.tempC, event.lat, event.lon, event.seq, event.source],
+        );
+        if (inserted.rowCount === 0) {
+          duplicates += 1;
+          continue;
+        }
+        accepted += 1;
+        await client.query('UPDATE shipments SET temperature_c=$2, last_ping_at=$3 WHERE id=$1', [event.shipmentId, event.tempC, event.observedAt]);
+      }
+      const snapshot = await this.loadSnapshotWith(client);
+      const samples = await this.q(client, 'SELECT * FROM telemetry ORDER BY observed_at, seq');
+      const byShipment = new Map<string, RawTelemetryEvent[]>();
+      for (const row of samples) {
+        const list = byShipment.get(row.shipment_id) ?? [];
+        list.push({
+          eventId: row.event_id, shipmentId: row.shipment_id, observedAt: iso(row.observed_at), recordedAt: iso(row.recorded_at),
+          tempC: num(row.temp_c), lat: num(row.lat), lon: num(row.lon), seq: num(row.seq), source: row.source,
+        });
+        byShipment.set(row.shipment_id, list);
+      }
+      const detection = detectAll(snapshot, byShipment);
+      for (const incident of detection.incidents) await this.upsertIncident(client, incident);
+      await this.appendEvent(client, {
+        id: `evt:telemetry:${events.map((e) => e.eventId).join(',')}`.slice(0, 180),
+        type: 'telemetry.ingested',
+        aggregate: { type: 'telemetry', id: events[0].shipmentId },
+        version: 1,
+        occurredAt: new Date().toISOString(),
+        payload: { accepted, duplicates, incidents: detection.incidents.map((i) => i.id) },
+      } as DomainEvent);
+      await client.query('COMMIT');
+      return { accepted, duplicates, incidentIds: detection.incidents.map((i) => i.id) };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async acknowledgeIncident(id: string, actor: Actor): Promise<boolean> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await client.query("UPDATE incidents SET status='investigating' WHERE id=$1", [id]);
+      if (result.rowCount === 0) {
+        await client.query('ROLLBACK');
+        return false;
+      }
+      await this.auditWith(client, actor, 'incident.acknowledged', id, {});
+      await client.query('COMMIT');
+      return true;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async audit(actor: Actor, action: string, subject: string, detail: Record<string, unknown>): Promise<void> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await this.auditWith(client, actor, action, subject, detail);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  private async auditWith(client: Client, actor: Actor, action: string, subject: string, detail: Record<string, unknown>): Promise<void> {
+    await client.query('LOCK TABLE audit_log IN EXCLUSIVE MODE');
+    const last = await this.q(client, 'SELECT hash FROM audit_log ORDER BY id DESC LIMIT 1');
+    const prevHash = (last[0]?.hash as string) ?? 'GENESIS';
+    const at = new Date().toISOString();
+    const body = { at, actor: actor.id, role: actor.role, action, subject, detail, prevHash };
+    const hash = stableHash(body);
+    await client.query(
+      'INSERT INTO audit_log (at, actor, role, action, subject, detail, prev_hash, hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+      [at, actor.id, actor.role, action, subject, json(detail), prevHash, hash],
+    );
+  }
+
+  private async appendEvent(client: Client, event: DomainEvent): Promise<void> {
+    await client.query('INSERT INTO outbox (topic, key, payload) VALUES ($1,$2,$3)', [
+      'sc.events',
+      `${event.aggregate.type}:${event.aggregate.id}`,
+      json({ id: event.id, type: event.type, aggregate: event.aggregate, version: event.version, occurredAt: event.occurredAt, payload: event.payload }),
+    ]);
+  }
+
+  private async upsertIncident(client: Client, incident: Incident): Promise<void> {
+    await client.query(
+      `INSERT INTO incidents (id, kind, severity, cause, status, detected_at, shipment_id, location_id, product_id, affected_requirement_ids, evidence_ids, summary, closure)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+       ON CONFLICT (id) DO UPDATE SET status=EXCLUDED.status, summary=EXCLUDED.summary, evidence_ids=EXCLUDED.evidence_ids`,
+      [incident.id, incident.kind, incident.severity, incident.cause, incident.status, incident.detectedAt, incident.shipmentId ?? null, incident.locationId ?? null, incident.productId ?? null, json(incident.affectedRequirementIds), json(incident.evidenceIds), incident.summary, incident.closure],
+    );
+  }
+
+  private async upsertPlan(client: Client, plan: RecoveryPlan): Promise<void> {
+    await client.query(
+      `INSERT INTO plans (id, incident_id, version, status, snapshot_version, signature, plan, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,now())
+       ON CONFLICT (id) DO UPDATE SET status=EXCLUDED.status, plan=EXCLUDED.plan, snapshot_version=EXCLUDED.snapshot_version, updated_at=now()`,
+      [plan.id, plan.incidentId, plan.version, plan.status, plan.snapshotVersion, plan.signature, json(plan)],
+    );
+  }
+
+  private async persistSnapshot(client: Client, snapshot: NetworkSnapshot): Promise<void> {
+    for (const location of snapshot.locations) {
+      await client.query(
+        `INSERT INTO locations (id,name,kind,lat,lon,region,capacity_kg,docks) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+         ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, capacity_kg=EXCLUDED.capacity_kg, docks=EXCLUDED.docks`,
+        [location.id, location.name, location.kind, location.lat, location.lon, location.region, location.capacityKg, location.docks],
+      );
+    }
+    for (const product of snapshot.products) {
+      await client.query(
+        `INSERT INTO products (id,name,unit,category,temp_min_c,temp_max_c,shelf_life_hours,unit_value,substitute_for)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (id) DO NOTHING`,
+        [product.id, product.name, product.unit, product.category, product.tempMinC, product.tempMaxC, product.shelfLifeHours, product.unitValue, json(product.substituteFor)],
+      );
+    }
+    for (const batch of snapshot.batches) {
+      await client.query(
+        `INSERT INTO batches (id,product_id,lot,qty,location_id,produced_at,expires_at,state,unit_cost,latest_temp_c,last_temp_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+         ON CONFLICT (id) DO UPDATE SET qty=EXCLUDED.qty, state=EXCLUDED.state, location_id=EXCLUDED.location_id, latest_temp_c=EXCLUDED.latest_temp_c`,
+        [batch.id, batch.productId, batch.lot, batch.qty, batch.locationId, batch.producedAt, batch.expiresAt, batch.state, batch.unitCost, batch.latestTempC ?? null, batch.lastTempAt ?? null],
+      );
+    }
+    for (const holding of snapshot.holdings) {
+      await client.query(
+        `INSERT INTO holdings (batch_id, location_id, on_hand, encumbered, reserved, unavailable)
+         VALUES ($1,$2,$3,$4,$5,$6)
+         ON CONFLICT (batch_id, location_id) DO UPDATE SET on_hand=EXCLUDED.on_hand, encumbered=EXCLUDED.encumbered, reserved=EXCLUDED.reserved, unavailable=EXCLUDED.unavailable`,
+        [holding.batchId, holding.locationId, holding.onHand, holding.encumbered, holding.reserved, holding.unavailable],
+      );
+    }
+    for (const shipment of snapshot.shipments) {
+      await client.query(
+        `INSERT INTO shipments (id,vehicle_id,origin_location_id,destination_location_id,depart_at,eta_at,arrived_at,status,reefer,temperature_c,last_ping_at,distance_km,driver,source,notes)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+         ON CONFLICT (id) DO UPDATE SET eta_at=EXCLUDED.eta_at, arrived_at=EXCLUDED.arrived_at, status=EXCLUDED.status, temperature_c=EXCLUDED.temperature_c`,
+        [shipment.id, shipment.vehicleId, shipment.originLocationId, shipment.destinationLocationId, shipment.departAt, shipment.etaAt, shipment.arrivedAt ?? null, shipment.status, shipment.reefer, shipment.temperatureC ?? null, shipment.lastPingAt ?? null, shipment.distanceKm, shipment.driver, shipment.source, shipment.notes ?? null],
+      );
+      for (const line of shipment.cargo) {
+        await client.query(
+          `INSERT INTO shipment_cargo (shipment_id,batch_id,product_id,qty,verified_qty) VALUES ($1,$2,$3,$4,$5)
+           ON CONFLICT (shipment_id,batch_id) DO UPDATE SET qty=EXCLUDED.qty, verified_qty=EXCLUDED.verified_qty`,
+          [shipment.id, line.batchId, line.productId, line.qty, line.verifiedQty],
+        );
+      }
+    }
+    for (const req of snapshot.requirements) {
+      await client.query(
+        `INSERT INTO requirements (id,demand_owner,customer,location_id,product_id,qty_requested,earliest_at,latest_at,priority,protected,served_qty,late_served_qty,historical_miss_qty,backlog_qty,status,allowed_substitute_product_ids,source,unit_value,notes)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+         ON CONFLICT (id) DO UPDATE SET qty_requested=EXCLUDED.qty_requested, served_qty=EXCLUDED.served_qty, late_served_qty=EXCLUDED.late_served_qty, historical_miss_qty=EXCLUDED.historical_miss_qty, backlog_qty=EXCLUDED.backlog_qty, status=EXCLUDED.status, latest_at=EXCLUDED.latest_at`,
+        [req.id, req.demandOwner, req.customer, req.locationId, req.productId, req.qtyRequested, req.earliestAt, req.latestAt, req.priority, req.protected, req.servedQty, req.lateServedQty, req.historicalMissQty, req.backlogQty, req.status, json(req.allowedSubstituteProductIds), req.source, req.unitValue, req.notes ?? null],
+      );
+    }
+    for (const resource of snapshot.resources) {
+      await client.query(
+        `INSERT INTO resources (id,kind,name,location_id,capacity_kg,reefer,cost_per_km,supplies,available_from,available_to)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (id) DO NOTHING`,
+        [resource.id, resource.kind, resource.name, resource.locationId ?? null, resource.capacityKg ?? null, resource.reefer ?? null, resource.costPerKm ?? null, json(resource.supplies ?? []), resource.availableFrom, resource.availableTo],
+      );
+    }
+    for (const claim of snapshot.claims) {
+      await client.query(
+        `INSERT INTO resource_claims (id,resource_id,start_at,end_at,plan_id,action_id,status) VALUES ($1,$2,$3,$4,$5,$6,$7)
+         ON CONFLICT (id) DO UPDATE SET status=EXCLUDED.status`,
+        [claim.id, claim.resourceId, claim.start, claim.end, claim.planId, claim.actionId, claim.status],
+      );
+    }
+    for (const ev of snapshot.evidence) {
+      await client.query(
+        `INSERT INTO evidence (id,kind,subject_id,subject_type,recorded_at,effective_at,payload,source,confidence,supersedes)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (id) DO NOTHING`,
+        [ev.id, ev.kind, ev.subjectId, ev.subjectType, ev.recordedAt, ev.effectiveAt, json(ev.payload), ev.source, ev.confidence, ev.supersedes ?? null],
+      );
+    }
+    for (const incident of snapshot.incidents) await this.upsertIncident(client, incident);
+  }
+
+  async close(): Promise<void> {
+    await this.pool.end();
+  }
+}
+
+function mapLocation(row: Row): Location {
+  return { id: row.id, name: row.name, kind: row.kind, lat: num(row.lat), lon: num(row.lon), region: row.region, capacityKg: num(row.capacity_kg), docks: num(row.docks) };
+}
+function mapProduct(row: Row): Product {
+  return { id: row.id, name: row.name, unit: row.unit, category: row.category, tempMinC: num(row.temp_min_c), tempMaxC: num(row.temp_max_c), shelfLifeHours: num(row.shelf_life_hours), unitValue: num(row.unit_value), substituteFor: row.substitute_for };
+}
+function mapBatch(row: Row): Batch {
+  return { id: row.id, productId: row.product_id, lot: row.lot, qty: num(row.qty), locationId: row.location_id, producedAt: iso(row.produced_at), expiresAt: iso(row.expires_at), state: row.state, unitCost: num(row.unit_cost), latestTempC: row.latest_temp_c == null ? undefined : num(row.latest_temp_c), lastTempAt: row.last_temp_at ? iso(row.last_temp_at) : undefined };
+}
+function mapHolding(row: Row): Holding {
+  return { batchId: row.batch_id, locationId: row.location_id, onHand: num(row.on_hand), encumbered: num(row.encumbered), reserved: num(row.reserved), unavailable: num(row.unavailable) };
+}
+function mapShipment(row: Row, cargo: Row[]): Shipment {
+  return {
+    id: row.id, vehicleId: row.vehicle_id, originLocationId: row.origin_location_id, destinationLocationId: row.destination_location_id,
+    departAt: iso(row.depart_at), etaAt: iso(row.eta_at), arrivedAt: row.arrived_at ? iso(row.arrived_at) : undefined, status: row.status,
+    cargo: cargo.filter((c) => c.shipment_id === row.id).map((c) => ({ batchId: c.batch_id, productId: c.product_id, qty: num(c.qty), verifiedQty: num(c.verified_qty) })),
+    reefer: row.reefer, temperatureC: row.temperature_c == null ? undefined : num(row.temperature_c), lastPingAt: row.last_ping_at ? iso(row.last_ping_at) : undefined,
+    distanceKm: num(row.distance_km), driver: row.driver, source: row.source, notes: row.notes ?? undefined,
+  };
+}
+function mapRequirement(row: Row): Requirement {
+  return {
+    id: row.id, demandOwner: row.demand_owner, customer: row.customer, locationId: row.location_id, productId: row.product_id,
+    qtyRequested: num(row.qty_requested), earliestAt: iso(row.earliest_at), latestAt: iso(row.latest_at), priority: row.priority,
+    protected: row.protected, servedQty: num(row.served_qty), lateServedQty: num(row.late_served_qty), historicalMissQty: num(row.historical_miss_qty),
+    backlogQty: num(row.backlog_qty), status: row.status, allowedSubstituteProductIds: row.allowed_substitute_product_ids, source: row.source,
+    unitValue: num(row.unit_value), notes: row.notes ?? undefined,
+  };
+}
+function mapResource(row: Row): Resource {
+  return { id: row.id, kind: row.kind, name: row.name, locationId: row.location_id ?? undefined, capacityKg: row.capacity_kg == null ? undefined : num(row.capacity_kg), reefer: row.reefer ?? undefined, costPerKm: row.cost_per_km == null ? undefined : num(row.cost_per_km), supplies: row.supplies, availableFrom: iso(row.available_from), availableTo: iso(row.available_to) };
+}
+function mapClaim(row: Row): ResourceClaim {
+  return { id: row.id, resourceId: row.resource_id, start: iso(row.start_at), end: iso(row.end_at), planId: row.plan_id, actionId: row.action_id, status: row.status };
+}
+function mapEvidence(row: Row): Evidence {
+  return { id: row.id, kind: row.kind, subjectId: row.subject_id, subjectType: row.subject_type, recordedAt: iso(row.recorded_at), effectiveAt: iso(row.effective_at), payload: row.payload, source: row.source, confidence: num(row.confidence), supersedes: row.supersedes ?? undefined };
+}
+function mapIncident(row: Row): Incident {
+  return { id: row.id, kind: row.kind, severity: row.severity, cause: row.cause, status: row.status, detectedAt: iso(row.detected_at), shipmentId: row.shipment_id ?? undefined, locationId: row.location_id ?? undefined, productId: row.product_id ?? undefined, affectedRequirementIds: row.affected_requirement_ids, evidenceIds: row.evidence_ids, summary: row.summary, closure: row.closure };
+}
