@@ -54,16 +54,16 @@ export function LoginScreen({ onLogin, busy, error }: Props) {
         }}
         style={{ flex: 1 }}
       >
-        <View style={{ width: '100%', maxWidth: 420, gap: spacing['2xl'] }}>
+        <View style={{ width: '100%', maxWidth: 420, gap: spacing.xl }}>
           {/* Logo and Brand */}
           <View style={{ gap: spacing.sm }}>
             <View 
               style={{ 
-                width: 56, 
-                height: 56, 
+                width: 44, 
+                height: 44, 
                 backgroundColor: colors.orange500,
                 borderRadius: radius.lg,
-                ...shadows.orange,
+                boxShadow: shadows.orange,
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
@@ -82,8 +82,8 @@ export function LoginScreen({ onLogin, busy, error }: Props) {
             </H1>
             <Body style={{ color: colors.textMuted, lineHeight: 24 }}>
               {credentials 
-                ? 'Sign in to access your supply chain intelligence workspace.' 
-                : 'Select your operational role to begin the interactive simulation.'}
+                ? 'Enter your credentials.' 
+                : 'Choose a demo role.'}
             </Body>
           </View>
 
@@ -108,7 +108,7 @@ export function LoginScreen({ onLogin, busy, error }: Props) {
             </View>
           ) : (
             <View style={{ gap: spacing.md }}>
-              {roles.map(({ id, label, desc }) => (
+              {roles.map(({ id, label }) => (
                 <Pressable
                   accessibilityRole="radio"
                   accessibilityState={{ checked: role === id }}
@@ -117,7 +117,7 @@ export function LoginScreen({ onLogin, busy, error }: Props) {
                 >
                   <Card
                     variant={role === id ? 'elevated' : 'default'}
-                    padding="lg"
+                    padding="md"
                     style={{
                       borderWidth: 2,
                       borderColor: role === id ? colors.orange500 : colors.border,
@@ -127,7 +127,7 @@ export function LoginScreen({ onLogin, busy, error }: Props) {
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                       <View style={{ flex: 1, gap: 4 }}>
                         <Body style={{ fontWeight: '600', fontSize: 16 }}>{label}</Body>
-                        <Small style={{ color: colors.textMuted }}>{desc}</Small>
+                        
                       </View>
                       <View
                         style={{
@@ -161,7 +161,7 @@ export function LoginScreen({ onLogin, busy, error }: Props) {
               fullWidth
               size="lg"
             >
-              {busy ? 'Authenticating...' : credentials ? 'Sign In' : 'Launch Demo Session'}
+              {busy ? 'Authenticating...' : credentials ? 'Sign In' : 'Open demo'}
             </Button>
 
             <Pressable
@@ -175,12 +175,6 @@ export function LoginScreen({ onLogin, busy, error }: Props) {
             </Pressable>
           </View>
 
-          {/* Footer */}
-          <View style={{ marginTop: spacing.xl, paddingTop: spacing.xl, borderTopWidth: 1, borderTopColor: colors.borderSoft }}>
-            <Caption style={{ color: colors.textFaint, textAlign: 'center' }}>
-              Premium supply chain intelligence platform
-            </Caption>
-          </View>
         </View>
       </ScrollView>
 
@@ -206,24 +200,6 @@ export function LoginScreen({ onLogin, busy, error }: Props) {
                 opacity: 0.9,
               }}
             />
-            {/* Overlay Content */}
-            <View 
-              style={{
-                position: 'absolute',
-                bottom: 0,
-                left: 0,
-                right: 0,
-                padding: spacing['2xl'],
-                backgroundColor: 'rgba(15, 23, 42, 0.85)',
-              }}
-            >
-              <H1 style={{ color: colors.textInverse, fontSize: 32, marginBottom: spacing.sm }}>
-                Real-time Supply Chain Intelligence
-              </H1>
-              <Body style={{ color: colors.slate300, lineHeight: 24 }}>
-                Monitor cold-chain integrity, predict disruptions, and orchestrate recovery plans across your global logistics network.
-              </Body>
-            </View>
           </Card>
         </View>
       )}

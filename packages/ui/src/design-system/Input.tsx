@@ -73,7 +73,7 @@ export function Input({
           borderColor: getBorderColor(),
           borderRadius: radius.md,
           minHeight: multiline ? 80 : 44,
-          ...(isFocused && !hasError ? shadows.sm : {}),
+          boxShadow: isFocused && !hasError ? shadows.sm : undefined,
         }}
       >
         {icon && (

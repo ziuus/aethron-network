@@ -7,12 +7,11 @@
 import { useMemo, useState } from 'react';
 import { ScrollView, View, useWindowDimensions, Pressable } from 'react-native';
 import type { NetworkSnapshot, Shipment } from '@sc/contracts';
-import { H1, H3, H4, Body, Small, Caption, Label } from '../design-system/typography';
-import { Button } from '../design-system/Button';
+import { H1, H4, Body, Small, Caption, Label } from '../design-system/typography';
 import { Card, MetricCard } from '../design-system/Card';
 import { Badge, StatusBadge } from '../design-system/Badge';
-import { colors, spacing, radius, supplyChainColors } from '../design-system/tokens';
-import { clockTime, kg, relative, titleCase } from '../format';
+import { colors, spacing, radius } from '../design-system/tokens';
+import { clockTime, kg, relative } from '../format';
 
 export function ShipmentsScreen({ snapshot }: { snapshot: NetworkSnapshot }) {
   const { width } = useWindowDimensions();
@@ -23,7 +22,7 @@ export function ShipmentsScreen({ snapshot }: { snapshot: NetworkSnapshot }) {
     () =>
       snapshot.shipments.filter((s) => {
         if (filter === 'active') return ['planned', 'loading', 'in_transit', 'delayed'].includes(s.status);
-        if (filter === 'exception') return s.status === 'delayed' || temperatureBreach(s, snapshot);
+        if (filter === 'exception') return s.qualityHold || s.status === 'delayed' || temperatureBreach(s, snapshot);
         return true;
       }),
     [snapshot, filter],
@@ -83,8 +82,8 @@ export function ShipmentsScreen({ snapshot }: { snapshot: NetworkSnapshot }) {
       {/* Filters */}
       <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
         {([
-          { id: 'active', label: 'Active Shipments', count: shipments.filter(s => filter === 'active').length },
-          { id: 'exception', label: 'Exceptions Only', count: breachCount + delayedCount },
+          { id: 'active', label: 'Active Shipments', count: snapshot.shipments.filter(s=>['planned','loading','in_transit','delayed'].includes(s.status)).length },
+          { id: 'exception', label: 'Exceptions Only', count: snapshot.shipments.filter(s=>s.qualityHold || s.status==='delayed'||temperatureBreach(s,snapshot)).length },
           { id: 'all', label: 'All Shipments', count: snapshot.shipments.length },
         ] as const).map(({ id, label, count }) => (
           <Pressable key={id} onPress={() => setFilter(id)}>

@@ -6,7 +6,7 @@
 
 import React from 'react';
 import { View, ViewStyle } from 'react-native';
-import { colors, spacing, radius, statusColors } from './tokens';
+import { colors, spacing, radius } from './tokens';
 import { BadgeText } from './typography';
 
 export type BadgeVariant = 'default' | 'success' | 'warning' | 'error' | 'info' | 'orange';

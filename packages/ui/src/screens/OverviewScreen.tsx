@@ -8,9 +8,9 @@ import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import type { NetworkSnapshot, RecoveryPlan } from '@sc/contracts';
 import { H1, H3, H4, Body, Small, Caption, Label, MetricValue } from '../design-system/typography';
 import { Button } from '../design-system/Button';
-import { Card, MetricCard, StatusCard } from '../design-system/Card';
-import { Badge, StatusBadge } from '../design-system/Badge';
-import { colors, spacing, radius, shadows, supplyChainColors } from '../design-system/tokens';
+import { Card, MetricCard } from '../design-system/Card';
+import { Badge } from '../design-system/Badge';
+import { colors, spacing } from '../design-system/tokens';
 import { time, titleCase } from '../format';
 
 interface Props {
@@ -60,10 +60,10 @@ export function OverviewScreen({ snapshot: s, busy, onReplan, onOpenPlan, onOpen
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.lg, flexWrap: 'wrap' }}>
         <View style={{ gap: spacing.xs }}>
           <H1 style={{ fontSize: wide ? 36 : 28 }}>
-            Supply Chain Overview
+            Overview
           </H1>
           <Body style={{ color: colors.textMuted }}>
-            Real-time operational intelligence · Updated {time(s.now)}
+            Simulation · {time(s.now)}
           </Body>
         </View>
         <Button 
@@ -73,7 +73,7 @@ export function OverviewScreen({ snapshot: s, busy, onReplan, onOpenPlan, onOpen
           size={wide ? 'lg' : 'md'}
           variant={atRiskCount > 0 ? 'primary' : 'secondary'}
         >
-          {busy ? 'Analyzing...' : 'Run Recovery Analysis'}
+          {busy ? 'Analyzing...' : 'Run recovery'}
         </Button>
       </View>
 

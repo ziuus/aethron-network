@@ -13,7 +13,7 @@ interface CardProps {
   variant?: 'default' | 'flat' | 'bordered' | 'elevated';
   padding?: keyof typeof spacing;
   onPress?: () => void;
-  style?: ViewStyle;
+  style?: import("react-native").StyleProp<ViewStyle>;
 }
 
 export function Card({
@@ -28,7 +28,7 @@ export function Card({
       backgroundColor: colors.panel,
       borderWidth: 1,
       borderColor: colors.border,
-      ...shadows.sm,
+      boxShadow: shadows.sm,
     },
     flat: {
       backgroundColor: colors.panelAlt,
@@ -42,7 +42,7 @@ export function Card({
     elevated: {
       backgroundColor: colors.raised,
       borderWidth: 0,
-      ...shadows.lg,
+      boxShadow: shadows.lg,
     },
   };
 
@@ -81,7 +81,7 @@ export function MetricCard({
 }: {
   children: React.ReactNode;
   highlight?: boolean;
-  style?: ViewStyle;
+  style?: import("react-native").StyleProp<ViewStyle>;
 }) {
   return (
     <Card
@@ -107,7 +107,7 @@ export function StatusCard({
 }: {
   children: React.ReactNode;
   status: 'success' | 'warning' | 'error' | 'info';
-  style?: ViewStyle;
+  style?: import("react-native").StyleProp<ViewStyle>;
 }) {
   const statusColors = {
     success: colors.success,
@@ -126,7 +126,7 @@ export function StatusCard({
         {
           borderLeftWidth: 4,
           borderLeftColor: statusColor,
-          backgroundColor: `${statusColor}08` as any,
+          backgroundColor: `${statusColor}08`
         },
         style,
       ]}
