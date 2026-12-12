@@ -1,0 +1,1 @@
+Error response from daemon: Conflict. The container name "/supplychain-proof-broker-1" is already in use by container "bd693a3392f5e2b93a8672ee82619e618252591c53eaa83967491ce2d8b5f9ad". You have to remove (or rename) that container to be able to reuse that name.

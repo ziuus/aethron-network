@@ -1,0 +1,10 @@
+supplychain-proof-mongo-1 78.31MiB / 7.504GiB 0.44%
+supplychain-proof-broker-1 68.35MiB / 7.504GiB 0.48%
+supplychain-proof-connect-1 439.9MiB / 7.504GiB 619.43%
+supplychain-proof-pg-1 30.9MiB / 7.504GiB 0.01%
+supplychain-proof-redis-1 11.56MiB / 7.504GiB 0.65%
+TYPE            TOTAL     ACTIVE    SIZE      RECLAIMABLE
+Images          5         5         3.019GB   0B (0%)
+Containers      5         5         33.84kB   0B (0%)
+Local Volumes   8         8         1.648GB   0B (0%)
+Build Cache     0         0         0B        0B

@@ -1,0 +1,4 @@
+traffic-aware request: ('unavailable', 403)
+fixture synthetic-v1 age 0 estimated arrival 1800
+fixture synthetic-v1 age 60 estimated arrival 1860
+timeout yields unavailable, no live ETA

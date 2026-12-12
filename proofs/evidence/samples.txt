@@ -1,0 +1,175 @@
+07:45:50
+supplyproofmeasured-broker-1 72.88MiB / 7.504GiB 0.65%
+supplyproofmeasured-connect-1 395.6MiB / 7.504GiB 588.30%
+supplyproofmeasured-metrics-1 80.51MiB / 7.504GiB 0.05%
+supplyproofmeasured-mongo-1 80.74MiB / 7.504GiB 0.40%
+supplyproofmeasured-pg-1 78.95MiB / 7.504GiB 0.02%
+supplyproofmeasured-redis-1 4.23MiB / 7.504GiB 0.68%
+07:45:54
+supplyproofmeasured-broker-1 72.9MiB / 7.504GiB 0.24%
+supplyproofmeasured-connect-1 407.6MiB / 7.504GiB 463.75%
+supplyproofmeasured-metrics-1 80.57MiB / 7.504GiB 0.05%
+supplyproofmeasured-mongo-1 80.8MiB / 7.504GiB 0.89%
+supplyproofmeasured-pg-1 78.95MiB / 7.504GiB 0.02%
+supplyproofmeasured-redis-1 3.992MiB / 7.504GiB 0.63%
+07:45:58
+supplyproofmeasured-broker-1 104.5MiB / 7.504GiB 1.91%
+supplyproofmeasured-connect-1 418.6MiB / 7.504GiB 412.37%
+supplyproofmeasured-metrics-1 81.2MiB / 7.504GiB 2.80%
+supplyproofmeasured-mongo-1 80.82MiB / 7.504GiB 2.77%
+supplyproofmeasured-pg-1 78.94MiB / 7.504GiB 0.01%
+supplyproofmeasured-redis-1 3.988MiB / 7.504GiB 0.77%
+07:46:03
+supplyproofmeasured-broker-1 103.9MiB / 7.504GiB 0.27%
+supplyproofmeasured-connect-1 422MiB / 7.504GiB 437.51%
+supplyproofmeasured-metrics-1 81.19MiB / 7.504GiB 0.47%
+supplyproofmeasured-mongo-1 81.55MiB / 7.504GiB 1.92%
+supplyproofmeasured-pg-1 78.97MiB / 7.504GiB 0.02%
+supplyproofmeasured-redis-1 3.98MiB / 7.504GiB 0.81%
+07:46:08
+supplyproofmeasured-broker-1 104.2MiB / 7.504GiB 0.72%
+supplyproofmeasured-connect-1 422.8MiB / 7.504GiB 404.95%
+supplyproofmeasured-metrics-1 81.4MiB / 7.504GiB 0.08%
+supplyproofmeasured-mongo-1 81.21MiB / 7.504GiB 0.47%
+supplyproofmeasured-pg-1 78.92MiB / 7.504GiB 0.02%
+supplyproofmeasured-redis-1 4.484MiB / 7.504GiB 0.74%
+07:46:12
+supplyproofmeasured-broker-1 108.4MiB / 7.504GiB 3.78%
+supplyproofmeasured-connect-1 470.9MiB / 7.504GiB 95.53%
+supplyproofmeasured-metrics-1 81.51MiB / 7.504GiB 0.20%
+supplyproofmeasured-mongo-1 97.18MiB / 7.504GiB 6.43%
+supplyproofmeasured-pg-1 78.91MiB / 7.504GiB 0.01%
+supplyproofmeasured-redis-1 4.188MiB / 7.504GiB 5.70%
+07:46:16
+supplyproofmeasured-broker-1 114.3MiB / 7.504GiB 0.51%
+supplyproofmeasured-connect-1 471MiB / 7.504GiB 2.49%
+supplyproofmeasured-metrics-1 81.37MiB / 7.504GiB 0.04%
+supplyproofmeasured-mongo-1 181.6MiB / 7.504GiB 0.30%
+supplyproofmeasured-pg-1 82.04MiB / 7.504GiB 0.01%
+supplyproofmeasured-redis-1 3.766MiB / 7.504GiB 0.54%
+07:46:20
+supplyproofmeasured-broker-1 114.8MiB / 7.504GiB 0.73%
+supplyproofmeasured-connect-1 471.7MiB / 7.504GiB 1.93%
+supplyproofmeasured-metrics-1 82MiB / 7.504GiB 0.03%
+supplyproofmeasured-mongo-1 181.7MiB / 7.504GiB 0.30%
+supplyproofmeasured-pg-1 81.71MiB / 7.504GiB 0.02%
+supplyproofmeasured-redis-1 3.762MiB / 7.504GiB 0.34%
+07:46:24
+supplyproofmeasured-broker-1 115.2MiB / 7.504GiB 1.97%
+supplyproofmeasured-connect-1 471.9MiB / 7.504GiB 1.58%
+supplyproofmeasured-metrics-1 81.91MiB / 7.504GiB 0.26%
+supplyproofmeasured-mongo-1 181.4MiB / 7.504GiB 1.52%
+supplyproofmeasured-pg-1 81.37MiB / 7.504GiB 0.01%
+supplyproofmeasured-redis-1 4.012MiB / 7.504GiB 0.49%
+07:46:29
+supplyproofmeasured-broker-1 115.1MiB / 7.504GiB 2.12%
+supplyproofmeasured-connect-1 471.6MiB / 7.504GiB 2.33%
+supplyproofmeasured-metrics-1 81.93MiB / 7.504GiB 0.74%
+supplyproofmeasured-mongo-1 181.2MiB / 7.504GiB 0.87%
+supplyproofmeasured-pg-1 81.36MiB / 7.504GiB 0.02%
+supplyproofmeasured-redis-1 3.762MiB / 7.504GiB 1.37%
+07:46:33
+supplyproofmeasured-broker-1 115MiB / 7.504GiB 1.98%
+supplyproofmeasured-connect-1 471.7MiB / 7.504GiB 2.67%
+supplyproofmeasured-metrics-1 81.54MiB / 7.504GiB 0.58%
+supplyproofmeasured-mongo-1 181.5MiB / 7.504GiB 0.75%
+supplyproofmeasured-pg-1 81.29MiB / 7.504GiB 0.03%
+supplyproofmeasured-redis-1 3.766MiB / 7.504GiB 1.07%
+07:46:37
+supplyproofmeasured-broker-1 115.7MiB / 7.504GiB 2.35%
+supplyproofmeasured-connect-1 472.3MiB / 7.504GiB 3.26%
+supplyproofmeasured-metrics-1 81.64MiB / 7.504GiB 0.10%
+supplyproofmeasured-mongo-1 181.2MiB / 7.504GiB 0.82%
+supplyproofmeasured-pg-1 81.28MiB / 7.504GiB 0.04%
+supplyproofmeasured-redis-1 3.512MiB / 7.504GiB 1.12%
+07:46:41
+supplyproofmeasured-broker-1 116MiB / 7.504GiB 1.99%
+supplyproofmeasured-connect-1 472.6MiB / 7.504GiB 4.10%
+supplyproofmeasured-metrics-1 82.12MiB / 7.504GiB 0.30%
+supplyproofmeasured-mongo-1 181.2MiB / 7.504GiB 0.83%
+supplyproofmeasured-pg-1 81.28MiB / 7.504GiB 0.02%
+supplyproofmeasured-redis-1 3.516MiB / 7.504GiB 1.34%
+07:46:45
+supplyproofchecked-redis-1 3.992MiB / 7.504GiB 0.56%
+supplyproofchecked-broker-1 28.29MiB / 7.504GiB 4.14%
+supplyproofchecked-mongo-1 70.25MiB / 7.504GiB 0.60%
+supplyproofchecked-metrics-1 15.71MiB / 7.504GiB 0.00%
+supplyproofchecked-connect-1 112.3MiB / 7.504GiB 268.70%
+supplyproofchecked-pg-1 21.44MiB / 7.504GiB 63.63%
+07:46:49
+supplyproofchecked-pg-1 20.31MiB / 7.504GiB 0.02%
+supplyproofchecked-connect-1 443.3MiB / 7.504GiB 675.76%
+supplyproofchecked-redis-1 4.742MiB / 7.504GiB 0.62%
+supplyproofchecked-mongo-1 70.61MiB / 7.504GiB 0.40%
+supplyproofchecked-metrics-1 15.96MiB / 7.504GiB 0.07%
+supplyproofchecked-broker-1 29.42MiB / 7.504GiB 0.77%
+07:46:54
+supplyproofchecked-pg-1 20.09MiB / 7.504GiB 0.03%
+supplyproofchecked-connect-1 455MiB / 7.504GiB 635.23%
+supplyproofchecked-redis-1 3.996MiB / 7.504GiB 0.64%
+supplyproofchecked-mongo-1 70.41MiB / 7.504GiB 0.44%
+supplyproofchecked-metrics-1 17.81MiB / 7.504GiB 0.35%
+supplyproofchecked-broker-1 29.82MiB / 7.504GiB 0.64%
+07:46:58
+supplyproofchecked-pg-1 20.08MiB / 7.504GiB 0.01%
+supplyproofchecked-connect-1 427.6MiB / 7.504GiB 604.52%
+supplyproofchecked-redis-1 4.492MiB / 7.504GiB 0.67%
+supplyproofchecked-mongo-1 70.95MiB / 7.504GiB 0.44%
+supplyproofchecked-metrics-1 20.25MiB / 7.504GiB 0.37%
+supplyproofchecked-broker-1 60.82MiB / 7.504GiB 2.41%
+07:47:02
+supplyproofchecked-pg-1 20.05MiB / 7.504GiB 0.02%
+supplyproofchecked-connect-1 429.3MiB / 7.504GiB 562.60%
+supplyproofchecked-redis-1 4.242MiB / 7.504GiB 0.64%
+supplyproofchecked-mongo-1 71.18MiB / 7.504GiB 0.44%
+supplyproofchecked-metrics-1 20.52MiB / 7.504GiB 0.33%
+supplyproofchecked-broker-1 60.81MiB / 7.504GiB 0.26%
+07:47:07
+supplyproofchecked-pg-1 21.4MiB / 7.504GiB 7.52%
+supplyproofchecked-connect-1 334.5MiB / 7.504GiB 1.87%
+supplyproofchecked-redis-1 4.211MiB / 7.504GiB 0.58%
+supplyproofchecked-mongo-1 72.07MiB / 7.504GiB 54.29%
+supplyproofchecked-metrics-1 20.55MiB / 7.504GiB 0.00%
+supplyproofchecked-broker-1 66.09MiB / 7.504GiB 22.58%
+07:47:11
+supplyproofchecked-pg-1 31.54MiB / 7.504GiB 0.02%
+supplyproofchecked-connect-1 348.3MiB / 7.504GiB 24.20%
+supplyproofchecked-redis-1 3.523MiB / 7.504GiB 0.53%
+supplyproofchecked-mongo-1 71.49MiB / 7.504GiB 0.32%
+supplyproofchecked-metrics-1 20.44MiB / 7.504GiB 0.00%
+supplyproofchecked-broker-1 30.67MiB / 7.504GiB 18.47%
+07:47:15
+supplyproofchecked-pg-1 25.06MiB / 7.504GiB 0.02%
+supplyproofchecked-redis-1 4.465MiB / 7.504GiB 0.55%
+supplyproofchecked-mongo-1 71.95MiB / 7.504GiB 0.74%
+supplyproofchecked-metrics-1 20.45MiB / 7.504GiB 0.00%
+supplyproofchecked-broker-1 30.99MiB / 7.504GiB 0.85%
+supplyproofchecked-connect-1 61.07MiB / 7.504GiB 202.27%
+07:47:19
+supplyproofchecked-pg-1 25.04MiB / 7.504GiB 0.02%
+supplyproofchecked-connect-1 304.2MiB / 7.504GiB 372.95%
+supplyproofchecked-redis-1 3.52MiB / 7.504GiB 0.86%
+supplyproofchecked-mongo-1 71.52MiB / 7.504GiB 0.49%
+supplyproofchecked-metrics-1 20.5MiB / 7.504GiB 0.45%
+supplyproofchecked-broker-1 31.31MiB / 7.504GiB 0.48%
+07:47:23
+supplyproofchecked-pg-1 25.18MiB / 7.504GiB 0.02%
+supplyproofchecked-connect-1 384MiB / 7.504GiB 425.78%
+supplyproofchecked-redis-1 3.512MiB / 7.504GiB 0.86%
+supplyproofchecked-mongo-1 72.01MiB / 7.504GiB 0.42%
+supplyproofchecked-metrics-1 20.99MiB / 7.504GiB 0.38%
+supplyproofchecked-broker-1 62.93MiB / 7.504GiB 0.77%
+07:47:28
+supplyproofchecked-pg-1 23.86MiB / 7.504GiB 0.01%
+supplyproofchecked-connect-1 381.6MiB / 7.504GiB 246.17%
+supplyproofchecked-redis-1 3.52MiB / 7.504GiB 1.04%
+supplyproofchecked-mongo-1 71.99MiB / 7.504GiB 0.66%
+supplyproofchecked-metrics-1 21.18MiB / 7.504GiB 0.43%
+supplyproofchecked-broker-1 63.11MiB / 7.504GiB 0.53%
+07:47:33
+supplyproofchecked-pg-1 22.19MiB / 7.504GiB 0.01%
+supplyproofchecked-connect-1 397.5MiB / 7.504GiB 306.43%
+supplyproofchecked-redis-1 4.012MiB / 7.504GiB 0.87%
+supplyproofchecked-mongo-1 72.24MiB / 7.504GiB 0.45%
+supplyproofchecked-metrics-1 21.17MiB / 7.504GiB 0.53%
+supplyproofchecked-broker-1 64.61MiB / 7.504GiB 0.95%

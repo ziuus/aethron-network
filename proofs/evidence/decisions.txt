@@ -1,0 +1,18 @@
+test_compound (test_decisions.Replay.test_compound) ... ok
+test_mutations (test_decisions.Validator.test_mutations) ... ok
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.001s
+
+OK
+replay d3bd296a9604d7f23a932f2e71529577d15c0c86ca5da0a7fa1b4da78f50265e (7, 1, 'missing-link', 35, 0, 35, 'insufficient')
+replay d3bd296a9604d7f23a932f2e71529577d15c0c86ca5da0a7fa1b4da78f50265e (7, 1, 'missing-link', 35, 0, 35, 'insufficient')
+replay d3bd296a9604d7f23a932f2e71529577d15c0c86ca5da0a7fa1b4da78f50265e (7, 1, 'missing-link', 35, 0, 35, 'insufficient')
+validator valid 1
+validator valid 1
+validator stock 0
+validator dock 0
+validator expiry 0
+validator evidence 0
+validator authority 0
+validator credit 0

@@ -1,0 +1,5 @@
+ Container supplychain-proof-connect-1 Restarting 
+ Container supplychain-proof-broker-1 Restarting 
+ Container supplychain-proof-broker-1 Started 
+ Container supplychain-proof-connect-1 Started 
+{"topic":"proof9d4b37edb5ab.public.proof9d4b37edb5ab","ids":["d1","fence"],"history":1,"quarantined":1,"offsets":[{"partition":0,"offset":"2","high":"2","low":"0"}]}

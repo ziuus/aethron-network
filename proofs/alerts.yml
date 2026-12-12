@@ -1,0 +1,6 @@
+groups:
+  - name: fixture
+    rules:
+      - alert: MissingFixtureHeartbeat
+        expr: increase(redpanda_kafka_records_produced_total{redpanda_topic="fixture-heartbeat"}[10s]) == 0 and redpanda_kafka_records_produced_total{redpanda_topic="fixture-heartbeat"} > 0
+        for: 4s

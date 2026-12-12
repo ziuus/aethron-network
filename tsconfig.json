@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": false,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "allowJs": false,
+    "noEmit": true,
+    "types": ["node"],
+    "baseUrl": ".",
+    "paths": {
+      "@sc/contracts": ["packages/contracts/src/index.ts"],
+      "@sc/domain": ["packages/domain/src/index.ts"],
+      "@sc/ui": ["packages/ui/src/index.tsx"]
+    }
+  },
+  "include": ["packages/**/*.ts", "packages/**/*.tsx", "apps/api/**/*.ts", "apps/bff/**/*.ts", "apps/simulator/**/*.ts", "apps/web/**/*.ts", "apps/web/**/*.tsx", "scripts/**/*.ts", "tests/**/*.ts", "apps/native/**/*.tsx", "apps/native/**/*.ts"]
+}

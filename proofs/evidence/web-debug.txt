@@ -1,0 +1,15 @@
+dom <nav><a href="#fleet">Fleet</a></nav><main></main><script type="module" src="/feature.js"></script>
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+locator.waitFor: Timeout 30000ms exceeded.
+Call log:
+[2m  - waiting for getByText('SH-1 · 40 · v1') to be visible[22m
+
+    at /home/zius/Projects/ICTAK hackathon/Supplychain/proofs/web.mjs:32:50 {
+  log: [ "  - waiting for getByText('SH-1 · 40 · v1') to be visible" ],
+  name: 'TimeoutError'
+}
+
+Node.js v22.23.3

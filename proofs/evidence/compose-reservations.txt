@@ -1,0 +1,29 @@
+[
+  {
+    server: 'PostgreSQL 17.7 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit'
+  }
+]
+{
+  qty: 100,
+  slot: null,
+  results: [ 'won', 'conflict' ],
+  ledger: { free: 50, claims: 1 },
+  adjacent: true,
+  blockedDispatch: true
+}
+{
+  qty: 0,
+  slot: '[10,11)',
+  results: [ 'won', 'conflict' ],
+  ledger: { free: 150, claims: 1 },
+  adjacent: true,
+  blockedDispatch: true
+}
+{
+  qty: 100,
+  slot: '[10,11)',
+  results: [ 'conflict', 'won' ],
+  ledger: { free: 50, claims: 1 },
+  adjacent: true,
+  blockedDispatch: true
+}

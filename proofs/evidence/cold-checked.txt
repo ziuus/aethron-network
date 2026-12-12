@@ -1,0 +1,44 @@
+ready_seconds=23
+Produced to partition 0 at offset 0 with timestamp 1797061629416.
+[
+  {
+    server: 'PostgreSQL 17.7 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit'
+  }
+]
+{
+  qty: 100,
+  slot: null,
+  results: [ 'won', 'conflict' ],
+  ledger: { free: 50, claims: 1 },
+  adjacent: true,
+  blockedDispatch: true
+}
+{
+  qty: 0,
+  slot: '[10,11)',
+  results: [ 'conflict', 'won' ],
+  ledger: { free: 150, claims: 1 },
+  adjacent: true,
+  blockedDispatch: true
+}
+{
+  qty: 100,
+  slot: '[10,11)',
+  results: [ 'conflict', 'won' ],
+  ledger: { free: 50, claims: 1 },
+  adjacent: true,
+  blockedDispatch: true
+}
+ Container supplyproofchecked-connect-1 Restarting 
+ Container supplyproofchecked-broker-1 Restarting 
+ Container supplyproofchecked-broker-1 Started 
+ Container supplyproofchecked-connect-1 Started 
+file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/proofs/cdc.mjs:25
+  throw Error('timeout: '+description);
+        ^
+
+Error: timeout: connector restart
+    at waitFor (file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/proofs/cdc.mjs:25:9)
+    at async file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/proofs/cdc.mjs:51:3
+
+Node.js v22.23.3

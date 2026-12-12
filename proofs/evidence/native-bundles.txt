@@ -1,0 +1,2 @@
+ios sdk exposdk:58.0.0 bytes 3897570 sha256 d0f1ddac39461733dbb89e9b875dad745e8264d80ae5372fc6ca609e49dfcfde
+android sdk exposdk:58.0.0 bytes 3904601 sha256 d3fab7703fcb2bab50337147ba2fcdb5b146781da7941d8803ec4d803621e1ce

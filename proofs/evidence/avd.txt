@@ -1,0 +1,2 @@
+Error: Could not find or load main class hackathon.Supplychain.proofs..local.android-sdk.cmdline-tools.latest
+Caused by: java.lang.ClassNotFoundException: hackathon/Supplychain/proofs//local/android-sdk/cmdline-tools/latest

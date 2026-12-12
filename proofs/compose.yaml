@@ -1,0 +1,42 @@
+name: supplychain-proof
+services:
+  pg:
+    image: postgres:17.7-alpine
+    environment:
+      POSTGRES_HOST_AUTH_METHOD: trust
+    command: ["postgres", "-c", "wal_level=logical"]
+    ports: ["127.0.0.1:25432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+  broker:
+    image: redpandadata/redpanda:v25.2.9
+    command: ["redpanda","start","--mode","dev-container","--smp","1","--memory","256M","--kafka-addr","internal://0.0.0.0:9092,external://0.0.0.0:19092","--advertise-kafka-addr","internal://broker:9092,external://127.0.0.1:29092"]
+    ports: ["127.0.0.1:29092:19092"]
+    volumes: ["stream:/var/lib/redpanda/data"]
+  connect:
+    image: quay.io/debezium/connect:3.3.1.Final
+    environment:
+      BOOTSTRAP_SERVERS: broker:9092
+      GROUP_ID: cdc
+      CONFIG_STORAGE_TOPIC: connect-config
+      OFFSET_STORAGE_TOPIC: connect-offset
+      STATUS_STORAGE_TOPIC: connect-status
+      KAFKA_HEAP_OPTS: -Xms64m -Xmx256m
+    ports: ["127.0.0.1:28083:8083"]
+  mongo:
+    image: mongo:7.0.26
+    command: ["mongod","--wiredTigerCacheSizeGB","0.25"]
+    ports: ["127.0.0.1:27087:27017"]
+    volumes: ["history:/data/db"]
+  redis:
+    image: redis:7.4.7-alpine
+    ports: ["127.0.0.1:26379:6379"]
+  metrics:
+    image: prom/prometheus:v3.7.3
+    ports: ["127.0.0.1:29090:9090"]
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./alerts.yml:/etc/prometheus/alerts.yml:ro
+volumes:
+  pgdata:
+  stream:
+  history:

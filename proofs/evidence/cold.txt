@@ -1,0 +1,46 @@
+ready_seconds=32
+Produced to partition 0 at offset 0 with timestamp 1797061575840.
+[
+  {
+    server: 'PostgreSQL 17.7 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit'
+  }
+]
+{
+  qty: 100,
+  slot: null,
+  results: [ 'won', 'conflict' ],
+  ledger: { free: 50, claims: 1 },
+  adjacent: true,
+  blockedDispatch: true
+}
+/home/zius/Projects/ICTAK hackathon/Supplychain/proofs/node_modules/pg/lib/client.js:694
+          Error.captureStackTrace(err)
+                ^
+
+error: deadlock detected
+    at /home/zius/Projects/ICTAK hackathon/Supplychain/proofs/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async reserve (file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/proofs/reservations.mjs:17:24)
+    at async Promise.all (index 0)
+    at async file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/proofs/reservations.mjs:29:19 {
+  length: 309,
+  severity: 'ERROR',
+  code: '40P01',
+  detail: 'Process 67 waits for ShareLock on speculative token 2 of transaction 748; blocked by process 68.\n' +
+    'Process 68 waits for ShareLock on speculative token 3 of transaction 747; blocked by process 67.',
+  hint: 'See server log for query details.',
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: undefined,
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'deadlock.c',
+  line: '1130',
+  routine: 'DeadLockReport'
+}
+
+Node.js v22.23.3

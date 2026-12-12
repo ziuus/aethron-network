@@ -1,0 +1,10 @@
+ Container supplychain-proof-connect-1 Restarting 
+ Container supplychain-proof-broker-1 Restarting 
+ Container supplychain-proof-broker-1 Started 
+ Container supplychain-proof-connect-1 Started 
+{"topic":"proof53751758e138.public.proof53751758e138","ids":["d1","fence"],"history":1,"quarantined":1,"offsets":[{"partition":0,"offset":"2","high":"2","low":"0"}]}
+ Container supplychain-proof-redis-1 Stopping 
+ Container supplychain-proof-redis-1 Stopped 
+BFF PASS {"versions":[40,41,44],"fresh":{"version":44,"qty":44},"denied":["REST","WebSocket"],"cacheHit":true}
+ Container supplychain-proof-redis-1 Starting 
+ Container supplychain-proof-redis-1 Started 
