@@ -229,3 +229,11 @@ CREATE TABLE IF NOT EXISTS cycle_runs (
   baseline_objective jsonb NOT NULL,
   notes jsonb NOT NULL DEFAULT '[]'::jsonb
 );
+
+-- Serialize feasibility-changing writes with the final dispatch check.
+CREATE TABLE IF NOT EXISTS network_revision (
+  singleton boolean PRIMARY KEY CHECK (singleton),
+  version bigint NOT NULL DEFAULT 1
+);
+INSERT INTO network_revision(singleton) VALUES (true) ON CONFLICT DO NOTHING;
+ALTER TABLE shipments ADD COLUMN IF NOT EXISTS quality_hold boolean NOT NULL DEFAULT false;

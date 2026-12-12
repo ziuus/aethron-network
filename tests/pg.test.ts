@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import EmbeddedPostgres from 'embedded-postgres';
 import type { FastifyInstance } from 'fastify';
-import { demoSnapshot } from '@sc/domain';
+import { demoSnapshot, runCycle } from '@sc/domain';
 import { createPgStore, type PgStore } from '../apps/api/src/pg-store';
 import { buildServer } from '../apps/api/src/server';
 
@@ -16,7 +16,16 @@ describe('postgres ledger', () => {
   let app: FastifyInstance;
 
   beforeAll(async () => {
-    pg = new EmbeddedPostgres({ databaseDir: '/tmp/opencode/sc-pg-integration', port: PORT, user: 'sc', password: 'sc', persistent: false, autoRehydrateSymlinks: true, onLog: () => {}, onError: () => {} });
+    pg = new EmbeddedPostgres({
+      databaseDir: '/tmp/opencode/sc-pg-integration',
+      port: PORT,
+      user: 'sc',
+      password: 'sc',
+      persistent: false,
+      autoRehydrateSymlinks: true,
+      onLog: () => {},
+      onError: () => {},
+    });
     await pg.initialise();
     await pg.start();
     await pg.createDatabase('supplychain');
@@ -74,17 +83,58 @@ describe('postgres ledger', () => {
 
   it('rejects a second overlapping reservation for the same vehicle', async () => {
     const snapshot = await store.loadSnapshot();
-    const candidate = snapshot.plans.find((p) => (p.status === 'proposed' || p.status === 'validated') && p.actions.some((a) => a.resourceClaims.length > 0));
-    if (!candidate) return;
+    const actor = { id: 'sam', role: 'supervisor' as const, permissions: ['plan:execute'] };
+    const stale = snapshot.plans.find((p) => p.status === 'validated' && p.snapshotVersion < snapshot.version);
+    expect(stale).toBeDefined();
+    expect((await store.reserve(stale!.id, actor)).status).toBe('rejected');
+    const cycle = runCycle(snapshot);
+    await store.saveCycle(cycle);
+    const candidate = cycle.plans.find(
+      (p) =>
+        p.status === 'validated' &&
+        !p.actions.some((a) => a.kind === 'acquire') &&
+        p.actions.some((a) => a.resourceClaims.length > 0),
+    )!;
+    expect(candidate).toBeDefined();
     const first = await store.reserve(candidate.id, { id: 'sam', role: 'supervisor', permissions: ['plan:execute'] });
     expect(first.status).toBe('reserved');
     const plan = await store.getPlan(candidate.id);
     expect(plan).toBeDefined();
     if (!plan) return;
-    const duplicate = { ...plan, id: `${plan.id}-dup`, status: 'proposed' as const, reservation: undefined, authorization: undefined, dispatch: undefined };
+    const duplicate = {
+      ...plan,
+      id: `${plan.id}-dup`,
+      status: 'proposed' as const,
+      reservation: undefined,
+      authorization: undefined,
+      dispatch: undefined,
+    };
     duplicate.actions = plan.actions.map((a) => ({ ...a, id: `${a.id}-dup` }));
     await store.savePlan(duplicate);
     const second = await store.reserve(duplicate.id, { id: 'sam', role: 'supervisor', permissions: ['plan:execute'] });
     expect(second.status).toBe('rejected');
+  });
+
+  it('releases unsent reservations transactionally on new evidence and preserves a cold hold', async () => {
+    const before = await store.loadSnapshot();
+    expect(before.holdings.some((h) => h.reserved > 0)).toBe(true);
+    await store.ingestTelemetry([
+      {
+        eventId: 'pg-freeze',
+        source: 'device',
+        seq: 1,
+        shipmentId: 'SH-1',
+        tempC: 1,
+        observedAt: NOW,
+        recordedAt: NOW,
+        lat: 10,
+        lon: 76,
+      },
+    ]);
+    const after = await store.loadSnapshot();
+    expect(after.holdings.every((h) => !h.reserved)).toBe(true);
+    expect(after.shipments[0].qualityHold).toBe(true);
+    expect(after.plans.some((p) => p.status === 'superseded')).toBe(true);
+    expect(after.claims.every((c) => c.status === 'released')).toBe(true);
   });
 });

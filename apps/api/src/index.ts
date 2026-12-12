@@ -3,13 +3,19 @@ import { MemoryStore } from './memory-store.js';
 import { buildServer } from './server.js';
 import { createPgStore } from './pg-store.js';
 
-const port = Number(process.env.API_PORT ?? 4000);
-const host = process.env.API_HOST ?? '0.0.0.0';
+if (!process.env.API_SERVICE_KEY || !process.env.TELEMETRY_API_KEY)
+  throw new Error('Configure service and telemetry keys or use npm run dev');
+const port = Number(process.env.API_PORT ?? 4400);
+const host = process.env.API_HOST ?? '127.0.0.1';
 const mode = process.env.STORE ?? (process.env.DATABASE_URL ? 'postgres' : 'memory');
 
-const store = mode === 'postgres'
-  ? await createPgStore(process.env.DATABASE_URL ?? 'postgres://sc:sc@localhost:5432/supplychain')
-  : new MemoryStore(demoSnapshot());
+const store =
+  mode === 'postgres'
+    ? await createPgStore(
+        process.env.DATABASE_URL ?? 'postgres://sc:sc@localhost:5432/supplychain',
+        process.env.DEMO_CLOCK === '1' ? () => demoSnapshot().now : undefined,
+      )
+    : new MemoryStore(demoSnapshot());
 
 const app = buildServer({ store, logger: true });
 

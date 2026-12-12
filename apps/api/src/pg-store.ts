@@ -49,7 +49,10 @@ export async function createPgStore(connectionString: string, clock?: () => stri
 export class PgStore implements ApiStore {
   readonly kind = 'postgres' as const;
 
-  constructor(private readonly pool: pg.Pool, private readonly clock: () => string = () => new Date().toISOString()) {}
+  constructor(
+    private readonly pool: pg.Pool,
+    private readonly clock: () => string = () => new Date().toISOString(),
+  ) {}
 
   private async q<T extends Row = Row>(client: Client, text: string, values: unknown[] = []): Promise<T[]> {
     const result = await client.query(text, values);
@@ -57,7 +60,18 @@ export class PgStore implements ApiStore {
   }
 
   async loadSnapshot(): Promise<NetworkSnapshot> {
-    return this.loadSnapshotWith(this.pool);
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+      const snapshot = await this.loadSnapshotWith(client);
+      await client.query('COMMIT');
+      return snapshot;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   private async loadSnapshotWith(client: Client): Promise<NetworkSnapshot> {
@@ -73,7 +87,7 @@ export class PgStore implements ApiStore {
     const evidence = await this.q(client, 'SELECT * FROM evidence ORDER BY id');
     const incidents = await this.q(client, 'SELECT * FROM incidents ORDER BY id');
     const plans = await this.q(client, 'SELECT * FROM plans ORDER BY id');
-    const meta = await this.q(client, 'SELECT COALESCE(MAX(snapshot_version), 1) AS version FROM plans');
+    const meta = await this.q(client, 'SELECT version FROM network_revision');
     const now = this.clock();
     return {
       now,
@@ -90,12 +104,33 @@ export class PgStore implements ApiStore {
       incidents: incidents.map(mapIncident),
       plans: plans.map((row) => row.plan as RecoveryPlan),
       policy: {
-        horizonHours: 24, protectedFloorPct: 0.2, maxDeferralHours: 6, coldUpperC: 8, coldLowerC: 2,
-        coldWarningSlopeCPerMin: 0.05, decisionLeadMinutes: 20, prepMinutes: 5, maxNodes: 5000, maxHops: 3,
-        maxSplitCombos: 24, maxScenarios: 3, watchdogMs: 2500, spendLimits: {
-          operator: 0, supervisor: 250_000, buyer: 100_000, dispatcher: 25_000, admin: 1_000_000, quality: 25_000, demand_owner: 0,
+        horizonHours: 24,
+        protectedFloorPct: 0.2,
+        maxDeferralHours: 6,
+        coldUpperC: 8,
+        coldLowerC: 2,
+        coldWarningSlopeCPerMin: 0.05,
+        decisionLeadMinutes: 20,
+        prepMinutes: 5,
+        maxNodes: 5000,
+        maxHops: 3,
+        maxSplitCombos: 24,
+        maxScenarios: 3,
+        watchdogMs: 2500,
+        spendLimits: {
+          operator: 0,
+          supervisor: 250_000,
+          buyer: 100_000,
+          dispatcher: 25_000,
+          admin: 1_000_000,
+          quality: 25_000,
+          demand_owner: 0,
         },
-        emergencyRoles: ['supervisor', 'admin'], supplierLeadHours: 2, vehicleSpeedKmh: 55, loadMinutes: 15, inspectionMinutes: 10,
+        emergencyRoles: ['supervisor', 'admin'],
+        supplierLeadHours: 2,
+        vehicleSpeedKmh: 55,
+        loadMinutes: 15,
+        inspectionMinutes: 10,
       },
     };
   }
@@ -104,6 +139,7 @@ export class PgStore implements ApiStore {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      await client.query('SELECT version FROM network_revision FOR UPDATE');
       await this.persistSnapshot(client, snapshot);
       await client.query('COMMIT');
     } catch (error) {
@@ -118,19 +154,32 @@ export class PgStore implements ApiStore {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      await client.query('SELECT version FROM network_revision FOR UPDATE');
+      const revision = num((await this.q(client, 'SELECT version FROM network_revision'))[0].version);
+      if (result.plans.some((plan) => plan.snapshotVersion !== revision))
+        throw Object.assign(new Error('Stale cycle. Retry.'), { statusCode: 409 });
       for (const incident of result.incidents) await this.upsertIncident(client, incident);
-      for (const plan of result.plans) await this.upsertPlan(client, plan);
+      for (const plan of result.plans) {
+        const existing = await this.q(client, 'SELECT id FROM plans WHERE id=$1', [plan.id]);
+        if (!existing.length) await this.upsertPlan(client, plan);
+      }
       await this.appendEvent(client, {
         id: `evt:cycle:${stableHash(result.selected.map((p) => p.id)).slice(0, 12)}:${Date.now()}`,
         type: 'plan.proposed',
-        aggregate: { type: 'cycle', id: `v${result.baseline ? '1' : '1'}` },
+        aggregate: { type: 'cycle', id: `v${revision}` },
         version: 1,
         occurredAt: new Date().toISOString(),
         payload: { selected: result.selected.map((p) => p.id), incidents: result.incidents.map((i) => i.id) },
       } as DomainEvent);
       await client.query(
         'INSERT INTO cycle_runs (snapshot_version, incident_count, selected_plan_ids, baseline_objective, notes) VALUES ($1,$2,$3,$4,$5)',
-        [1, result.incidents.length, json(result.selected.map((p) => p.id)), json(result.baseline), json(result.notes)],
+        [
+          revision,
+          result.incidents.length,
+          json(result.selected.map((p) => p.id)),
+          json(result.baseline),
+          json(result.notes),
+        ],
       );
       await client.query('COMMIT');
     } catch (error) {
@@ -154,6 +203,7 @@ export class PgStore implements ApiStore {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      await client.query('SELECT version FROM network_revision FOR UPDATE');
       const planRows = await this.q(client, 'SELECT plan FROM plans WHERE id = $1 FOR UPDATE', [planId]);
       if (!planRows[0]) throw new Error(`unknown plan ${planId}`);
       const plan = planRows[0].plan as RecoveryPlan;
@@ -171,7 +221,9 @@ export class PgStore implements ApiStore {
         await client.query('COMMIT');
         return candidate;
       }
-      const lines = [...candidate.stock].sort((a, b) => `${a.batchId}@${a.locationId}`.localeCompare(`${b.batchId}@${b.locationId}`));
+      const lines = [...candidate.stock].sort((a, b) =>
+        `${a.batchId}@${a.locationId}`.localeCompare(`${b.batchId}@${b.locationId}`),
+      );
       for (const line of lines) {
         const held = await this.q(
           client,
@@ -179,9 +231,14 @@ export class PgStore implements ApiStore {
           [line.batchId, line.locationId],
         );
         if (!held[0]) throw new Error(`holding missing ${line.batchId}@${line.locationId}`);
-        const available = num(held[0].on_hand) - num(held[0].encumbered) - num(held[0].reserved) - num(held[0].unavailable);
+        const available =
+          num(held[0].on_hand) - num(held[0].encumbered) - num(held[0].reserved) - num(held[0].unavailable);
         if (available < line.qty) throw new Error(`insufficient stock at reservation time for ${line.batchId}`);
-        await client.query('UPDATE holdings SET reserved = reserved + $3 WHERE batch_id=$1 AND location_id=$2', [line.batchId, line.locationId, line.qty]);
+        await client.query('UPDATE holdings SET reserved = reserved + $3 WHERE batch_id=$1 AND location_id=$2', [
+          line.batchId,
+          line.locationId,
+          line.qty,
+        ]);
       }
       for (const action of plan.actions) {
         for (const [index, claim] of action.resourceClaims.entries()) {
@@ -196,14 +253,25 @@ export class PgStore implements ApiStore {
       plan.reservation = candidate;
       plan.status = 'reserved';
       await this.upsertPlan(client, plan);
-      await client.query('INSERT INTO processed_events (event_id, kind, result) VALUES ($1,$2,$3) ON CONFLICT (event_id) DO NOTHING', [`reserve:${planId}`, 'plan.reserved', json(candidate)]);
+      await client.query(
+        'INSERT INTO processed_events (event_id, kind, result) VALUES ($1,$2,$3) ON CONFLICT (event_id) DO NOTHING',
+        [`reserve:${planId}`, 'plan.reserved', json(candidate)],
+      );
       await this.auditWith(client, actor, 'plan.reserved', planId, { stock: candidate.stock, spend: candidate.spend });
       await client.query('COMMIT');
       return candidate;
     } catch (error) {
       await client.query('ROLLBACK');
       if ((error as { code?: string }).code === '23P01') {
-        return { planId, status: 'rejected', reason: 'resource claim overlaps an existing reservation', stock: [], resourceClaimIds: [], spend: 0, expiresAt: new Date().toISOString() };
+        return {
+          planId,
+          status: 'rejected',
+          reason: 'resource claim overlaps an existing reservation',
+          stock: [],
+          resourceClaimIds: [],
+          spend: 0,
+          expiresAt: new Date().toISOString(),
+        };
       }
       throw error;
     } finally {
@@ -215,6 +283,7 @@ export class PgStore implements ApiStore {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      await client.query('SELECT version FROM network_revision FOR UPDATE');
       const rows = await this.q(client, 'SELECT plan FROM plans WHERE id=$1 FOR UPDATE', [planId]);
       if (!rows[0]) throw new Error(`unknown plan ${planId}`);
       const plan = rows[0].plan as RecoveryPlan;
@@ -238,11 +307,16 @@ export class PgStore implements ApiStore {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      await client.query('SELECT version FROM network_revision FOR UPDATE');
       const rows = await this.q(client, 'SELECT plan FROM plans WHERE id=$1 FOR UPDATE', [planId]);
       if (!rows[0]) throw new Error(`unknown plan ${planId}`);
       const plan = rows[0].plan as RecoveryPlan;
       const snapshot = await this.loadSnapshotWith(client);
       const intents = buildDispatchSequence({ ...snapshot, now: this.clock() }, plan);
+      if (plan.dispatch?.length || !intents.length) {
+        await client.query('ROLLBACK');
+        return [];
+      }
       plan.dispatch = intents;
       if (intents.length > 0) plan.status = 'dispatched';
       await this.upsertPlan(client, plan);
@@ -268,11 +342,12 @@ export class PgStore implements ApiStore {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      await client.query('SELECT version FROM network_revision FOR UPDATE');
       const rows = await this.q(client, 'SELECT plan FROM plans WHERE id=$1 FOR UPDATE', [planId]);
       if (!rows[0]) throw new Error(`unknown plan ${planId}`);
       const plan = rows[0].plan as RecoveryPlan;
       const processed = await this.q(client, 'SELECT 1 FROM processed_events WHERE event_id=$1', [`execute:${planId}`]);
-      if (processed[0]) {
+      if (!plan.dispatch?.length || processed[0]) {
         await client.query('COMMIT');
         return { reports: [], reconciliations: [], events: [], duplicates: [`execute:${planId}`] };
       }
@@ -284,14 +359,24 @@ export class PgStore implements ApiStore {
         return { reports: [], reconciliations: [], events: [], duplicates: [] };
       }
       await this.persistSnapshot(client, result.snapshot);
+      await this.advanceRevision(client);
       const failed = result.reports.some((r) => r.outcome === 'failed');
       const partial = result.reports.some((r) => r.outcome === 'partial');
+      plan.reports = result.reports;
       plan.status = failed ? 'failed' : partial ? 'partially_executed' : 'verified';
       await this.upsertPlan(client, plan);
-      await client.query('INSERT INTO processed_events (event_id, kind, result) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING', [`execute:${planId}`, 'plan.executed', json({ reports: result.reports.length })]);
+      await client.query(
+        'INSERT INTO processed_events (event_id, kind, result) VALUES ($1,$2,$3) ON CONFLICT DO NOTHING',
+        [`execute:${planId}`, 'plan.executed', json({ reports: result.reports.length })],
+      );
       for (const event of result.events) await this.appendEvent(client, event);
       await client.query('COMMIT');
-      return { reports: result.reports, reconciliations: result.reconciliations, events: result.events, duplicates: result.duplicates };
+      return {
+        reports: result.reports,
+        reconciliations: result.reconciliations,
+        events: result.events,
+        duplicates: result.duplicates,
+      };
     } catch (error) {
       await client.query('ROLLBACK');
       throw error;
@@ -300,36 +385,91 @@ export class PgStore implements ApiStore {
     }
   }
 
+  async telemetryHistory(client: Client = this.pool): Promise<Map<string, RawTelemetryEvent[]>> {
+    const samples = await this.q(client, 'SELECT * FROM telemetry ORDER BY observed_at, seq');
+    const byShipment = new Map<string, RawTelemetryEvent[]>();
+    for (const row of samples) {
+      const list = byShipment.get(row.shipment_id) ?? [];
+      list.push({
+        eventId: row.event_id,
+        shipmentId: row.shipment_id,
+        observedAt: iso(row.observed_at),
+        recordedAt: iso(row.recorded_at),
+        tempC: num(row.temp_c),
+        lat: num(row.lat),
+        lon: num(row.lon),
+        seq: num(row.seq),
+        source: row.source,
+      });
+      byShipment.set(row.shipment_id, list);
+    }
+    return byShipment;
+  }
+
+  private async advanceRevision(client: Client) {
+    await client.query('UPDATE network_revision SET version=version+1');
+    const pending = await this.q(client, "SELECT plan FROM plans WHERE status IN ('authorized','reserved') FOR UPDATE");
+    for (const { plan: raw } of pending) {
+      const plan = raw as RecoveryPlan;
+      if (plan.dispatch?.length || plan.reservation?.status !== 'reserved') continue;
+      for (const line of plan.reservation.stock) {
+        const changed = await client.query(
+          'UPDATE holdings SET reserved=reserved-$3 WHERE batch_id=$1 AND location_id=$2 AND reserved >= $3',
+          [line.batchId, line.locationId, line.qty],
+        );
+        if (changed.rowCount !== 1) throw new Error('Reservation ledger mismatch');
+      }
+      await client.query("UPDATE resource_claims SET status='released' WHERE plan_id=$1", [plan.id]);
+      plan.status = 'superseded';
+      plan.reservation = { ...plan.reservation, status: 'rejected', reason: 'revision changed' };
+      await this.upsertPlan(client, plan);
+    }
+  }
+
   async ingestTelemetry(events: RawTelemetryEvent[]): Promise<IngestResult> {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      await client.query('SELECT version FROM network_revision FOR UPDATE');
       let accepted = 0;
       let duplicates = 0;
       for (const event of events) {
         const inserted = await client.query(
           `INSERT INTO telemetry (event_id, shipment_id, observed_at, recorded_at, temp_c, lat, lon, seq, source)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (event_id) DO NOTHING RETURNING event_id`,
-          [event.eventId, event.shipmentId, event.observedAt, event.recordedAt, event.tempC, event.lat, event.lon, event.seq, event.source],
+          [
+            event.eventId,
+            event.shipmentId,
+            event.observedAt,
+            event.recordedAt,
+            event.tempC,
+            event.lat,
+            event.lon,
+            event.seq,
+            event.source,
+          ],
         );
         if (inserted.rowCount === 0) {
           duplicates += 1;
           continue;
         }
         accepted += 1;
-        await client.query('UPDATE shipments SET temperature_c=$2, last_ping_at=$3 WHERE id=$1', [event.shipmentId, event.tempC, event.observedAt]);
+        await client.query(
+          'UPDATE shipments SET temperature_c=$2, last_ping_at=$3 WHERE id=$1 AND (last_ping_at IS NULL OR last_ping_at <= $3)',
+          [event.shipmentId, event.tempC, event.observedAt],
+        );
       }
+      if (!accepted) {
+        await client.query('COMMIT');
+        return { accepted, duplicates, incidentIds: [] };
+      }
+      await this.advanceRevision(client);
+      await client.query(`UPDATE shipments s SET quality_hold=true WHERE EXISTS (
+        SELECT 1 FROM telemetry t JOIN shipment_cargo c ON c.shipment_id=t.shipment_id
+        JOIN products p ON p.id=c.product_id WHERE t.shipment_id=s.id AND
+        (t.temp_c < p.temp_min_c OR t.temp_c > p.temp_max_c))`);
       const snapshot = await this.loadSnapshotWith(client);
-      const samples = await this.q(client, 'SELECT * FROM telemetry ORDER BY observed_at, seq');
-      const byShipment = new Map<string, RawTelemetryEvent[]>();
-      for (const row of samples) {
-        const list = byShipment.get(row.shipment_id) ?? [];
-        list.push({
-          eventId: row.event_id, shipmentId: row.shipment_id, observedAt: iso(row.observed_at), recordedAt: iso(row.recorded_at),
-          tempC: num(row.temp_c), lat: num(row.lat), lon: num(row.lon), seq: num(row.seq), source: row.source,
-        });
-        byShipment.set(row.shipment_id, list);
-      }
+      const byShipment = await this.telemetryHistory(client);
       const detection = detectAll(snapshot, byShipment);
       for (const incident of detection.incidents) await this.upsertIncident(client, incident);
       await this.appendEvent(client, {
@@ -354,6 +494,7 @@ export class PgStore implements ApiStore {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      await client.query('SELECT version FROM network_revision FOR UPDATE');
       const result = await client.query("UPDATE incidents SET status='investigating' WHERE id=$1", [id]);
       if (result.rowCount === 0) {
         await client.query('ROLLBACK');
@@ -374,6 +515,7 @@ export class PgStore implements ApiStore {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      await client.query('SELECT version FROM network_revision FOR UPDATE');
       await this.auditWith(client, actor, action, subject, detail);
       await client.query('COMMIT');
     } catch (error) {
@@ -384,7 +526,20 @@ export class PgStore implements ApiStore {
     }
   }
 
-  private async auditWith(client: Client, actor: Actor, action: string, subject: string, detail: Record<string, unknown>): Promise<void> {
+  async auditEntries() {
+    return this.q(
+      this.pool,
+      'SELECT at,actor,role,action,subject,detail,prev_hash AS "prevHash",hash FROM audit_log ORDER BY id DESC LIMIT 100',
+    );
+  }
+
+  private async auditWith(
+    client: Client,
+    actor: Actor,
+    action: string,
+    subject: string,
+    detail: Record<string, unknown>,
+  ): Promise<void> {
     await client.query('LOCK TABLE audit_log IN EXCLUSIVE MODE');
     const last = await this.q(client, 'SELECT hash FROM audit_log ORDER BY id DESC LIMIT 1');
     const prevHash = (last[0]?.hash as string) ?? 'GENESIS';
@@ -401,7 +556,14 @@ export class PgStore implements ApiStore {
     await client.query('INSERT INTO outbox (topic, key, payload) VALUES ($1,$2,$3)', [
       'sc.events',
       `${event.aggregate.type}:${event.aggregate.id}`,
-      json({ id: event.id, type: event.type, aggregate: event.aggregate, version: event.version, occurredAt: event.occurredAt, payload: event.payload }),
+      json({
+        id: event.id,
+        type: event.type,
+        aggregate: event.aggregate,
+        version: event.version,
+        occurredAt: event.occurredAt,
+        payload: event.payload,
+      }),
     ]);
   }
 
@@ -410,7 +572,21 @@ export class PgStore implements ApiStore {
       `INSERT INTO incidents (id, kind, severity, cause, status, detected_at, shipment_id, location_id, product_id, affected_requirement_ids, evidence_ids, summary, closure)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
        ON CONFLICT (id) DO UPDATE SET status=EXCLUDED.status, summary=EXCLUDED.summary, evidence_ids=EXCLUDED.evidence_ids`,
-      [incident.id, incident.kind, incident.severity, incident.cause, incident.status, incident.detectedAt, incident.shipmentId ?? null, incident.locationId ?? null, incident.productId ?? null, json(incident.affectedRequirementIds), json(incident.evidenceIds), incident.summary, incident.closure],
+      [
+        incident.id,
+        incident.kind,
+        incident.severity,
+        incident.cause,
+        incident.status,
+        incident.detectedAt,
+        incident.shipmentId ?? null,
+        incident.locationId ?? null,
+        incident.productId ?? null,
+        json(incident.affectedRequirementIds),
+        json(incident.evidenceIds),
+        incident.summary,
+        incident.closure,
+      ],
     );
   }
 
@@ -428,14 +604,33 @@ export class PgStore implements ApiStore {
       await client.query(
         `INSERT INTO locations (id,name,kind,lat,lon,region,capacity_kg,docks) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
          ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, capacity_kg=EXCLUDED.capacity_kg, docks=EXCLUDED.docks`,
-        [location.id, location.name, location.kind, location.lat, location.lon, location.region, location.capacityKg, location.docks],
+        [
+          location.id,
+          location.name,
+          location.kind,
+          location.lat,
+          location.lon,
+          location.region,
+          location.capacityKg,
+          location.docks,
+        ],
       );
     }
     for (const product of snapshot.products) {
       await client.query(
         `INSERT INTO products (id,name,unit,category,temp_min_c,temp_max_c,shelf_life_hours,unit_value,substitute_for)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (id) DO NOTHING`,
-        [product.id, product.name, product.unit, product.category, product.tempMinC, product.tempMaxC, product.shelfLifeHours, product.unitValue, json(product.substituteFor)],
+        [
+          product.id,
+          product.name,
+          product.unit,
+          product.category,
+          product.tempMinC,
+          product.tempMaxC,
+          product.shelfLifeHours,
+          product.unitValue,
+          json(product.substituteFor),
+        ],
       );
     }
     for (const batch of snapshot.batches) {
@@ -443,7 +638,19 @@ export class PgStore implements ApiStore {
         `INSERT INTO batches (id,product_id,lot,qty,location_id,produced_at,expires_at,state,unit_cost,latest_temp_c,last_temp_at)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
          ON CONFLICT (id) DO UPDATE SET qty=EXCLUDED.qty, state=EXCLUDED.state, location_id=EXCLUDED.location_id, latest_temp_c=EXCLUDED.latest_temp_c`,
-        [batch.id, batch.productId, batch.lot, batch.qty, batch.locationId, batch.producedAt, batch.expiresAt, batch.state, batch.unitCost, batch.latestTempC ?? null, batch.lastTempAt ?? null],
+        [
+          batch.id,
+          batch.productId,
+          batch.lot,
+          batch.qty,
+          batch.locationId,
+          batch.producedAt,
+          batch.expiresAt,
+          batch.state,
+          batch.unitCost,
+          batch.latestTempC ?? null,
+          batch.lastTempAt ?? null,
+        ],
       );
     }
     for (const holding of snapshot.holdings) {
@@ -451,7 +658,14 @@ export class PgStore implements ApiStore {
         `INSERT INTO holdings (batch_id, location_id, on_hand, encumbered, reserved, unavailable)
          VALUES ($1,$2,$3,$4,$5,$6)
          ON CONFLICT (batch_id, location_id) DO UPDATE SET on_hand=EXCLUDED.on_hand, encumbered=EXCLUDED.encumbered, reserved=EXCLUDED.reserved, unavailable=EXCLUDED.unavailable`,
-        [holding.batchId, holding.locationId, holding.onHand, holding.encumbered, holding.reserved, holding.unavailable],
+        [
+          holding.batchId,
+          holding.locationId,
+          holding.onHand,
+          holding.encumbered,
+          holding.reserved,
+          holding.unavailable,
+        ],
       );
     }
     for (const shipment of snapshot.shipments) {
@@ -459,7 +673,23 @@ export class PgStore implements ApiStore {
         `INSERT INTO shipments (id,vehicle_id,origin_location_id,destination_location_id,depart_at,eta_at,arrived_at,status,reefer,temperature_c,last_ping_at,distance_km,driver,source,notes)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
          ON CONFLICT (id) DO UPDATE SET eta_at=EXCLUDED.eta_at, arrived_at=EXCLUDED.arrived_at, status=EXCLUDED.status, temperature_c=EXCLUDED.temperature_c`,
-        [shipment.id, shipment.vehicleId, shipment.originLocationId, shipment.destinationLocationId, shipment.departAt, shipment.etaAt, shipment.arrivedAt ?? null, shipment.status, shipment.reefer, shipment.temperatureC ?? null, shipment.lastPingAt ?? null, shipment.distanceKm, shipment.driver, shipment.source, shipment.notes ?? null],
+        [
+          shipment.id,
+          shipment.vehicleId,
+          shipment.originLocationId,
+          shipment.destinationLocationId,
+          shipment.departAt,
+          shipment.etaAt,
+          shipment.arrivedAt ?? null,
+          shipment.status,
+          shipment.reefer,
+          shipment.temperatureC ?? null,
+          shipment.lastPingAt ?? null,
+          shipment.distanceKm,
+          shipment.driver,
+          shipment.source,
+          shipment.notes ?? null,
+        ],
       );
       for (const line of shipment.cargo) {
         await client.query(
@@ -474,14 +704,45 @@ export class PgStore implements ApiStore {
         `INSERT INTO requirements (id,demand_owner,customer,location_id,product_id,qty_requested,earliest_at,latest_at,priority,protected,served_qty,late_served_qty,historical_miss_qty,backlog_qty,status,allowed_substitute_product_ids,source,unit_value,notes)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
          ON CONFLICT (id) DO UPDATE SET qty_requested=EXCLUDED.qty_requested, served_qty=EXCLUDED.served_qty, late_served_qty=EXCLUDED.late_served_qty, historical_miss_qty=EXCLUDED.historical_miss_qty, backlog_qty=EXCLUDED.backlog_qty, status=EXCLUDED.status, latest_at=EXCLUDED.latest_at`,
-        [req.id, req.demandOwner, req.customer, req.locationId, req.productId, req.qtyRequested, req.earliestAt, req.latestAt, req.priority, req.protected, req.servedQty, req.lateServedQty, req.historicalMissQty, req.backlogQty, req.status, json(req.allowedSubstituteProductIds), req.source, req.unitValue, req.notes ?? null],
+        [
+          req.id,
+          req.demandOwner,
+          req.customer,
+          req.locationId,
+          req.productId,
+          req.qtyRequested,
+          req.earliestAt,
+          req.latestAt,
+          req.priority,
+          req.protected,
+          req.servedQty,
+          req.lateServedQty,
+          req.historicalMissQty,
+          req.backlogQty,
+          req.status,
+          json(req.allowedSubstituteProductIds),
+          req.source,
+          req.unitValue,
+          req.notes ?? null,
+        ],
       );
     }
     for (const resource of snapshot.resources) {
       await client.query(
         `INSERT INTO resources (id,kind,name,location_id,capacity_kg,reefer,cost_per_km,supplies,available_from,available_to)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (id) DO NOTHING`,
-        [resource.id, resource.kind, resource.name, resource.locationId ?? null, resource.capacityKg ?? null, resource.reefer ?? null, resource.costPerKm ?? null, json(resource.supplies ?? []), resource.availableFrom, resource.availableTo],
+        [
+          resource.id,
+          resource.kind,
+          resource.name,
+          resource.locationId ?? null,
+          resource.capacityKg ?? null,
+          resource.reefer ?? null,
+          resource.costPerKm ?? null,
+          json(resource.supplies ?? []),
+          resource.availableFrom,
+          resource.availableTo,
+        ],
       );
     }
     for (const claim of snapshot.claims) {
@@ -495,7 +756,18 @@ export class PgStore implements ApiStore {
       await client.query(
         `INSERT INTO evidence (id,kind,subject_id,subject_type,recorded_at,effective_at,payload,source,confidence,supersedes)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (id) DO NOTHING`,
-        [ev.id, ev.kind, ev.subjectId, ev.subjectType, ev.recordedAt, ev.effectiveAt, json(ev.payload), ev.source, ev.confidence, ev.supersedes ?? null],
+        [
+          ev.id,
+          ev.kind,
+          ev.subjectId,
+          ev.subjectType,
+          ev.recordedAt,
+          ev.effectiveAt,
+          json(ev.payload),
+          ev.source,
+          ev.confidence,
+          ev.supersedes ?? null,
+        ],
       );
     }
     for (const incident of snapshot.incidents) await this.upsertIncident(client, incident);
@@ -507,44 +779,159 @@ export class PgStore implements ApiStore {
 }
 
 function mapLocation(row: Row): Location {
-  return { id: row.id, name: row.name, kind: row.kind, lat: num(row.lat), lon: num(row.lon), region: row.region, capacityKg: num(row.capacity_kg), docks: num(row.docks) };
+  return {
+    id: row.id,
+    name: row.name,
+    kind: row.kind,
+    lat: num(row.lat),
+    lon: num(row.lon),
+    region: row.region,
+    capacityKg: num(row.capacity_kg),
+    docks: num(row.docks),
+  };
 }
 function mapProduct(row: Row): Product {
-  return { id: row.id, name: row.name, unit: row.unit, category: row.category, tempMinC: num(row.temp_min_c), tempMaxC: num(row.temp_max_c), shelfLifeHours: num(row.shelf_life_hours), unitValue: num(row.unit_value), substituteFor: row.substitute_for };
+  return {
+    id: row.id,
+    name: row.name,
+    unit: row.unit,
+    category: row.category,
+    tempMinC: num(row.temp_min_c),
+    tempMaxC: num(row.temp_max_c),
+    shelfLifeHours: num(row.shelf_life_hours),
+    unitValue: num(row.unit_value),
+    substituteFor: row.substitute_for,
+  };
 }
 function mapBatch(row: Row): Batch {
-  return { id: row.id, productId: row.product_id, lot: row.lot, qty: num(row.qty), locationId: row.location_id, producedAt: iso(row.produced_at), expiresAt: iso(row.expires_at), state: row.state, unitCost: num(row.unit_cost), latestTempC: row.latest_temp_c == null ? undefined : num(row.latest_temp_c), lastTempAt: row.last_temp_at ? iso(row.last_temp_at) : undefined };
+  return {
+    id: row.id,
+    productId: row.product_id,
+    lot: row.lot,
+    qty: num(row.qty),
+    locationId: row.location_id,
+    producedAt: iso(row.produced_at),
+    expiresAt: iso(row.expires_at),
+    state: row.state,
+    unitCost: num(row.unit_cost),
+    latestTempC: row.latest_temp_c == null ? undefined : num(row.latest_temp_c),
+    lastTempAt: row.last_temp_at ? iso(row.last_temp_at) : undefined,
+  };
 }
 function mapHolding(row: Row): Holding {
-  return { batchId: row.batch_id, locationId: row.location_id, onHand: num(row.on_hand), encumbered: num(row.encumbered), reserved: num(row.reserved), unavailable: num(row.unavailable) };
+  return {
+    batchId: row.batch_id,
+    locationId: row.location_id,
+    onHand: num(row.on_hand),
+    encumbered: num(row.encumbered),
+    reserved: num(row.reserved),
+    unavailable: num(row.unavailable),
+  };
 }
 function mapShipment(row: Row, cargo: Row[]): Shipment {
   return {
-    id: row.id, vehicleId: row.vehicle_id, originLocationId: row.origin_location_id, destinationLocationId: row.destination_location_id,
-    departAt: iso(row.depart_at), etaAt: iso(row.eta_at), arrivedAt: row.arrived_at ? iso(row.arrived_at) : undefined, status: row.status,
-    cargo: cargo.filter((c) => c.shipment_id === row.id).map((c) => ({ batchId: c.batch_id, productId: c.product_id, qty: num(c.qty), verifiedQty: num(c.verified_qty) })),
-    reefer: row.reefer, temperatureC: row.temperature_c == null ? undefined : num(row.temperature_c), lastPingAt: row.last_ping_at ? iso(row.last_ping_at) : undefined,
-    distanceKm: num(row.distance_km), driver: row.driver, source: row.source, notes: row.notes ?? undefined,
+    id: row.id,
+    vehicleId: row.vehicle_id,
+    originLocationId: row.origin_location_id,
+    destinationLocationId: row.destination_location_id,
+    departAt: iso(row.depart_at),
+    etaAt: iso(row.eta_at),
+    arrivedAt: row.arrived_at ? iso(row.arrived_at) : undefined,
+    status: row.status,
+    cargo: cargo
+      .filter((c) => c.shipment_id === row.id)
+      .map((c) => ({
+        batchId: c.batch_id,
+        productId: c.product_id,
+        qty: num(c.qty),
+        verifiedQty: num(c.verified_qty),
+      })),
+    qualityHold: row.quality_hold,
+    reefer: row.reefer,
+    temperatureC: row.temperature_c == null ? undefined : num(row.temperature_c),
+    lastPingAt: row.last_ping_at ? iso(row.last_ping_at) : undefined,
+    distanceKm: num(row.distance_km),
+    driver: row.driver,
+    source: row.source,
+    notes: row.notes ?? undefined,
   };
 }
 function mapRequirement(row: Row): Requirement {
   return {
-    id: row.id, demandOwner: row.demand_owner, customer: row.customer, locationId: row.location_id, productId: row.product_id,
-    qtyRequested: num(row.qty_requested), earliestAt: iso(row.earliest_at), latestAt: iso(row.latest_at), priority: row.priority,
-    protected: row.protected, servedQty: num(row.served_qty), lateServedQty: num(row.late_served_qty), historicalMissQty: num(row.historical_miss_qty),
-    backlogQty: num(row.backlog_qty), status: row.status, allowedSubstituteProductIds: row.allowed_substitute_product_ids, source: row.source,
-    unitValue: num(row.unit_value), notes: row.notes ?? undefined,
+    id: row.id,
+    demandOwner: row.demand_owner,
+    customer: row.customer,
+    locationId: row.location_id,
+    productId: row.product_id,
+    qtyRequested: num(row.qty_requested),
+    earliestAt: iso(row.earliest_at),
+    latestAt: iso(row.latest_at),
+    priority: row.priority,
+    protected: row.protected,
+    servedQty: num(row.served_qty),
+    lateServedQty: num(row.late_served_qty),
+    historicalMissQty: num(row.historical_miss_qty),
+    backlogQty: num(row.backlog_qty),
+    status: row.status,
+    allowedSubstituteProductIds: row.allowed_substitute_product_ids,
+    source: row.source,
+    unitValue: num(row.unit_value),
+    notes: row.notes ?? undefined,
   };
 }
 function mapResource(row: Row): Resource {
-  return { id: row.id, kind: row.kind, name: row.name, locationId: row.location_id ?? undefined, capacityKg: row.capacity_kg == null ? undefined : num(row.capacity_kg), reefer: row.reefer ?? undefined, costPerKm: row.cost_per_km == null ? undefined : num(row.cost_per_km), supplies: row.supplies, availableFrom: iso(row.available_from), availableTo: iso(row.available_to) };
+  return {
+    id: row.id,
+    kind: row.kind,
+    name: row.name,
+    locationId: row.location_id ?? undefined,
+    capacityKg: row.capacity_kg == null ? undefined : num(row.capacity_kg),
+    reefer: row.reefer ?? undefined,
+    costPerKm: row.cost_per_km == null ? undefined : num(row.cost_per_km),
+    supplies: row.supplies,
+    availableFrom: iso(row.available_from),
+    availableTo: iso(row.available_to),
+  };
 }
 function mapClaim(row: Row): ResourceClaim {
-  return { id: row.id, resourceId: row.resource_id, start: iso(row.start_at), end: iso(row.end_at), planId: row.plan_id, actionId: row.action_id, status: row.status };
+  return {
+    id: row.id,
+    resourceId: row.resource_id,
+    start: iso(row.start_at),
+    end: iso(row.end_at),
+    planId: row.plan_id,
+    actionId: row.action_id,
+    status: row.status,
+  };
 }
 function mapEvidence(row: Row): Evidence {
-  return { id: row.id, kind: row.kind, subjectId: row.subject_id, subjectType: row.subject_type, recordedAt: iso(row.recorded_at), effectiveAt: iso(row.effective_at), payload: row.payload, source: row.source, confidence: num(row.confidence), supersedes: row.supersedes ?? undefined };
+  return {
+    id: row.id,
+    kind: row.kind,
+    subjectId: row.subject_id,
+    subjectType: row.subject_type,
+    recordedAt: iso(row.recorded_at),
+    effectiveAt: iso(row.effective_at),
+    payload: row.payload,
+    source: row.source,
+    confidence: num(row.confidence),
+    supersedes: row.supersedes ?? undefined,
+  };
 }
 function mapIncident(row: Row): Incident {
-  return { id: row.id, kind: row.kind, severity: row.severity, cause: row.cause, status: row.status, detectedAt: iso(row.detected_at), shipmentId: row.shipment_id ?? undefined, locationId: row.location_id ?? undefined, productId: row.product_id ?? undefined, affectedRequirementIds: row.affected_requirement_ids, evidenceIds: row.evidence_ids, summary: row.summary, closure: row.closure };
+  return {
+    id: row.id,
+    kind: row.kind,
+    severity: row.severity,
+    cause: row.cause,
+    status: row.status,
+    detectedAt: iso(row.detected_at),
+    shipmentId: row.shipment_id ?? undefined,
+    locationId: row.location_id ?? undefined,
+    productId: row.product_id ?? undefined,
+    affectedRequirementIds: row.affected_requirement_ids,
+    evidenceIds: row.evidence_ids,
+    summary: row.summary,
+    closure: row.closure,
+  };
 }

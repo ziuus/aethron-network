@@ -109,7 +109,10 @@ function recomputeObjective(snapshot: NetworkSnapshot, plan: RecoveryPlan): Obje
     }
   }
   return plan.scenarios.map((scenario) => {
-    const projection = projectNetwork(snapshot, scenarioSupplies(supplies, scenario), { excludedShipments, excludedBatches });
+    const projection = projectNetwork(snapshot, scenarioSupplies(supplies, scenario), {
+      excludedShipments,
+      excludedBatches,
+    });
     const sums = classifyShortfalls(projection, snapshot.requirements);
     return {
       ...sums,
@@ -119,12 +122,28 @@ function recomputeObjective(snapshot: NetworkSnapshot, plan: RecoveryPlan): Obje
   });
 }
 
-export function validatePlan(snapshot: NetworkSnapshot, plan: RecoveryPlan, options: ValidationOptions = {}): PlanValidation {
+export function validatePlan(
+  snapshot: NetworkSnapshot,
+  plan: RecoveryPlan,
+  options: ValidationOptions = {},
+): PlanValidation {
   const gates: Gate[] = [];
   const cut = options.evidenceCut ?? plan.evidenceCut;
 
-  gates.push(gate('plan.snapshot_version_current', plan.snapshotVersion === (options.currentVersion ?? snapshot.version), `plan ${plan.snapshotVersion} vs snapshot ${options.currentVersion ?? snapshot.version}`));
-  gates.push(gate('plan.evidence_cut_not_future', parseISO(plan.evidenceCut) <= parseISO(snapshot.now), `cut ${plan.evidenceCut}`));
+  gates.push(
+    gate(
+      'plan.snapshot_version_current',
+      plan.snapshotVersion === (options.currentVersion ?? snapshot.version),
+      `plan ${plan.snapshotVersion} vs snapshot ${options.currentVersion ?? snapshot.version}`,
+    ),
+  );
+  gates.push(
+    gate(
+      'plan.evidence_cut_not_future',
+      parseISO(plan.evidenceCut) <= parseISO(snapshot.now),
+      `cut ${plan.evidenceCut}`,
+    ),
+  );
 
   // Evidence integrity: every referenced evidence id exists and is known at the cut.
   const missingEvidence: string[] = [];
@@ -136,12 +155,24 @@ export function validatePlan(snapshot: NetworkSnapshot, plan: RecoveryPlan, opti
       else if (parseISO(ev.recordedAt) > parseISO(cut)) lateEvidence.push(id);
     }
   }
-  gates.push(gate('evidence.references_exist', missingEvidence.length === 0, missingEvidence.join(',') || 'all evidence present'));
+  gates.push(
+    gate(
+      'evidence.references_exist',
+      missingEvidence.length === 0,
+      missingEvidence.join(',') || 'all evidence present',
+    ),
+  );
   gates.push(gate('evidence.not_late', lateEvidence.length === 0, lateEvidence.join(',') || 'no late evidence used'));
 
   // Unique skills, idempotency and authority.
   const skills = new Set(plan.actions.map((a) => a.kind));
-  gates.push(gate('actions.known_skills', [...skills].every((s) => roleForSkill(s) != null), [...skills].join(',')));
+  gates.push(
+    gate(
+      'actions.known_skills',
+      [...skills].every((s) => roleForSkill(s) != null),
+      [...skills].join(','),
+    ),
+  );
   gates.push(
     gate(
       'actions.authority_role_matches',
@@ -187,7 +218,9 @@ export function validatePlan(snapshot: NetworkSnapshot, plan: RecoveryPlan, opti
       serviceDetail.push(`${reqId} claims ${qty} > remaining ${remaining}`);
     }
   }
-  gates.push(gate('service.no_overclaim_or_historical_credit', serviceOk, serviceDetail.join('; ') || 'within remaining demand'));
+  gates.push(
+    gate('service.no_overclaim_or_historical_credit', serviceOk, serviceDetail.join('; ') || 'within remaining demand'),
+  );
 
   // Per-skill physical checks.
   const stockUse = new Map<string, number>();
@@ -195,21 +228,63 @@ export function validatePlan(snapshot: NetworkSnapshot, plan: RecoveryPlan, opti
   const actionFlags: Gate[] = [];
 
   for (const action of plan.actions) {
+    if (action.kind === 'split_combine' || action.kind === 'reschedule' || action.kind === 'reroute') {
+      const shipment = shipmentById(snapshot, action.shipmentId);
+      const destination = action.kind === 'reroute' ? action.toLocationId : shipment?.destinationLocationId;
+      const remaining = new Map<string, number>();
+      for (const line of shipment?.cargo ?? []) {
+        remaining.set(line.productId, (remaining.get(line.productId) ?? 0) + line.qty - line.verifiedQty);
+      }
+      const matches = action.expectedService.every((service) => {
+        const req = reqById(snapshot, service.requirementId);
+        if (!req || req.locationId !== destination || service.qty <= 0) return false;
+        const available = remaining.get(req.productId) ?? 0;
+        remaining.set(req.productId, available - service.qty);
+        return available >= service.qty;
+      });
+      actionFlags.push(
+        gate(`cargo.matches:${action.id}`, !!shipment && matches, 'product, destination and remaining quantity'),
+      );
+      if (action.kind !== 'reroute')
+        shipmentUse.set(
+          action.shipmentId,
+          (shipmentUse.get(action.shipmentId) ?? 0) + action.expectedService.reduce((n, s) => n + s.qty, 0),
+        );
+    }
     if (action.kind === 'reallocate') {
       const batch = snapshot.batches.find((b) => b.id === action.batchId);
       const product = batch ? snapshot.products.find((p) => p.id === batch.productId) : undefined;
-      const holding = snapshot.holdings.find((h) => h.batchId === action.batchId && h.locationId === action.fromLocationId);
+      const holding = snapshot.holdings.find(
+        (h) => h.batchId === action.batchId && h.locationId === action.fromLocationId,
+      );
       const free = freeStock(snapshot, action.batchId, action.fromLocationId);
       const key = `${action.batchId}@${action.fromLocationId}`;
       stockUse.set(key, (stockUse.get(key) ?? 0) + action.qty);
-      actionFlags.push(gate(`reallocate.exists:${action.id}`, !!batch && !!holding, batch ? 'batch and holding present' : 'missing batch/holding'));
+      actionFlags.push(
+        gate(
+          `reallocate.exists:${action.id}`,
+          !!batch && !!holding,
+          batch ? 'batch and holding present' : 'missing batch/holding',
+        ),
+      );
       actionFlags.push(gate(`reallocate.positive:${action.id}`, action.qty > 0, `qty ${action.qty}`));
-      actionFlags.push(gate(`reallocate.stock:${action.id}`, !!batch && action.qty <= free + 1e-9, `qty ${action.qty} free ${free}`));
-      actionFlags.push(gate(`reallocate.donor_floor:${action.id}`, action.qty <= donorSurplus(snapshot, action.batchId, action.fromLocationId) + 1e-9, `floor leaves ${free - action.qty}`));
+      actionFlags.push(
+        gate(`reallocate.stock:${action.id}`, !!batch && action.qty <= free + 1e-9, `qty ${action.qty} free ${free}`),
+      );
+      actionFlags.push(
+        gate(
+          `reallocate.donor_floor:${action.id}`,
+          action.qty <= donorSurplus(snapshot, action.batchId, action.fromLocationId) + 1e-9,
+          `floor leaves ${free - action.qty}`,
+        ),
+      );
       actionFlags.push(
         gate(
           `reallocate.quality:${action.id}`,
-          !!batch && batch.state === 'available' && parseISO(batch.expiresAt) > parseISO(action.arriveAt) && (batch.latestTempC == null || !product || batch.latestTempC <= product.tempMaxC),
+          !!batch &&
+            batch.state === 'available' &&
+            parseISO(batch.expiresAt) > parseISO(action.arriveAt) &&
+            (batch.latestTempC == null || !product || batch.latestTempC <= product.tempMaxC),
           'batch usable at arrival',
         ),
       );
@@ -217,11 +292,39 @@ export function validatePlan(snapshot: NetworkSnapshot, plan: RecoveryPlan, opti
       const to = snapshot.locations.find((l) => l.id === action.toLocationId);
       const vehicle = snapshot.resources.find((r) => r.id === action.vehicleId);
       if (from && to && vehicle) {
+        actionFlags.push(
+          gate(
+            `reallocate.vehicle_free:${action.id}`,
+            vehicle.kind === 'vehicle' &&
+              !snapshot.shipments.some(
+                (s) => s.vehicleId === vehicle.id && ['in_transit', 'delayed', 'diverted'].includes(s.status),
+              ),
+            'vehicle already carrying cargo',
+          ),
+        );
         const transit = travelMinutes(from, to, snapshot.policy);
         const computed = arriveAt(action.departAt, transit, snapshot.policy);
-        actionFlags.push(gate(`reallocate.transport:${action.id}`, parseISO(action.arriveAt) >= parseISO(computed) - 60_000, `arrive ${action.arriveAt} computed ${computed}`));
-        actionFlags.push(gate(`reallocate.vehicle_capacity:${action.id}`, (vehicle.capacityKg ?? 0) >= action.qty, `cap ${vehicle.capacityKg} qty ${action.qty}`));
-        actionFlags.push(gate(`reallocate.vehicle_location:${action.id}`, !vehicle.locationId || vehicle.locationId === action.fromLocationId, `vehicle at ${vehicle.locationId}`));
+        actionFlags.push(
+          gate(
+            `reallocate.transport:${action.id}`,
+            parseISO(action.arriveAt) >= parseISO(computed) - 60_000,
+            `arrive ${action.arriveAt} computed ${computed}`,
+          ),
+        );
+        actionFlags.push(
+          gate(
+            `reallocate.vehicle_capacity:${action.id}`,
+            (vehicle.capacityKg ?? 0) >= action.qty,
+            `cap ${vehicle.capacityKg} qty ${action.qty}`,
+          ),
+        );
+        actionFlags.push(
+          gate(
+            `reallocate.vehicle_location:${action.id}`,
+            !vehicle.locationId || vehicle.locationId === action.fromLocationId,
+            `vehicle at ${vehicle.locationId}`,
+          ),
+        );
         actionFlags.push(
           gate(
             `reallocate.vehicle_window:${action.id}`,
@@ -244,12 +347,29 @@ export function validatePlan(snapshot: NetworkSnapshot, plan: RecoveryPlan, opti
       const dest = snapshot.locations.find((l) => l.id === action.toLocationId);
       const origin = shipment ? snapshot.locations.find((l) => l.id === shipment.originLocationId) : undefined;
       const cargo = shipment?.cargo.reduce((n, c) => n + Math.max(0, c.qty - c.verifiedQty), 0) ?? 0;
-      shipmentUse.set(action.shipmentId, (shipmentUse.get(action.shipmentId) ?? 0) + action.expectedService.reduce((n, s) => n + s.qty, 0));
-      actionFlags.push(gate(`reroute.exists:${action.id}`, !!shipment && !!dest && !!origin, 'shipment and destination present'));
+      shipmentUse.set(
+        action.shipmentId,
+        (shipmentUse.get(action.shipmentId) ?? 0) + action.expectedService.reduce((n, s) => n + s.qty, 0),
+      );
+      actionFlags.push(
+        gate(`reroute.exists:${action.id}`, !!shipment && !!dest && !!origin, 'shipment and destination present'),
+      );
       if (shipment && dest && origin) {
         const computed = arriveAt(snapshot.now, travelMinutes(origin, dest, snapshot.policy), snapshot.policy);
-        actionFlags.push(gate(`reroute.eta:${action.id}`, parseISO(action.newEtaAt) >= parseISO(computed) - 60_000, `eta ${action.newEtaAt}`));
-        actionFlags.push(gate(`reroute.cargo:${action.id}`, action.expectedService.reduce((n, s) => n + s.qty, 0) <= cargo + 1e-9, `cargo ${cargo}`));
+        actionFlags.push(
+          gate(
+            `reroute.eta:${action.id}`,
+            parseISO(action.newEtaAt) >= parseISO(computed) - 60_000,
+            `eta ${action.newEtaAt}`,
+          ),
+        );
+        actionFlags.push(
+          gate(
+            `reroute.cargo:${action.id}`,
+            action.expectedService.reduce((n, s) => n + s.qty, 0) <= cargo + 1e-9,
+            `cargo ${cargo}`,
+          ),
+        );
       }
     }
 
@@ -261,7 +381,13 @@ export function validatePlan(snapshot: NetworkSnapshot, plan: RecoveryPlan, opti
         const dest = snapshot.locations.find((l) => l.id === shipment.destinationLocationId);
         if (origin && dest) {
           const computed = arriveAt(action.newDepartAt, travelMinutes(origin, dest, snapshot.policy), snapshot.policy);
-          actionFlags.push(gate(`reschedule.eta:${action.id}`, parseISO(action.newEtaAt) >= parseISO(computed) - 60_000, `eta ${action.newEtaAt}`));
+          actionFlags.push(
+            gate(
+              `reschedule.eta:${action.id}`,
+              parseISO(action.newEtaAt) >= parseISO(computed) - 60_000,
+              `eta ${action.newEtaAt}`,
+            ),
+          );
         }
       }
     }
@@ -280,7 +406,11 @@ export function validatePlan(snapshot: NetworkSnapshot, plan: RecoveryPlan, opti
       if (action.expectedService.length > 0) {
         const req = reqById(snapshot, action.expectedService[0].requirementId);
         actionFlags.push(
-          gate(`acquire.lead_time:${action.id}`, !!req && parseISO(action.promisedAt) <= parseISO(req.latestAt), `promised ${action.promisedAt}`),
+          gate(
+            `acquire.lead_time:${action.id}`,
+            !!req && parseISO(action.promisedAt) <= parseISO(req.latestAt),
+            `promised ${action.promisedAt}`,
+          ),
         );
       }
     }
@@ -292,18 +422,30 @@ export function validatePlan(snapshot: NetworkSnapshot, plan: RecoveryPlan, opti
         (action.scope === 'location' && snapshot.locations.some((l) => l.id === action.scopeId)) ||
         (action.scope === 'requirement' && !!reqById(snapshot, action.scopeId));
       actionFlags.push(gate(`protect.scope:${action.id}`, scopeExists, `${action.scope}:${action.scopeId}`));
-      actionFlags.push(gate(`protect.no_service:${action.id}`, action.expectedService.length === 0, 'holds serve no demand'));
+      actionFlags.push(
+        gate(`protect.no_service:${action.id}`, action.expectedService.length === 0, 'holds serve no demand'),
+      );
     }
 
     if (action.kind === 'investigate_verify') {
-      actionFlags.push(gate(`investigate.deadline:${action.id}`, parseISO(action.deadline) >= parseISO(snapshot.now), `deadline ${action.deadline}`));
-      actionFlags.push(gate(`investigate.no_service:${action.id}`, action.expectedService.length === 0, 'investigation is not credit'));
+      actionFlags.push(
+        gate(
+          `investigate.deadline:${action.id}`,
+          parseISO(action.deadline) >= parseISO(snapshot.now),
+          `deadline ${action.deadline}`,
+        ),
+      );
+      actionFlags.push(
+        gate(`investigate.no_service:${action.id}`, action.expectedService.length === 0, 'investigation is not credit'),
+      );
     }
   }
 
   for (const [key, used] of stockUse) {
     const [batchId, locationId] = key.split('@');
-    actionFlags.push(gate(`stock.single_use:${key}`, used <= freeStock(snapshot, batchId, locationId) + 1e-9, `used ${used}`));
+    actionFlags.push(
+      gate(`stock.single_use:${key}`, used <= freeStock(snapshot, batchId, locationId) + 1e-9, `used ${used}`),
+    );
   }
   for (const [shipmentId, used] of shipmentUse) {
     const shipment = shipmentById(snapshot, shipmentId);
@@ -315,7 +457,12 @@ export function validatePlan(snapshot: NetworkSnapshot, plan: RecoveryPlan, opti
   const allClaims = [
     ...snapshot.claims.filter((c) => c.status !== 'released'),
     ...plan.actions.flatMap((a) =>
-      a.resourceClaims.map((c) => ({ id: `${a.id}:${c.resourceId}`, resourceId: c.resourceId, start: c.start, end: c.end })),
+      a.resourceClaims.map((c) => ({
+        id: `${a.id}:${c.resourceId}`,
+        resourceId: c.resourceId,
+        start: c.start,
+        end: c.end,
+      })),
     ),
   ];
   let overlap = false;
@@ -341,10 +488,15 @@ export function validatePlan(snapshot: NetworkSnapshot, plan: RecoveryPlan, opti
       .filter((a): a is ProtectAction => a.kind === 'protect_restrict' && a.scope === 'shipment')
       .map((a) => a.scopeId),
   );
+  for (const shipment of snapshot.shipments) if (shipment.qualityHold) heldShipments.add(shipment.id);
   const bypass = plan.actions.filter(
-    (a) => a.kind === 'reroute' && heldShipments.has(a.shipmentId),
+    (a) =>
+      (a.kind === 'reroute' || a.kind === 'reschedule' || a.kind === 'split_combine') &&
+      heldShipments.has(a.shipmentId),
   );
-  actionFlags.push(gate('quality.no_hold_bypass', bypass.length === 0, bypass.map((a) => a.id).join(',') || 'no bypass'));
+  actionFlags.push(
+    gate('quality.no_hold_bypass', bypass.length === 0, bypass.map((a) => a.id).join(',') || 'no bypass'),
+  );
 
   // Service window: on-time claims must be computable from the action's timing.
   const windowViolations: string[] = [];
@@ -365,7 +517,13 @@ export function validatePlan(snapshot: NetworkSnapshot, plan: RecoveryPlan, opti
       if (arrival && parseISO(arrival) > parseISO(req.latestAt)) windowViolations.push(`${action.id}->${req.id}`);
     }
   }
-  actionFlags.push(gate('service.in_window_only', windowViolations.length === 0, windowViolations.join(',') || 'all service in-window'));
+  actionFlags.push(
+    gate(
+      'service.in_window_only',
+      windowViolations.length === 0,
+      windowViolations.join(',') || 'all service in-window',
+    ),
+  );
 
   // Objective consistency: independent recomputation of the worst tuple.
   const recomputed = recomputeObjective(snapshot, plan);

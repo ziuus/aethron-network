@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#080d12" />
+    <title>Sentinel · supply recovery control plane</title>
+    <link rel="stylesheet" href="/src/shell.css" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <div id="shell-status" class="shell-status" hidden>
+      <strong>Remote unavailable.</strong>
+      <span id="shell-status-detail"></span>
+      <button id="shell-retry" type="button">Retry</button>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,12 @@
+{
+  "name": "@sc/bff",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@sc/contracts": "1.0.0",
+    "kafkajs": "^2.2.4",
+    "redis": "^6.4.0",
+    "ws": "^8.23.2"
+  }
+}

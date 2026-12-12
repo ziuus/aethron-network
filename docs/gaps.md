@@ -1,0 +1,2 @@
+# Takeover baseline
+At 0fe4957 plus the uncommitted application files, 41 tests passed and both web remotes built. The UI called two missing BFF routes. Empty JSON commands, the simulator response shape and below-range readings prevented a credible recovery run. Startup and scan scripts were missing. The root Compose file lacked logical replication and Connect. Previous Android, broker and alert evidence covered separate fixtures. Priorities are execution safety, reproducible recovery, current runtime evidence and submission materials.

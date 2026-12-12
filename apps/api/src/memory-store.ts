@@ -12,6 +12,7 @@ import {
   authorizePlan,
   buildDispatchSequence,
   detectAll,
+  demoSnapshot,
   executePlan,
   simulateCompletion,
   simulateReservation,
@@ -48,6 +49,15 @@ export class MemoryStore implements ApiStore {
     for (const plan of seed.plans) this.plans.set(plan.id, clone(plan));
   }
 
+  resetDemo(): void {
+    const version = this.snapshot.version + 1;
+    this.snapshot = clone({ ...demoSnapshot(), version });
+    this.plans.clear();
+    this.telemetry.clear();
+    this.processed.clear();
+    this.ledger.processed.clear();
+  }
+
   async loadSnapshot(): Promise<NetworkSnapshot> {
     return clone({ ...this.snapshot, plans: [...this.plans.values()] });
   }
@@ -58,7 +68,7 @@ export class MemoryStore implements ApiStore {
       if (index >= 0) this.snapshot.incidents[index] = clone(incident);
       else this.snapshot.incidents.push(clone(incident));
     }
-    for (const plan of result.plans) this.plans.set(plan.id, clone(plan));
+    for (const plan of result.plans) if (!this.plans.has(plan.id)) this.plans.set(plan.id, clone(plan));
     this.snapshot.plans = [...this.plans.values()];
   }
 
@@ -88,7 +98,9 @@ export class MemoryStore implements ApiStore {
     }
 
     for (const line of result.stock) {
-      const holding = this.snapshot.holdings.find((h) => h.batchId === line.batchId && h.locationId === line.locationId);
+      const holding = this.snapshot.holdings.find(
+        (h) => h.batchId === line.batchId && h.locationId === line.locationId,
+      );
       if (!holding) throw new Error(`holding disappeared ${line.batchId}@${line.locationId}`);
       holding.reserved += line.qty;
       if (holding.reserved + holding.encumbered + holding.unavailable > holding.onHand) {
@@ -99,7 +111,15 @@ export class MemoryStore implements ApiStore {
       action.resourceClaims.forEach((claim, index) => {
         const id = `claim:${plan.id}:${action.id}:${index}`;
         if (!this.snapshot.claims.some((c) => c.id === id)) {
-          this.snapshot.claims.push({ id, resourceId: claim.resourceId, start: claim.start, end: claim.end, planId, actionId: action.id, status: 'reserved' });
+          this.snapshot.claims.push({
+            id,
+            resourceId: claim.resourceId,
+            start: claim.start,
+            end: claim.end,
+            planId,
+            actionId: action.id,
+            status: 'reserved',
+          });
         }
       });
     }
@@ -125,6 +145,7 @@ export class MemoryStore implements ApiStore {
   async dispatch(planId: string): Promise<DispatchIntent[]> {
     const plan = this.plans.get(planId);
     if (!plan) throw new Error(`unknown plan ${planId}`);
+    if (plan.dispatch?.length) return [];
     const intents = buildDispatchSequence(this.snapshot, plan);
     plan.dispatch = clone(intents);
     if (intents.length > 0) plan.status = 'dispatched';
@@ -135,7 +156,7 @@ export class MemoryStore implements ApiStore {
   async execute(planId: string, options: { partialQty?: number }): Promise<ExecuteResult> {
     const plan = this.plans.get(planId);
     if (!plan) throw new Error(`unknown plan ${planId}`);
-    if (this.processed.has(`execute:${planId}`)) {
+    if (!plan.dispatch?.length || this.processed.has(`execute:${planId}`)) {
       return { reports: [], reconciliations: [], events: [], duplicates: [`execute:${planId}`] };
     }
     const inputs = simulateCompletion(this.snapshot, plan, options);
@@ -145,12 +166,15 @@ export class MemoryStore implements ApiStore {
     }
     this.snapshot = {
       ...result.snapshot,
+      version: this.snapshot.version + 1,
       plans: [...this.plans.values()],
       incidents: result.snapshot.incidents,
     };
     const failed = result.reports.some((r) => r.outcome === 'failed');
     const partial = result.reports.some((r) => r.outcome === 'partial');
+    plan.reports = result.reports;
     plan.status = failed ? 'failed' : partial ? 'partially_executed' : 'verified';
+    this.releaseUnsent();
     this.processed.add(`execute:${planId}`);
     await this.savePlan(plan);
     return {
@@ -159,6 +183,30 @@ export class MemoryStore implements ApiStore {
       events: result.events,
       duplicates: result.duplicates,
     } as ExecuteResult;
+  }
+
+  async telemetryHistory() {
+    return clone(this.telemetry);
+  }
+
+  // A revision invalidates outstanding recommendations. Never unwind sent work.
+  private releaseUnsent() {
+    for (const plan of this.plans.values()) {
+      if (
+        plan.dispatch?.length ||
+        !['authorized', 'reserved'].includes(plan.status) ||
+        plan.reservation?.status !== 'reserved'
+      )
+        continue;
+      for (const line of plan.reservation.stock) {
+        const h = this.snapshot.holdings.find((x) => x.batchId === line.batchId && x.locationId === line.locationId);
+        if (!h || h.reserved < line.qty) throw new Error('Reservation ledger mismatch');
+        h.reserved -= line.qty;
+      }
+      for (const claim of this.snapshot.claims) if (claim.planId === plan.id) claim.status = 'released';
+      plan.status = 'superseded';
+      plan.reservation = { ...plan.reservation, status: 'rejected', reason: 'revision changed' };
+    }
   }
 
   async ingestTelemetry(events: RawTelemetryEvent[]): Promise<IngestResult> {
@@ -177,10 +225,24 @@ export class MemoryStore implements ApiStore {
       this.telemetry.set(event.shipmentId, list);
       const shipment = this.snapshot.shipments.find((s) => s.id === event.shipmentId);
       if (shipment) {
-        shipment.temperatureC = event.tempC;
-        shipment.lastPingAt = event.observedAt;
+        const latest = list[list.length - 1];
+        if (!shipment.lastPingAt || latest.observedAt >= shipment.lastPingAt) {
+          shipment.temperatureC = latest.tempC;
+          shipment.lastPingAt = latest.observedAt;
+        }
+        if (
+          shipment.cargo.some((line) =>
+            this.snapshot.products.some(
+              (p) => p.id === line.productId && (event.tempC < p.tempMinC || event.tempC > p.tempMaxC),
+            ),
+          )
+        )
+          shipment.qualityHold = true;
       }
     }
+    if (!accepted) return { accepted, duplicates, incidentIds: [] };
+    this.snapshot.version += 1;
+    this.releaseUnsent();
     const detection = detectAll(this.snapshot, this.telemetry);
     for (const incident of detection.incidents) {
       const index = this.snapshot.incidents.findIndex((i) => i.id === incident.id);

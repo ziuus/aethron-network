@@ -1,0 +1,23 @@
+rules:
+  - id: sentinel-dynamic-code
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Avoid interpreting data as executable code.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+  - id: sentinel-disable-tls
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Verify remote certificates.
+    pattern: '{ ..., rejectUnauthorized: false, ... }'
+  - id: sentinel-sql-concatenation
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: Use bound parameters in SQL queries.
+    pattern: $CLIENT.query($SQL + $VALUE, ...)
+  - id: sentinel-untrusted-html
+    languages: [typescript, javascript]
+    severity: WARNING
+    message: Use text nodes or React escaping for user data.
+    pattern: $ELEMENT.innerHTML = $VALUE

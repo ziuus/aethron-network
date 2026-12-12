@@ -1,0 +1,8 @@
+[scenario] snapshot v1 at 2026-11-12T16:00:00.000Z · 1 shipments
+[scenario] injecting 3 stationary pings for SH-1 (5°C → 5°C → 5°C)
+[scenario] telemetry accepted=3 duplicates=0 incidents=3
+[scenario] cycle: 3 incidents, 3 plans, selected 0906cc28a5, 7b9e794c94, decc442c5b
+[scenario] --no-dispatch set; stopping before the gate pipeline
+[
+  'SH-1 reported the same GPS position for at least 15 minutes. Check with the driver.'
+]

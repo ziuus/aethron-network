@@ -1,0 +1,36 @@
+npm notice run supplychain-recovery-platform@1.0.0 scan
+npm notice run bash scripts/scan.sh
+# npm audit report
+
+minimatch  7.0.0 - 11.0.7
+Severity: moderate
+minimatch has potential denial of service via globparts amplification - https://github.com/advisories/GHSA-g3hv-75wg-m249
+minimatch: minimatch.escape() output matches more or less than the literal input - https://github.com/advisories/GHSA-c859-jr93-m5j4
+fix available via `npm audit fix --force`
+Will install expo@52.0.49, which is a breaking change
+node_modules/@expo/fingerprint/node_modules/minimatch
+  @expo/fingerprint  >=0.11.12-canary-20250303-4dba60e
+  Depends on vulnerable versions of minimatch
+  node_modules/@expo/fingerprint
+    expo  >=53.0.0-canary-20241211-61c49bd
+    Depends on vulnerable versions of @expo/fingerprint
+    node_modules/expo
+
+3 moderate severity vulnerabilities
+
+To address all issues (including breaking changes), run:
+  npm audit fix --force
+5:35PM INF scanned ~6118226 bytes (6.12 MB) in 545ms
+5:35PM INF no leaks found
+5:35PM INF scanned ~190325 bytes (190.32 KB) in 101ms
+5:35PM INF no leaks found
+5:35PM INF scanned ~5812 bytes (5.81 KB) in 13.6ms
+5:35PM INF no leaks found
+5:35PM INF scanned ~8296 bytes (8.30 KB) in 19.6ms
+5:35PM INF no leaks found
+5:35PM INF scanned ~35383 bytes (35.38 KB) in 26.6ms
+5:35PM INF no leaks found
+5:35PM INF scanned ~79134 bytes (79.13 KB) in 71.1ms
+5:35PM INF no leaks found
+5:35PM INF scanned ~490 bytes (490 bytes) in 6.63ms
+5:35PM INF no leaks found

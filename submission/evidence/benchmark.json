@@ -1,0 +1,14 @@
+{
+  "node": "v22.23.3",
+  "cpu": "Intel(R) Core(TM) i5-8265U CPU @ 1.60GHz",
+  "memoryBytes": 8057446400,
+  "requirements": 5,
+  "warmups": 10,
+  "samples": 100,
+  "medianMs": 2.8159970000000385,
+  "p95Ms": 4.459412000000043,
+  "maxMs": 4.763883999999962,
+  "signatures": [
+    "2c0979d5667dc70a"
+  ]
+}

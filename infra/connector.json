@@ -1,0 +1,10 @@
+{
+  "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+  "database.hostname": "pg", "database.port": "5432",
+  "database.dbname": "sentinel", "database.user": "postgres", "database.password": "",
+  "topic.prefix": "supplychain", "plugin.name": "pgoutput",
+  "slot.name": "sentinel_outbox", "publication.name": "sentinel_outbox",
+  "publication.autocreate.mode": "filtered", "table.include.list": "public.outbox",
+  "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+  "value.converter.schemas.enable": "false", "snapshot.mode": "initial"
+}

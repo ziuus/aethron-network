@@ -1,0 +1,17 @@
+npm notice run supplychain-recovery-platform@1.0.0 check
+npm notice run npm run typecheck && npm run lint && npm test
+npm notice run supplychain-recovery-platform@1.0.0 typecheck
+npm notice run tsc --noEmit
+npm notice run supplychain-recovery-platform@1.0.0 lint
+npm notice run eslint .
+npm notice run supplychain-recovery-platform@1.0.0 test
+npm notice run vitest run
+
+ RUN  v5.1.2 /home/zius/Projects/ICTAK hackathon/Supplychain
+
+
+ Test Files  5 passed (5)
+      Tests  47 passed (47)
+   Start at  17:38:00
+   Duration  2.46s (tests 62%, import 29%, transform 8%, worker 1%)
+

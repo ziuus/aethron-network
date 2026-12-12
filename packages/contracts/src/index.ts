@@ -86,6 +86,8 @@ export interface CargoLine {
 }
 
 export interface Shipment {
+  qualityHold?: boolean;
+  position?: { lat: number; lon: number; observedAt: ISODateTime };
   id: ID;
   vehicleId: ID;
   originLocationId: ID;
@@ -232,14 +234,7 @@ export type SkillKind =
   | 'reconcile'
   | 'investigate_verify';
 
-export type AuthorityRole =
-  | 'operator'
-  | 'supervisor'
-  | 'quality'
-  | 'buyer'
-  | 'dispatcher'
-  | 'demand_owner'
-  | 'admin';
+export type AuthorityRole = 'operator' | 'supervisor' | 'quality' | 'buyer' | 'dispatcher' | 'demand_owner' | 'admin';
 
 export interface CompletionPredicate {
   kind:
@@ -473,6 +468,8 @@ export interface RecoveryPlan {
   reservation?: ReservationResult;
   authorization?: AuthorizationResult;
   dispatch?: DispatchIntent[];
+  reports?: ExecutionReport[];
+  recommended?: boolean;
   createdAt: ISODateTime;
   signature: string;
 }
@@ -541,6 +538,11 @@ export interface Policy {
 // ---------------------------------------------------------------------------
 
 export interface NetworkSnapshot {
+  demoReset?: boolean;
+  outlook?: Record<string, { onTimeQty: number; gapAtDeadline: number }>;
+  restocks?: { requirementId: string; source: string; km: number; qty: number; skipped: string[] }[];
+  transferable?: Record<string, number>;
+  readings?: Record<string, { tempC: number; observedAt: string }[]>;
   now: ISODateTime;
   version: number;
   locations: Location[];
@@ -620,8 +622,37 @@ export type Permission =
   | 'plan:execute'
   | 'plan:replan'
   | 'draft:commit'
+  | 'audit:read'
   | 'simulator:run'
   | 'admin';
+
+export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
+  operator: ['read', 'alert:ack', 'plan:replan'],
+  dispatcher: ['read', 'alert:ack', 'plan:authorize', 'plan:execute', 'plan:replan'],
+  supervisor: [
+    'read',
+    'alert:ack',
+    'plan:authorize',
+    'plan:execute',
+    'plan:replan',
+    'draft:commit',
+    'simulator:run',
+    'audit:read',
+  ],
+  buyer: ['read', 'alert:ack', 'plan:authorize', 'draft:commit', 'plan:replan'],
+  quality: ['read', 'alert:ack', 'plan:authorize', 'plan:replan'],
+  demand_owner: ['read', 'alert:ack', 'plan:authorize'],
+  admin: [
+    'read',
+    'alert:ack',
+    'plan:authorize',
+    'plan:execute',
+    'plan:replan',
+    'draft:commit',
+    'simulator:run',
+    'admin',
+  ],
+};
 
 export interface User {
   id: ID;

@@ -42,8 +42,11 @@ export interface ApiStore {
   authorize(planId: string, actor: Actor): Promise<AuthorizationResult>;
   dispatch(planId: string): Promise<DispatchIntent[]>;
   execute(planId: string, options: { partialQty?: number }): Promise<ExecuteResult>;
+  telemetryHistory(): Promise<Map<string, RawTelemetryEvent[]>>;
   ingestTelemetry(events: RawTelemetryEvent[]): Promise<IngestResult>;
   acknowledgeIncident(id: string, actor: Actor): Promise<boolean>;
   audit(actor: Actor, action: string, subject: string, detail: Record<string, unknown>): Promise<void>;
+  auditEntries(): unknown[] | Promise<unknown[]>;
+  resetDemo?(): void;
   close(): Promise<void>;
 }

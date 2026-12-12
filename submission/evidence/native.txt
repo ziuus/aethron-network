@@ -1,0 +1,17 @@
+iOS Bundled 22474ms apps/native/index.js (607 modules)
+Android Bundled 25983ms apps/native/index.js (605 modules)
+
+› web bundles (1):
+_expo/static/js/web/index-f53ffe7a550712b77ee49ab48833563e.js (447KB)
+
+› ios bundles (1):
+_expo/static/js/ios/index-3aa469d01de0859545f49d30d83a059e.hbc (1.6MB)
+
+› android bundles (1):
+_expo/static/js/android/index-a7bc55dee866dd3ade1e0fae1447abc4.hbc (1.6MB)
+
+› Files (2):
+index.html (1.2KB)
+metadata.json (244B)
+
+Exported: dist

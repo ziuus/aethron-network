@@ -129,3 +129,23 @@ Verified by `tests/api.test.ts` and `tests/pg.test.ts`:
 Milestone 3: BFF and shared UI. Build `apps/bff` (JWT/RBAC, versioned REST snapshots,
 Redis cache-aside, WebSocket push from CDC), `packages/ui` screens, then web shell and
 native composition. Keep `npm run check` green and append exact evidence.
+
+## Milestone 3 and 4 • application verification on 12 December 2026
+
+This entry supersedes the earlier planned BFF and client sections. The working tree includes inherited uncommitted files on main at 0fe4957. No proof files were replaced. A takeover check passed 41 tests before changes. The later check passed strict TypeScript, lint and 47 tests, including a real PostgreSQL instance. The separate clean install passed 46 tests before the last GPS oracle was added.
+
+- [x] Shared React Native control room, Vite shell, independently built Control room and Assurance, BFF commands and authenticated WebSocket. Chromium navigation and Android Expo Go sign-in and overview observed. iOS export succeeded, runtime unavailable.
+- [x] Compose startup from empty volumes and a separate QA database. Debezium sent a committed outbox change through Redpanda. MongoDB archived the offset. Redis returned HIT followed by MISS after the change.
+- [x] Regression fixes for split cargo on hold, repeated dispatch, pre-dispatch execution, donor custody and stale plans. The first integrated run incorrectly credited held cargo. Fresh runs credited 48 replacement doses, zero held units, leaving 72 doses. See submission/evidence/compose.txt.
+- [x] Three synthetic hospital cases exercised the engine with separate memory stores. The failed vehicle reduced South capacity from 150 to 50. Reserve stock closed the gap, or 100 remained outstanding without it.
+- [x] Local scans, benchmark, metrics and an unreachable endpoint alert. Three moderate npm advisories remain. All proof claims above concern synthetic operations.
+
+## Next task
+
+Follow docs/checklist.md for final audit, release evidence and human submission requirements.
+
+## Milestone 5 — verified operator loop
+
+50 tests passed across six files with strict TypeScript and ESLint. Chromium completed Supervisor → Demo → Temperature rise → Recovery → Reserve → Authorize → Dispatch → Execute → Demand → reset. Verified 48, outstanding 72. Both the real PostgreSQL stack and the sandbox exercised a dedicated reserve reefer. The current planner also excludes mutually competing recommendations. Unsent reservations are superseded on revision change. Sent work stays locked. The new two-service HTTP test covers Redis failure, role denial, replay and reset. The API now exports request duration, planning time, stale heartbeats, errors and fulfilment counts.
+
+Next gate is a fresh final integration run, independent nearest-hub draft verification, release documentation and package inspection. Earlier sections describe historical states.

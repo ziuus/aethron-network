@@ -102,29 +102,28 @@ function findVehicle(
   const claims = snapshot.claims.filter((c) => c.status !== 'released');
   return snapshot.resources
     .filter((r) => r.kind === 'vehicle' && (!reefer || r.reefer))
+    .filter(
+      (r) =>
+        !snapshot.shipments.some(
+          (s) => s.vehicleId === r.id && ['in_transit', 'delayed', 'diverted'].includes(s.status),
+        ),
+    )
     .filter((r) => (r.locationId ? r.locationId === fromLocationId : true))
-    .filter((r) => (r.capacityKg ?? 0) >= qty)
+    .filter((r) => (r.capacityKg ?? 0) > 0)
     .filter((r) => {
       if (parseISO(r.availableFrom) > parseISO(start) || parseISO(r.availableTo) < parseISO(end)) return false;
       return !claims.some(
-        (c) =>
-          c.resourceId === r.id &&
-          parseISO(c.start) < parseISO(end) &&
-          parseISO(start) < parseISO(c.end),
+        (c) => c.resourceId === r.id && parseISO(c.start) < parseISO(end) && parseISO(start) < parseISO(c.end),
       );
     })
-    .sort((a, b) => a.id.localeCompare(b.id))[0];
+    .sort((a, b) => Math.min(qty, b.capacityKg ?? 0) - Math.min(qty, a.capacityKg ?? 0) || a.id.localeCompare(b.id))[0];
 }
 
 function productOf(snapshot: NetworkSnapshot, productId: string) {
   return snapshot.products.find((p) => p.id === productId);
 }
 
-function transfersForRequirement(
-  ctx: PlanContext,
-  reqId: ID,
-  gap: number,
-): ReallocateAction[] {
+function transfersForRequirement(ctx: PlanContext, reqId: ID, gap: number): ReallocateAction[] {
   const { snapshot } = ctx;
   const req = snapshot.requirements.find((r) => r.id === reqId);
   if (!req || gap <= 0) return [];
@@ -153,14 +152,15 @@ function transfersForRequirement(
     if (!from || !to) continue;
     const transit = travelMinutes(from, to, snapshot.policy);
     const departAt = snapshot.now;
-    const arrival = arriveAt(departAt, transit, snapshot.policy);
+    const arrival = addMinutes(arriveAt(departAt, transit, snapshot.policy), snapshot.policy.inspectionMinutes);
+    if (parseISO(arrival) > parseISO(req.latestAt)) continue;
     const product = productOf(snapshot, req.productId);
     const reefer = product ? product.category !== 'dry' : true;
     const vehicle = findVehicle(
-      snapshot,
+      { ...snapshot, resources: snapshot.resources.filter((r) => !actions.some((a) => a.vehicleId === r.id)) },
       donor.holding.locationId,
       departAt,
-      addMinutes(arrival, snapshot.policy.inspectionMinutes),
+      arrival,
       Math.min(remainingGap, donor.surplus),
       reefer,
     );
@@ -173,17 +173,17 @@ function transfersForRequirement(
       ...baseAction(
         id,
         'reallocate',
-        `Transfer ${Math.round(qty)} kg ${donor.batch.id} to ${to.name}`,
+        `Transfer ${Math.round(qty)} ${product?.unit ?? 'units'} ${donor.batch.id} to ${to.name}`,
         [],
         cost,
-        [{ resourceId: vehicle.id, start: departAt, end: addMinutes(arrival, snapshot.policy.inspectionMinutes) }],
+        [{ resourceId: vehicle.id, start: departAt, end: arrival }],
         [{ requirementId: req.id, qty }],
         {
           kind: 'delivered_quantity',
           threshold: qty,
-          by: addMinutes(arrival, snapshot.policy.inspectionMinutes),
+          by: arrival,
           deltaSeconds: 900,
-          description: `Usable ${Math.round(qty)} kg verified at ${to.name}`,
+          description: `Usable ${Math.round(qty)} ${product?.unit ?? 'units'} verified at ${to.name}`,
         },
         'medium',
       ),
@@ -209,7 +209,7 @@ function acquireAction(ctx: PlanContext, reqId: ID, gap: number): AcquireAction 
   if (!req || gap <= 0) return null;
   const product = productOf(snapshot, req.productId);
   const hub = snapshot.locations
-    .filter((l) => l.kind === 'hub' || l.kind === 'warehouse' || l.kind === 'cold_store')
+    .filter((l) => l.id !== req.locationId && (l.kind === 'hub' || l.kind === 'warehouse'))
     .map((l) => ({ l, km: roadKm(l, locationOf(snapshot, req.locationId) ?? l) }))
     .sort((a, b) => a.km - b.km || a.l.id.localeCompare(b.l.id))[0];
   if (!hub || !product) return null;
@@ -223,7 +223,7 @@ function acquireAction(ctx: PlanContext, reqId: ID, gap: number): AcquireAction 
       id,
       'acquire',
       onTime
-        ? `Draft PO: ${Math.round(qty)} kg ${product.name} from ${hub.l.name} to ${reqLocation?.name ?? req.locationId}`
+        ? `Draft PO: ${Math.round(qty)} ${product?.unit ?? 'units'} ${product.name} from ${hub.l.name} to ${reqLocation?.name ?? req.locationId}`
         : `Draft PO blocked: supplier lead time misses ${req.latestAt}`,
       [],
       Math.round(qty * product.unitValue * 0.02),
@@ -249,7 +249,13 @@ function acquireAction(ctx: PlanContext, reqId: ID, gap: number): AcquireAction 
   };
 }
 
-function rerouteAction(ctx: PlanContext, shipmentId: ID, toLocationId: ID, reqId: ID, qty: number): RerouteAction | null {
+function rerouteAction(
+  ctx: PlanContext,
+  shipmentId: ID,
+  toLocationId: ID,
+  reqId: ID,
+  qty: number,
+): RerouteAction | null {
   const { snapshot } = ctx;
   const shipment = snapshot.shipments.find((s) => s.id === shipmentId);
   const from = locationOf(snapshot, shipment?.originLocationId ?? '');
@@ -257,7 +263,10 @@ function rerouteAction(ctx: PlanContext, shipmentId: ID, toLocationId: ID, reqId
   if (!shipment || !from || !to) return null;
   const transit = travelMinutes(from, to, snapshot.policy);
   const newEta = arriveAt(snapshot.now, transit, snapshot.policy);
-  const extraKm = Math.max(0, roadKm(from, to) - roadKm(from, locationOf(snapshot, shipment.destinationLocationId) ?? from));
+  const extraKm = Math.max(
+    0,
+    roadKm(from, to) - roadKm(from, locationOf(snapshot, shipment.destinationLocationId) ?? from),
+  );
   const id = `act:${ctx.incident.id}:reroute:${stableHash([shipment.id, toLocationId]).slice(0, 8)}`;
   return {
     ...baseAction(
@@ -368,14 +377,18 @@ function splitAction(ctx: PlanContext, shipmentId: ID, reqIds: ID[]): SplitCombi
   const shipment = snapshot.shipments.find((s) => s.id === shipmentId);
   if (!shipment) return null;
   const service: { requirementId: ID; qty: number }[] = [];
-  let left = shipment.cargo.reduce((n, c) => n + Math.max(0, c.qty - c.verifiedQty), 0);
+  const quantities = new Map<string, number>();
+  for (const line of shipment.cargo)
+    quantities.set(line.productId, (quantities.get(line.productId) ?? 0) + line.qty - line.verifiedQty);
   for (const reqId of reqIds) {
     const req = snapshot.requirements.find((r) => r.id === reqId);
     if (!req) continue;
-    const qty = Math.min(left, Math.max(0, req.qtyRequested - req.servedQty));
+    if (req.locationId !== shipment.destinationLocationId) continue;
+    const left = quantities.get(req.productId) ?? 0;
+    const qty = Math.min(left, Math.max(0, req.qtyRequested - req.servedQty - req.lateServedQty));
     if (qty <= 0) continue;
     service.push({ requirementId: req.id, qty });
-    left -= qty;
+    quantities.set(req.productId, left - qty);
   }
   if (service.length < 2) return null;
   const id = `act:${ctx.incident.id}:split:${stableHash([shipment.id, reqIds]).slice(0, 8)}`;
@@ -439,7 +452,9 @@ export function buildPlanCandidates(ctx: PlanContext): RecoveryPlan[] {
       if (gap <= 0) continue;
       const qty = Math.min(
         gap,
-        shipment.cargo.filter((c) => c.productId === req.productId || req.allowedSubstituteProductIds.includes(c.productId)).reduce((n, c) => n + c.qty, 0),
+        shipment.cargo
+          .filter((c) => c.productId === req.productId || req.allowedSubstituteProductIds.includes(c.productId))
+          .reduce((n, c) => n + c.qty, 0),
       );
       if (qty <= 0) continue;
       const reroute = rerouteAction(ctx, shipment.id, req.locationId, req.id, qty);
@@ -448,7 +463,11 @@ export function buildPlanCandidates(ctx: PlanContext): RecoveryPlan[] {
       if (reschedule) push([reschedule]);
     }
     if (affected.length >= 2) {
-      const split = splitAction(ctx, shipment.id, affected.map((r) => r.id));
+      const split = splitAction(
+        ctx,
+        shipment.id,
+        affected.map((r) => r.id),
+      );
       if (split) push([split]);
     }
     if (incident.kind === 'cold_excursion') {
@@ -590,7 +609,10 @@ function finalisePlan(ctx: PlanContext, actions: RecoveryAction[]): RecoveryPlan
   ];
 
   const perScenario = scenarios.map((scenario) => {
-    const projection = projectNetwork(snapshot, scenarioSupplies(supplies, scenario), { excludedShipments, excludedBatches });
+    const projection = projectNetwork(snapshot, scenarioSupplies(supplies, scenario), {
+      excludedShipments,
+      excludedBatches,
+    });
     const sums = classifyShortfalls(projection, snapshot.requirements);
     const cost = actions.reduce((n, a) => n + a.cost, 0);
     const tuple: ObjectiveTuple = {
@@ -624,6 +646,7 @@ function finalisePlan(ctx: PlanContext, actions: RecoveryAction[]): RecoveryPlan
     ],
   };
   const signature = stableHash({
+    revision: snapshot.version,
     incident: incident.id,
     actions: actions.map((a) => ({
       id: a.id,
@@ -634,7 +657,10 @@ function finalisePlan(ctx: PlanContext, actions: RecoveryAction[]): RecoveryPlan
     })),
     worst,
   });
-  const id = `plan:${incident.id}:${actions.map((a) => a.kind).sort().join('+')}:${signature.slice(0, 10)}`;
+  const id = `plan:${incident.id}:${actions
+    .map((a) => a.kind)
+    .sort()
+    .join('+')}:${signature.slice(0, 10)}`;
   return {
     id,
     incidentId: incident.id,
@@ -663,7 +689,9 @@ function aggregateService(actions: RecoveryAction[]): { requirementId: ID; qty: 
       map.set(svc.requirementId, (map.get(svc.requirementId) ?? 0) + svc.qty);
     }
   }
-  return [...map.entries()].map(([requirementId, qty]) => ({ requirementId, qty })).sort((a, b) => a.requirementId.localeCompare(b.requirementId));
+  return [...map.entries()]
+    .map(([requirementId, qty]) => ({ requirementId, qty }))
+    .sort((a, b) => a.requirementId.localeCompare(b.requirementId));
 }
 
 function projectionNotes(actions: RecoveryAction[]): string[] {
@@ -676,4 +704,61 @@ function projectionNotes(actions: RecoveryAction[]): string[] {
   }
   if (actions.some((a) => a.kind === 'protect_restrict')) notes.push('held cargo excluded from ordinary fulfilment');
   return notes;
+}
+
+// Read-only replenishment suggestions exist before the first recovery cycle.
+// Each draft is an alternative, never a stock promise or a supplier order.
+export function replenishmentDrafts(snapshot: NetworkSnapshot) {
+  const projection = projectNetwork(snapshot);
+  return snapshot.requirements.flatMap((req) => {
+    const gap = projection.byId.get(req.id)?.gapAtDeadline ?? 0;
+    const destination = locationOf(snapshot, req.locationId);
+    if (!destination || !gap) return [];
+    const hubs = snapshot.locations
+      .filter((l) => l.id !== destination.id && ['hub', 'warehouse'].includes(l.kind))
+      .sort((a, b) => roadKm(a, destination) - roadKm(b, destination) || a.id.localeCompare(b.id));
+    const skipped: string[] = [];
+    for (const hub of hubs) {
+      const arrive = addMinutes(
+        arriveAt(snapshot.now, travelMinutes(hub, destination, snapshot.policy), snapshot.policy),
+        snapshot.policy.inspectionMinutes,
+      );
+      const lots = snapshot.batches
+        .filter(
+          (b) => b.productId === req.productId && b.state === 'available' && parseISO(b.expiresAt) > parseISO(arrive),
+        )
+        .map((b) => ({ id: b.id, qty: donorSurplus(snapshot, b.id, hub.id) }))
+        .filter((b) => b.qty > 0)
+        .sort((a, b) => b.qty - a.qty || a.id.localeCompare(b.id));
+      const vehicle = findVehicle(
+        snapshot,
+        hub.id,
+        snapshot.now,
+        arrive,
+        gap,
+        productOf(snapshot, req.productId)?.category !== 'dry',
+      );
+      const reason = !lots.length
+        ? 'no surplus'
+        : !vehicle
+          ? 'no suitable vehicle'
+          : parseISO(arrive) > parseISO(req.latestAt)
+            ? 'too late'
+            : '';
+      if (reason) {
+        skipped.push(hub.id + ' · ' + reason);
+        continue;
+      }
+      return [
+        {
+          requirementId: req.id,
+          source: hub.id,
+          km: Math.round(roadKm(hub, destination)),
+          qty: Math.min(gap, lots[0].qty, vehicle?.capacityKg ?? 0),
+          skipped,
+        },
+      ];
+    }
+    return [{ requirementId: req.id, source: '', km: 0, qty: 0, skipped }];
+  });
 }

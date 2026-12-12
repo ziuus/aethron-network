@@ -1,11 +1,4 @@
-import type {
-  AlertView,
-  Incident,
-  NetworkSnapshot,
-  Requirement,
-  Shipment,
-  TelemetrySample,
-} from '@sc/contracts';
+import type { AlertView, Incident, NetworkSnapshot, Requirement, Shipment, TelemetrySample } from '@sc/contracts';
 import { addHours, diffMinutes, parseISO } from './time.js';
 import { projectNetwork } from './projection.js';
 
@@ -84,13 +77,21 @@ function incident(
 
 export function alertFromIncident(incident: Incident, planId?: string): AlertView {
   const cause = incident.cause;
-  const impact = incident.affectedRequirementIds.length > 2 ? 'network' : incident.affectedRequirementIds.length > 0 ? 'cascading' : 'local';
+  const impact =
+    incident.affectedRequirementIds.length > 2
+      ? 'network'
+      : incident.affectedRequirementIds.length > 0
+        ? 'cascading'
+        : 'local';
   return {
     id: `alert:${incident.id}`,
     incidentId: incident.id,
     severity: incident.severity,
     title: incident.summary,
-    detail: incident.closure === 'insufficient_information' ? 'Closure cannot be verified with current evidence.' : 'Bounded closure over modelled scope.',
+    detail:
+      incident.closure === 'insufficient_information'
+        ? 'Closure cannot be verified with current evidence.'
+        : 'Bounded closure over modelled scope.',
     at: incident.detectedAt,
     requirementIds: incident.affectedRequirementIds,
     planId,
@@ -103,7 +104,10 @@ export function alertFromIncident(incident: Incident, planId?: string): AlertVie
  * Cold-chain detection: observed breach, predicted crossing and missing
  * evidence are distinct states. A later in-range sample never clears a hold.
  */
-export function detectColdChain(snapshot: NetworkSnapshot, samplesByShipment: Map<string, TelemetrySample[]>): Incident[] {
+export function detectColdChain(
+  snapshot: NetworkSnapshot,
+  samplesByShipment: Map<string, TelemetrySample[]>,
+): Incident[] {
   const out: Incident[] = [];
   for (const shipment of snapshot.shipments) {
     if (!shipment.reefer) continue;
@@ -111,7 +115,9 @@ export function detectColdChain(snapshot: NetworkSnapshot, samplesByShipment: Ma
     const productIds = new Set(shipment.cargo.map((c) => c.productId));
     const product = snapshot.products.find((p) => productIds.has(p.id));
     const reqs = affectedRequirements(snapshot, shipment);
-    const samples = (samplesByShipment.get(shipment.id) ?? []).sort((a, b) => parseISO(a.observedAt) - parseISO(b.observedAt));
+    const samples = [...(samplesByShipment.get(shipment.id) ?? [])].sort(
+      (a, b) => parseISO(a.observedAt) - parseISO(b.observedAt),
+    );
     const latest = samples[samples.length - 1];
     const upper = product?.tempMaxC ?? snapshot.policy.coldUpperC;
 
@@ -152,7 +158,8 @@ export function detectColdChain(snapshot: NetworkSnapshot, samplesByShipment: Ma
     }
 
     const slope = temperatureSlope(samples.slice(-6));
-    const breach = latest.tempC > upper;
+    const lower = product?.tempMinC ?? snapshot.policy.coldLowerC;
+    const breach = latest.tempC > upper || latest.tempC < lower;
     const timeToUpper = slope > 0 ? (upper - latest.tempC) / slope : null;
     const predictedSoon = timeToUpper != null && timeToUpper <= 45;
 
@@ -169,7 +176,7 @@ export function detectColdChain(snapshot: NetworkSnapshot, samplesByShipment: Ma
           affectedRequirementIds: reqs.map((r) => r.id),
           evidenceIds: [latest.eventId],
           summary: breach
-            ? `${shipment.id} at ${latest.tempC.toFixed(1)}°C exceeds ${upper}°C; hold and protect downstream demand`
+            ? `${shipment.id} at ${latest.tempC.toFixed(1)}°C outside ${lower}–${upper}°C; hold and protect downstream demand`
             : `${shipment.id} rising ${slope.toFixed(2)}°C/min; predicted breach in ${timeToUpper!.toFixed(0)} min`,
           closure: 'modeled_scope',
         }),
@@ -179,26 +186,39 @@ export function detectColdChain(snapshot: NetworkSnapshot, samplesByShipment: Ma
   return out;
 }
 
-export function detectDelay(snapshot: NetworkSnapshot): Incident[] {
+export function detectDelay(snapshot: NetworkSnapshot, history = new Map<string, TelemetrySample[]>()): Incident[] {
   const out: Incident[] = [];
   for (const shipment of snapshot.shipments) {
     if (shipment.status === 'arrived' || shipment.status === 'cancelled' || shipment.status === 'diverted') continue;
     const reqs = affectedRequirements(snapshot, shipment);
     const lateReqs = reqs.filter((r) => parseISO(shipment.etaAt) > parseISO(r.latestAt));
-    if (lateReqs.length === 0) continue;
-    const worst = lateReqs.reduce((min, r) => Math.min(parseISO(r.latestAt), min), Number.POSITIVE_INFINITY);
-    const hoursLate = (parseISO(shipment.etaAt) - worst) / 3_600_000;
+    const samples = [...(history.get(shipment.id) ?? [])]
+      .sort((a, b) => a.observedAt.localeCompare(b.observedAt))
+      .slice(-3);
+    const stalled =
+      shipment.status === 'in_transit' &&
+      samples.length === 3 &&
+      diffMinutes(samples[0].observedAt, samples[2].observedAt) >= 15 &&
+      samples.every((p) => p.lat === samples[0].lat && p.lon === samples[0].lon);
+    const overdue = parseISO(snapshot.now) > parseISO(shipment.etaAt);
+    if (!lateReqs.length && !stalled && !overdue && shipment.status !== 'delayed') continue;
+    const impacted = lateReqs.length ? lateReqs : reqs;
+    const summary = stalled
+      ? `${shipment.id} reported the same GPS position for at least 15 minutes. Check with the driver.`
+      : lateReqs.length
+        ? `${shipment.id} ETA misses ${lateReqs.length} delivery deadlines.`
+        : `${shipment.id} is delayed. Confirm the new arrival time.`;
     out.push(
       incident(snapshot, {
         id: `inc:delay:${shipment.id}`,
         kind: 'delay',
-        severity: severityFor(lateReqs, 'warning'),
+        severity: severityFor(impacted, 'warning'),
         cause: shipment.status === 'delayed' ? 'known' : 'suspected',
         shipmentId: shipment.id,
         locationId: shipment.destinationLocationId,
-        affectedRequirementIds: lateReqs.map((r) => r.id),
-        evidenceIds: [],
-        summary: `${shipment.id} ETA misses ${lateReqs.length} requirement deadline(s) by ${hoursLate.toFixed(1)} h`,
+        affectedRequirementIds: impacted.map((r) => r.id),
+        evidenceIds: stalled ? samples.map((p) => p.eventId) : [],
+        summary,
         closure: 'modeled_scope',
       }),
     );
@@ -218,13 +238,17 @@ export function detectStockRisk(snapshot: NetworkSnapshot): Incident[] {
         id: `inc:stock:${req.id}`,
         kind: 'stockout_risk',
         severity:
-          req.priority === 'life_safety' ? 'critical' : req.priority === 'critical' || req.protected ? 'urgent' : 'warning',
+          req.priority === 'life_safety'
+            ? 'critical'
+            : req.priority === 'critical' || req.protected
+              ? 'urgent'
+              : 'warning',
         cause: 'known',
         locationId: req.locationId,
         productId: req.productId,
         affectedRequirementIds: [req.id],
         evidenceIds: [],
-        summary: `${Math.round(p.gapAtDeadline)} kg short for ${req.customer} (${req.priority}) by ${req.latestAt}`,
+        summary: `${req.customer} needs ${p.gapAtDeadline} more ${snapshot.products.find((product) => product.id === req.productId)?.unit ?? 'units'} of ${req.productId}`,
         closure: 'modeled_scope',
       }),
     );
@@ -250,7 +274,8 @@ export function detectInvariants(snapshot: NetworkSnapshot): Incident[] {
     );
 
   for (const h of snapshot.holdings) {
-    if (h.onHand < 0) issue(`neg:${h.batchId}:${h.locationId}`, `Negative stock for ${h.batchId} at ${h.locationId}`, h.locationId);
+    if (h.onHand < 0)
+      issue(`neg:${h.batchId}:${h.locationId}`, `Negative stock for ${h.batchId} at ${h.locationId}`, h.locationId);
     if (h.reserved + h.encumbered > h.onHand + 1e-9) {
       issue(`over:${h.batchId}:${h.locationId}`, `Over-allocation for ${h.batchId} at ${h.locationId}`, h.locationId);
     }
@@ -282,11 +307,14 @@ export function detectInvariants(snapshot: NetworkSnapshot): Incident[] {
   return out;
 }
 
-export function detectAll(snapshot: NetworkSnapshot, samples: Map<string, TelemetrySample[]> = new Map()): DetectionResult {
+export function detectAll(
+  snapshot: NetworkSnapshot,
+  samples: Map<string, TelemetrySample[]> = new Map(),
+): DetectionResult {
   const found = [
     ...detectInvariants(snapshot),
     ...detectColdChain(snapshot, samples),
-    ...detectDelay(snapshot),
+    ...detectDelay(snapshot, samples),
     ...detectStockRisk(snapshot),
   ];
   // Stable order and identity de-duplication.

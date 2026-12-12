@@ -1,0 +1,96 @@
+import type { NetworkSnapshot } from '@sc/contracts';
+import type { Actor } from '../../api/src/auth.js';
+
+export class UpstreamError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+    readonly body?: unknown,
+  ) {
+    super(message);
+  }
+}
+
+export interface ApiClient {
+  snapshot(): Promise<NetworkSnapshot>;
+  scenario(name: string, actor: Actor): Promise<unknown>;
+  audit(actor: Actor): Promise<unknown>;
+  cycle(actor: Actor): Promise<unknown>;
+  validate(planId: string, actor: Actor): Promise<unknown>;
+  reserve(planId: string, actor: Actor): Promise<unknown>;
+  authorize(planId: string, actor: Actor): Promise<unknown>;
+  dispatch(planId: string, actor: Actor): Promise<unknown>;
+  execute(planId: string, actor: Actor, options: { partialQty?: number }): Promise<unknown>;
+  acknowledge(incidentId: string, actor: Actor): Promise<unknown>;
+  telemetry(event: Record<string, unknown>): Promise<unknown>;
+}
+
+export class HttpApiClient implements ApiClient {
+  constructor(
+    private readonly baseUrl = process.env.API_BASE_URL ?? 'http://localhost:4400',
+    private readonly fetchImpl: typeof fetch = fetch,
+  ) {}
+
+  private headers(actor?: Actor): Record<string, string> {
+    const headers: Record<string, string> = {};
+    if (actor) {
+      headers['x-actor-id'] = actor.id;
+      headers['x-actor-role'] = actor.role;
+      if (actor.scope) headers['x-actor-scope'] = actor.scope.join(',');
+    }
+    if (process.env.API_SERVICE_KEY) headers['x-service-key'] = process.env.API_SERVICE_KEY;
+    if (process.env.TELEMETRY_API_KEY) headers['x-api-key'] = process.env.TELEMETRY_API_KEY;
+    return headers;
+  }
+
+  private async call<T>(path: string, init: RequestInit, actor?: Actor): Promise<T> {
+    const response = await this.fetchImpl(`${this.baseUrl}${path}`, {
+      signal: AbortSignal.timeout(10000),
+      ...init,
+      headers: {
+        ...this.headers(actor),
+        ...(init.body ? { 'content-type': 'application/json' } : {}),
+        ...(init.headers as Record<string, string> | undefined),
+      },
+    });
+    const text = await response.text();
+    const body = text ? (JSON.parse(text) as unknown) : undefined;
+    if (!response.ok)
+      throw new UpstreamError(response.status, (body as { error?: string })?.error ?? response.statusText, body);
+    return body as T;
+  }
+
+  snapshot(): Promise<NetworkSnapshot> {
+    return this.call<NetworkSnapshot>('/api/v1/network', { method: 'GET' });
+  }
+  scenario(name: string, actor: Actor) {
+    return this.call('/api/v1/simulator/' + name, { method: 'POST' }, actor);
+  }
+  audit(actor: Actor) {
+    return this.call('/api/v1/audit', { method: 'GET' }, actor);
+  }
+  cycle(actor: Actor): Promise<unknown> {
+    return this.call('/api/v1/cycle', { method: 'POST' }, actor);
+  }
+  validate(planId: string, actor: Actor): Promise<unknown> {
+    return this.call(`/api/v1/plans/${planId}/validate`, { method: 'POST' }, actor);
+  }
+  reserve(planId: string, actor: Actor): Promise<unknown> {
+    return this.call(`/api/v1/plans/${planId}/reserve`, { method: 'POST' }, actor);
+  }
+  authorize(planId: string, actor: Actor): Promise<unknown> {
+    return this.call(`/api/v1/plans/${planId}/authorize`, { method: 'POST' }, actor);
+  }
+  dispatch(planId: string, actor: Actor): Promise<unknown> {
+    return this.call(`/api/v1/plans/${planId}/dispatch`, { method: 'POST' }, actor);
+  }
+  execute(planId: string, actor: Actor, options: { partialQty?: number }): Promise<unknown> {
+    return this.call(`/api/v1/plans/${planId}/execute`, { method: 'POST', body: JSON.stringify(options) }, actor);
+  }
+  acknowledge(incidentId: string, actor: Actor): Promise<unknown> {
+    return this.call(`/api/v1/incidents/${incidentId}/ack`, { method: 'POST' }, actor);
+  }
+  telemetry(event: Record<string, unknown>): Promise<unknown> {
+    return this.call('/api/v1/telemetry', { method: 'POST', body: JSON.stringify(event) });
+  }
+}

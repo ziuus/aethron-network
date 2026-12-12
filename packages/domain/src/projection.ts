@@ -1,13 +1,4 @@
-import type {
-  Batch,
-  ID,
-  Kg,
-  NetworkSnapshot,
-  Priority,
-  Product,
-  Requirement,
-  Shipment,
-} from '@sc/contracts';
+import type { Batch, ID, Kg, NetworkSnapshot, Priority, Product, Requirement, Shipment } from '@sc/contracts';
 import { addMinutes, isBeforeOrEqual, isWithin, parseISO } from './time.js';
 
 /**
@@ -85,7 +76,7 @@ function isQualityOk(batch: Batch, product: Product | undefined, now: string): b
 }
 
 function shipmentQualityOk(shipment: Shipment, product: Product | undefined): boolean {
-  if (shipment.status === 'cancelled') return false;
+  if (shipment.qualityHold || shipment.status === 'cancelled') return false;
   if (shipment.reefer && shipment.temperatureC != null && product) {
     if (shipment.temperatureC > product.tempMaxC || shipment.temperatureC < product.tempMinC) return false;
   }
@@ -135,10 +126,7 @@ function allowedProducts(req: Requirement): ID[] {
  * Unified feasibility evaluator. Normal operation, proactive risk and recovery
  * all call this function with the supplies the plan makes usable.
  */
-export function projectRequirement(
-  req: Requirement,
-  supplies: SupplyContribution[],
-): RequirementProjection {
+export function projectRequirement(req: Requirement, supplies: SupplyContribution[]): RequirementProjection {
   const remainingRequested = Math.max(0, req.qtyRequested - req.servedQty);
   const notes: string[] = [];
   if (remainingRequested === 0) {
@@ -277,7 +265,10 @@ export function projectNetwork(
 
     // Inbound shipments to this location.
     const inboundAt = [...pools.inbound.entries()]
-      .filter(([, v]) => v.shipment.destinationLocationId === req.locationId && allowed.includes(v.productId) && v.lineQty > 0)
+      .filter(
+        ([, v]) =>
+          v.shipment.destinationLocationId === req.locationId && allowed.includes(v.productId) && v.lineQty > 0,
+      )
       .map(([key, v]) => ({ key, ...v }))
       .sort((a, b) => {
         const t = parseISO(a.shipment.etaAt) - parseISO(b.shipment.etaAt);

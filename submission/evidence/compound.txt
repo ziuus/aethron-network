@@ -1,0 +1,3 @@
+{"stage":"initial","transfers":[["HUB-N",250,"2026-11-12T11:28:00.000Z"],["HUB-S",150,"2026-11-12T11:41:00.000Z"]],"verified":100,"outstanding":400,"donorsProtected":true,"held":true}
+{"stage":"backup","transfers":[["HUB-N",250,"2026-11-12T11:43:00.000Z"],["HUB-S",50,"2026-11-12T11:56:00.000Z"],["HUB-C",100,"2026-11-12T11:24:00.000Z"]],"verified":500,"outstanding":0,"donorsProtected":true,"held":true}
+{"stage":"short","transfers":[["HUB-N",250,"2026-11-12T11:43:00.000Z"],["HUB-S",50,"2026-11-12T11:56:00.000Z"]],"verified":400,"outstanding":100,"donorsProtected":true,"held":true}

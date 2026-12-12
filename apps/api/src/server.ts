@@ -3,8 +3,10 @@ import { z } from 'zod';
 import type { Permission, RawTelemetryEvent } from '@sc/contracts';
 import {
   detectAll,
+  donorSurplus,
   latestStart,
   projectNetwork,
+  replenishmentDrafts,
   runCycle,
   validatePlan,
 } from '@sc/domain';
@@ -19,13 +21,13 @@ const telemetrySchema = z.object({
   observedAt: z.string().datetime(),
   recordedAt: z.string().datetime(),
   tempC: z.number().finite(),
-  lat: z.number().finite(),
-  lon: z.number().finite(),
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
   seq: z.number().int().nonnegative(),
   apiKeyId: z.string().optional(),
 });
 
-const executeSchema = z.object({ partialQty: z.number().nonnegative().optional() }).default({});
+const executeSchema = z.object({ partialQty: z.number().int().nonnegative().optional() }).default({});
 
 export interface ServerOptions {
   store: ApiStore;
@@ -42,7 +44,33 @@ export interface ApiMetrics {
 export function buildServer(options: ServerOptions): FastifyInstance {
   const { store } = options;
   const app = Fastify({ logger: options.logger ?? false, bodyLimit: 1_000_000 });
+  const serviceKey = process.env.API_SERVICE_KEY;
+  if (process.env.NODE_ENV === 'production' && (!serviceKey || !process.env.TELEMETRY_API_KEY)) {
+    throw new Error('API_SERVICE_KEY and TELEMETRY_API_KEY required');
+  }
+  app.addHook('onRequest', async (request, reply) => {
+    if (
+      serviceKey &&
+      request.url !== '/health' &&
+      request.url !== '/metrics' &&
+      request.headers['x-service-key'] !== serviceKey
+    ) {
+      return reply.code(401).send({ error: 'service authentication required' });
+    }
+  });
   const metrics: ApiMetrics = { cycles: 0, telemetry: 0, dispatches: 0, executions: 0 };
+
+  let failures = 0,
+    conflicts = 0,
+    planningMs = 0,
+    latencyMs = 0,
+    requests = 0;
+  app.addHook('onResponse', async (request, reply) => {
+    requests++;
+    latencyMs += reply.elapsedTime;
+    if (reply.statusCode >= 400 && request.url.endsWith('/reserve')) conflicts++;
+    if (reply.statusCode >= 400 && (request.url.endsWith('/execute') || request.url.endsWith('/cycle'))) failures++;
+  });
 
   const requirePermission = (permission: Permission) => async (request: FastifyRequest, reply: FastifyReply) => {
     const actor = actorFrom(request);
@@ -70,7 +98,21 @@ export function buildServer(options: ServerOptions): FastifyInstance {
   app.get('/metrics', async (_request, reply) => {
     const snapshot = await store.loadSnapshot();
     const plans = snapshot.plans;
+    const ages = snapshot.shipments
+      .filter((s) => s.status === 'in_transit' || s.status === 'delayed')
+      .map((s) =>
+        s.lastPingAt ? Math.max(0, (Date.parse(snapshot.now) - Date.parse(s.lastPingAt)) / 1000) : Infinity,
+      );
     const lines = [
+      `sc_http_requests_total ${requests}`,
+      `sc_http_duration_seconds_sum ${latencyMs / 1000}`,
+      `sc_planning_last_seconds ${planningMs / 1000}`,
+      `sc_plan_execution_errors_total ${failures}`,
+      `sc_reservation_errors_total ${conflicts}`,
+      `sc_stale_heartbeats ${ages.filter((age) => age > 900).length}`,
+      `sc_oldest_ping_seconds ${ages.includes(Infinity) ? '+Inf' : Math.max(0, ...ages)}`,
+      `sc_requirements_fulfilled ${snapshot.requirements.filter((r) => r.status === 'fulfilled').length}`,
+      `sc_requirements_total ${snapshot.requirements.length}`,
       '# HELP sc_snapshot_version Current ledger snapshot version',
       '# TYPE sc_snapshot_version gauge',
       `sc_snapshot_version ${snapshot.version}`,
@@ -93,6 +135,30 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     return buildDashboard(snapshot);
   });
 
+  app.get('/api/v1/network', async () => {
+    const snapshot = await store.loadSnapshot();
+    snapshot.demoReset = !!store.resetDemo && process.env.NODE_ENV !== 'production';
+    snapshot.restocks = replenishmentDrafts(snapshot);
+    snapshot.outlook = Object.fromEntries(
+      projectNetwork(snapshot).requirements.map(({ requirementId, onTimeQty, gapAtDeadline }) => [
+        requirementId,
+        { onTimeQty, gapAtDeadline },
+      ]),
+    );
+    snapshot.transferable = Object.fromEntries(
+      snapshot.holdings.map((h) => [h.batchId + '@' + h.locationId, donorSurplus(snapshot, h.batchId, h.locationId)]),
+    );
+    const history = await store.telemetryHistory();
+    snapshot.readings = Object.fromEntries(
+      [...history].map(([id, list]) => [id, list.slice(-6).map(({ tempC, observedAt }) => ({ tempC, observedAt }))]),
+    );
+    for (const shipment of snapshot.shipments) {
+      const latest = history.get(shipment.id)?.at(-1);
+      if (latest) shipment.position = { lat: latest.lat, lon: latest.lon, observedAt: latest.observedAt };
+    }
+    return snapshot;
+  });
+
   app.get('/api/v1/plans/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
     const plan = await store.getPlan(id);
@@ -103,7 +169,11 @@ export function buildServer(options: ServerOptions): FastifyInstance {
   app.post('/api/v1/cycle', { preHandler: requirePermission('plan:replan') }, async (request) => {
     const actor = actorFrom(request);
     const snapshot = await store.loadSnapshot();
-    const result = runCycle(snapshot);
+    const history = await store.telemetryHistory();
+    const start = performance.now();
+    const result = runCycle(snapshot, history);
+    planningMs = performance.now() - start;
+    for (const plan of result.selected) plan.recommended = true;
     await store.saveCycle(result);
     metrics.cycles += 1;
     await store.audit(actor, 'cycle.run', `snapshot:${snapshot.version}`, {
@@ -129,10 +199,15 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     if (!plan) return reply.code(404).send({ error: 'plan not found' });
     const snapshot = await store.loadSnapshot();
     const validation = validatePlan(snapshot, plan, { currentVersion: snapshot.version });
+    if (plan.dispatch?.length || plan.reservation?.status === 'reserved')
+      return reply.code(409).send({ error: 'Plan already committed' });
     plan.validation = validation;
     plan.status = validation.passed ? 'validated' : 'rejected';
     await store.savePlan(plan);
-    await store.audit(actorFrom(request), 'plan.validate', id, { passed: validation.passed, rejectedBy: validation.rejectedBy });
+    await store.audit(actorFrom(request), 'plan.validate', id, {
+      passed: validation.passed,
+      rejectedBy: validation.rejectedBy,
+    });
     return { planId: id, validation };
   });
 
@@ -147,16 +222,20 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     }
   });
 
-  app.post('/api/v1/plans/:id/authorize', { preHandler: requirePermission('plan:authorize') }, async (request, reply) => {
-    const { id } = request.params as { id: string };
-    try {
-      const authorization = await store.authorize(id, actorFrom(request));
-      if (authorization.decision !== 'authorized') return reply.code(403).send({ authorization });
-      return { planId: id, authorization };
-    } catch (error) {
-      return reply.code(404).send({ error: (error as Error).message });
-    }
-  });
+  app.post(
+    '/api/v1/plans/:id/authorize',
+    { preHandler: requirePermission('plan:authorize') },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      try {
+        const authorization = await store.authorize(id, actorFrom(request));
+        if (authorization.decision !== 'authorized') return reply.code(403).send({ authorization });
+        return { planId: id, authorization };
+      } catch (error) {
+        return reply.code(404).send({ error: (error as Error).message });
+      }
+    },
+  );
 
   app.post('/api/v1/plans/:id/dispatch', { preHandler: requirePermission('plan:execute') }, async (request, reply) => {
     const { id } = request.params as { id: string };
@@ -178,7 +257,9 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     try {
       const result = await store.execute(id, parsed.data);
       if (result.reports.length === 0) {
-        return reply.code(409).send({ error: 'execution blocked: gates not satisfied or replay duplicate', duplicates: result.duplicates });
+        return reply
+          .code(409)
+          .send({ error: 'execution blocked: gates not satisfied or replay duplicate', duplicates: result.duplicates });
       }
       metrics.executions += 1;
       await store.audit(actorFrom(request), 'plan.executed', id, { reports: result.reports.length });
@@ -190,19 +271,35 @@ export function buildServer(options: ServerOptions): FastifyInstance {
 
   app.post('/api/v1/telemetry', { preHandler: requireTelemetryKey }, async (request, reply) => {
     const raw = request.body as unknown;
-    const list = Array.isArray(raw) ? raw : (raw as { events?: unknown }).events ?? [raw];
+    const list = Array.isArray(raw) ? raw : ((raw as { events?: unknown })?.events ?? [raw]);
     if (!Array.isArray(list) || list.length === 0 || list.length > 500) {
       return reply.code(400).send({ error: 'send one event, an array, or {events:[...]} (max 500)' });
     }
     const events: RawTelemetryEvent[] = [];
     for (const item of list) {
       const parsed = telemetrySchema.safeParse(item);
-      if (!parsed.success) return reply.code(400).send({ error: 'invalid telemetry event', issues: parsed.error.issues });
+      if (!parsed.success)
+        return reply.code(400).send({ error: 'invalid telemetry event', issues: parsed.error.issues });
       events.push(parsed.data);
     }
+    const shipments = (await store.loadSnapshot()).shipments;
+    if (
+      events.some(
+        (e) => !shipments.some((s) => s.id === e.shipmentId) || Date.parse(e.recordedAt) < Date.parse(e.observedAt),
+      )
+    ) {
+      return reply.code(400).send({ error: 'unknown shipment or invalid event time' });
+    }
     const result = await store.ingestTelemetry(events);
+    if (result.accepted && result.incidentIds.length)
+      app.log.warn({ incidentIds: result.incidentIds }, 'Telemetry requires review');
     metrics.telemetry += result.accepted;
-    await store.audit({ id: 'telemetry-gateway', role: 'admin', permissions: ['simulator:run'] }, 'telemetry.ingested', `${result.accepted} events`, { ...result });
+    await store.audit(
+      { id: 'telemetry-gateway', role: 'admin', permissions: ['simulator:run'] },
+      'telemetry.ingested',
+      `${result.accepted} events`,
+      { ...result },
+    );
     return result;
   });
 
@@ -211,12 +308,18 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     const snapshot = await store.loadSnapshot();
     const shipment = snapshot.shipments.find((s) => s.id === shipmentId);
     if (!shipment) return reply.code(404).send({ error: 'shipment not found' });
-    const detected = detectAll(snapshot).incidents.find((i) => i.shipmentId === shipmentId && i.kind === 'cold_excursion');
+    const detected = detectAll(snapshot).incidents.find(
+      (i) => i.shipmentId === shipmentId && i.kind === 'cold_excursion',
+    );
     return {
       shipmentId,
       lastTemperatureC: shipment.temperatureC ?? null,
       lastPingAt: shipment.lastPingAt ?? null,
-      breach: detected != null || snapshot.incidents.some((i) => i.shipmentId === shipmentId && i.kind === 'cold_excursion' && i.status !== 'resolved'),
+      breach:
+        detected != null ||
+        snapshot.incidents.some(
+          (i) => i.shipmentId === shipmentId && i.kind === 'cold_excursion' && i.status !== 'resolved',
+        ),
       incidents: snapshot.incidents.filter((i) => i.shipmentId === shipmentId),
     };
   });
@@ -238,14 +341,41 @@ export function buildServer(options: ServerOptions): FastifyInstance {
       latestStartExample: latestStart(snapshot.now, 45, snapshot.policy),
       coverage: 'bounded_horizon',
       projectedRequirements: projection.requirements.length,
-      skills: ['reallocate', 'reroute', 'reschedule', 'acquire', 'split_combine', 'protect_restrict', 'reconcile', 'investigate_verify'],
+      skills: [
+        'reallocate',
+        'reroute',
+        'reschedule',
+        'acquire',
+        'split_combine',
+        'protect_restrict',
+        'reconcile',
+        'investigate_verify',
+      ],
     };
   });
 
-  app.get('/api/v1/audit', { preHandler: requirePermission('admin') }, async () => {
-    const anyStore = store as ApiStore & { auditEntries?: () => unknown };
-    return { entries: anyStore.auditEntries?.() ?? [] };
+  app.get('/api/v1/audit', { preHandler: requirePermission('audit:read') }, async () => {
+    return { entries: await store.auditEntries() };
   });
+
+  if (process.env.NODE_ENV !== 'production') {
+    app.post(
+      '/api/v1/simulator/:scenario',
+      { preHandler: requirePermission('simulator:run') },
+      async (request, reply) => {
+        const { scenario } = request.params as { scenario: string };
+        if (scenario === 'reset') {
+          if (!store.resetDemo) return reply.code(409).send({ error: 'Only the in-memory simulation can reset' });
+          store.resetDemo();
+          await store.audit(actorFrom(request), 'demo.reset', 'sandbox', {});
+          return { reset: true };
+        }
+        if (scenario !== 'compound') return reply.code(400).send({ error: 'Unknown scenario' });
+        const { compound } = await import('../../simulator/src/compound.js');
+        return { results: await Promise.all([compound('initial'), compound('backup'), compound('short')]) };
+      },
+    );
+  }
 
   return app;
 }

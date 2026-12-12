@@ -1,26 +1,22 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-
+if [[ -z "${DOCKER_HOST:-}" && -S "/run/user/$UID/docker.sock" ]]; then export DOCKER_HOST="unix:///run/user/$UID/docker.sock"; fi
 case "${1:-up}" in
   up)
-    docker compose up -d postgres redis mongo redpanda
-    echo "waiting for postgres..."
-    for _ in $(seq 1 60); do
-      if docker compose exec -T postgres pg_isready -U sc -d supplychain >/dev/null 2>&1; then break; fi
+    docker compose up -d pg broker mongo redis
+    for _ in {1..60}; do
+      if docker compose exec -T pg pg_isready -U postgres -d sentinel >/dev/null; then break; fi
       sleep 1
     done
-    docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U sc -d supplychain < infra/db/schema.sql
-    echo "infra ready: postgres:5432 redis:6379 mongo:27017 kafka:9092"
-    ;;
-  down)
-    docker compose down
-    ;;
-  clean)
-    docker compose down -v
-    ;;
-  *)
-    echo "usage: scripts/infra.sh [up|down|clean]" >&2
-    exit 2
-    ;;
+    docker compose exec -T pg psql -v ON_ERROR_STOP=1 -U postgres -d sentinel <infra/db/schema.sql
+    docker compose up -d connect
+    curl --retry 40 --retry-delay 2 --retry-all-errors -fsS -X PUT -H 'Content-Type: application/json' --data @infra/connector.json http://127.0.0.1:38083/connectors/sentinel/config >/dev/null
+    for _ in {1..60}; do
+      if curl -fsS http://127.0.0.1:38083/connectors/sentinel/status | grep -q '"tasks":\[{"id":0,"state":"RUNNING"'; then exit 0; fi
+      sleep 1
+    done
+    echo "Check connector status on port 38083" >&2; exit 1 ;;
+  down) docker compose down ;;
+  *) echo 'usage: scripts/infra.sh up|down' >&2; exit 2 ;;
 esac

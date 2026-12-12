@@ -1,3 +1,4 @@
+import { competes } from './conflicts.js';
 import type {
   AlertView,
   Incident,
@@ -32,7 +33,10 @@ export interface CycleResult {
   };
 }
 
-function baselineObjective(snapshot: NetworkSnapshot): { tuple: ObjectiveTuple; gaps: { requirementId: string; gap: number }[] } {
+function baselineObjective(snapshot: NetworkSnapshot): {
+  tuple: ObjectiveTuple;
+  gaps: { requirementId: string; gap: number }[];
+} {
   const projection = projectNetwork(snapshot);
   const sums = classifyShortfalls(projection, snapshot.requirements);
   return {
@@ -98,7 +102,12 @@ export function runCycle(
       plans.push(plan);
     }
     const valid = plans
-      .filter((p) => p.incidentId === incident.id && p.validation?.passed)
+      .filter(
+        (p) =>
+          p.incidentId === incident.id &&
+          p.validation?.passed &&
+          !p.actions.some((a) => a.kind === 'acquire' && a.draft),
+      )
       .sort((a, b) => {
         const c = compareObjectives(a.worstObjective, b.worstObjective);
         if (c !== 0) return c;
@@ -106,7 +115,8 @@ export function runCycle(
         if (deferral !== 0) return deferral;
         return a.tieBreakKey.localeCompare(b.tieBreakKey);
       });
-    const best = valid[0];
+    const best = valid.find((candidate) => !selected.some((other) => competes(candidate, other)));
+    if (!best && valid.length) notes.push(`resource or demand already covered for ${incident.id}`);
     if (best) {
       selected.push(best);
     } else if (incidents.length > 0) {
@@ -118,9 +128,15 @@ export function runCycle(
   for (const incident of incidents) {
     if (selected.some((p) => p.incidentId === incident.id)) continue;
     const existing = snapshot.plans
-      .filter((p) => p.incidentId === incident.id && (p.status === 'authorized' || p.status === 'reserved' || p.status === 'validated'))
+      .filter(
+        (p) =>
+          p.incidentId === incident.id &&
+          p.snapshotVersion === snapshot.version &&
+          !p.actions.some((a) => a.kind === 'acquire') &&
+          (p.status === 'authorized' || p.status === 'reserved' || p.status === 'validated'),
+      )
       .sort((a, b) => compareObjectives(a.worstObjective, b.worstObjective))[0];
-    if (existing) selected.push(existing);
+    if (existing && !selected.some((other) => competes(existing, other))) selected.push(existing);
   }
 
   const baseline = baselineObjective(snapshot);
@@ -135,7 +151,8 @@ export function runCycle(
     stats: {
       incidents: incidents.length,
       candidates: plans.length,
-      validated: plans.filter((p) => p.validation?.passed).length,
+      validated: plans.filter((p) => p.validation?.passed && !p.actions.some((a) => a.kind === 'acquire' && a.draft))
+        .length,
       selected: selected.length,
       skills: [...skills].sort(),
     },
@@ -161,17 +178,19 @@ export interface PreemptionDecision {
   requireSupervisor: boolean;
 }
 
-export function evaluatePreemption(
-  snapshot: NetworkSnapshot,
-  input: PreemptionInput,
-): PreemptionDecision {
+export function evaluatePreemption(snapshot: NetworkSnapshot, input: PreemptionInput): PreemptionDecision {
   const emergency = snapshot.requirements.find((r) => r.id === input.emergencyRequirementId);
   const protectedReq = snapshot.requirements.find((r) => r.id === input.protectedRequirementId);
   if (!emergency || !protectedReq) {
     return { allowed: false, movedQty: 0, reason: 'requirement not found', requireSupervisor: true };
   }
   if (priorityRank(emergency.priority) > priorityRank('critical')) {
-    return { allowed: false, movedQty: 0, reason: 'emergency tier does not justify preemption', requireSupervisor: true };
+    return {
+      allowed: false,
+      movedQty: 0,
+      reason: 'emergency tier does not justify preemption',
+      requireSupervisor: true,
+    };
   }
   if (!protectedReq.protected) {
     return { allowed: true, movedQty: input.qty, reason: 'claim is not protected', requireSupervisor: false };
@@ -180,7 +199,12 @@ export function evaluatePreemption(
     return { allowed: false, movedQty: 0, reason: 'no credible policy evidence; hold claim', requireSupervisor: true };
   }
   if (!input.hasAuthority) {
-    return { allowed: false, movedQty: 0, reason: 'preemption requires scoped supervisor authority', requireSupervisor: true };
+    return {
+      allowed: false,
+      movedQty: 0,
+      reason: 'preemption requires scoped supervisor authority',
+      requireSupervisor: true,
+    };
   }
   return {
     allowed: true,
