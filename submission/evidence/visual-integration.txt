@@ -37,4 +37,3 @@ sc_dispatch_intents_total 1
 sc_cycles_total 2
 # TYPE sc_telemetry_events_total counter
 sc_telemetry_events_total 3
-

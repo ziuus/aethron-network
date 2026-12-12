@@ -17,4 +17,3 @@ npm notice run vitest run
 
     Isolate  7 workers spawned · ~114ms startup each (spawn + environment, per file)
              at least ~286ms faster with isolate: false — reuses workers across files instead of one per file
-
