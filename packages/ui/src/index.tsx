@@ -7,5 +7,10 @@ export { ShipmentsScreen } from './screens/ShipmentsScreen';
 export { AlertsScreen } from './screens/AlertsScreen';
 export { createHttpClient, type UiClient, type PlanAction } from './client';
 export { colors, space, radius, statusTone } from './theme';
-export * from './components';
 export * from './format';
+
+// Legacy components (internal use only)
+export { T, Panel, Divider, Empty, Row, Pill, Bar, Field, Metric, Brand } from './components';
+
+// Premium Design System (primary interface)
+export * from './design-system';
