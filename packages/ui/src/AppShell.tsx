@@ -17,6 +17,12 @@ import { LoginScreen } from './screens/LoginScreen';
 
 type Tab = 'studio' | 'overview' | 'requirements' | 'plans' | 'shipments' | 'alerts' | 'inventory' | 'simulation';
 
+export interface Workspace {
+  tabs: {key: Tab; label:string; open:()=>void}[];
+  tab:Tab; connected:boolean; role:string; logout:()=>void;
+  snapshot?:NetworkSnapshot; busy:boolean; replan:()=>void; openPlan:(id:string)=>void;
+  children:React.ReactNode;
+}
 interface Session {
   token: string;
   user: LoginResponse['user'];
@@ -37,10 +43,11 @@ function storage(): StorageLike | undefined {
 export function AppShell({
   apiBase,
   studio,
-  tools,
+  tools, frame,
 }: {
   apiBase: string;
   studio?: (s: NetworkSnapshot, open: (id: string) => void) => React.ReactNode;
+  frame?: (w:Workspace)=>React.ReactNode;
   tools?: (tabs: { label: string; open: () => void }[]) => React.ReactNode;
 }) {
   const { width } = useWindowDimensions();
@@ -247,28 +254,7 @@ export function AppShell({
       )}
     </Row>
   );
-  return (
-    <View style={styles.root}>
-      <View style={styles.header}>
-        <Brand />
-        {!compact && navigation}
-        <Row style={{ gap: 12 }}>
-          <View
-            accessibilityLabel={connected ? 'Connected' : 'Polling'}
-            style={{ width: 7, height: 7, borderRadius: 5, backgroundColor: connected ? colors.teal : colors.amber }}
-          />
-          {tools?.(tabs.map((t) => ({ label: t.label, open: () => setTab(t.key) })))}
-          {!compact && <T variant="small">{session.user.role}</T>}
-          <Button label="Sign out" variant="quiet" compact onPress={logout} />
-        </Row>
-      </View>
-      {compact && (
-        <View style={{ backgroundColor: colors.panel, padding: 8 }}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-            {navigation}
-          </ScrollView>
-        </View>
-      )}
+  const body = (
       <View style={styles.body}>
         {!snapshot ? (
           <View style={styles.loading}>
@@ -314,7 +300,30 @@ export function AppShell({
         ) : (
           <AlertsScreen snapshot={snapshot} busyId={busyIncidentId} onAck={acknowledge} />
         )}
+      </View> );
+  return <View style={styles.root}>
+    {frame ? frame({tabs:tabs.map(t=>({...t,open:()=>{setFocusPlanId(undefined);setTab(t.key)}})),tab,connected,role:session.user.role,logout,snapshot,busy:cycleBusy,replan,openPlan:id=>{setFocusPlanId(id);setTab('plans')},children:body}) : <>
+      <View style={styles.header}>
+        <Brand />
+        {!compact && navigation}
+        <Row style={{ gap: 12 }}>
+          <View
+            accessibilityLabel={connected ? 'Connected' : 'Polling'}
+            style={{ width: 7, height: 7, borderRadius: 5, backgroundColor: connected ? colors.teal : colors.amber }}
+          />
+          {tools?.(tabs.map((t) => ({ label: t.label, open: () => setTab(t.key) })))}
+          {!compact && <T variant="small">{session.user.role}</T>}
+          <Button label="Sign out" variant="quiet" compact onPress={logout} />
+        </Row>
       </View>
+      {compact && (
+        <View style={{ backgroundColor: colors.panel, padding: 8 }}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            {navigation}
+          </ScrollView>
+        </View>
+      )}
+{body}</>}
 
       {toast ? (
         <View style={styles.toast}>
@@ -325,8 +334,7 @@ export function AppShell({
           <Button label="Dismiss" variant="quiet" compact onPress={() => setToast(undefined)} />
         </View>
       ) : null}
-    </View>
-  );
+    </View>;
 }
 
 const styles = StyleSheet.create({
@@ -343,7 +351,7 @@ const styles = StyleSheet.create({
   },
   tab: { paddingHorizontal: 10, paddingVertical: 10, borderRadius: 8 },
   tabActive: { backgroundColor: colors.accentSoft },
-  body: { flex: 1, minHeight: 0, width: '100%', maxWidth: 1240, alignSelf: 'center' },
+  body: { flex: 1, minHeight: 0, width: '100%', alignSelf: 'center' },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6, padding: space.xxl },
   toast: {
     position: 'absolute',

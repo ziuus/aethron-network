@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react';
 const Studio = lazy(() => import('./Studio'));
-import { Tools } from './Tools';
+import { Desktop } from './Desktop';
 import { createRoot, type Root } from 'react-dom/client';
 import { AppShell } from '@sc/ui';
 
@@ -20,7 +20,7 @@ export function mount(container: HTMLElement, props: RemoteProps): void {
           <Studio snapshot={s} open={open} />
         </Suspense>
       )}
-      tools={(tabs) => <Tools tabs={tabs} />}
+      frame={(w) => <Desktop {...w} />}
       apiBase={props.apiBase}
     />,
   );

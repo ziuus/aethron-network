@@ -1,3 +1,4 @@
+import {Search,Sun,Moon} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 export function Tools({ tabs }: { tabs: { label: string; open: () => void }[] }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -21,7 +22,7 @@ export function Tools({ tabs }: { tabs: { label: string; open: () => void }[] })
   return (
     <div className="controls">
       <button onClick={show} title="Go to workspace (Ctrl / ⌘ K)">
-        ⌘ K
+        <Search size={17}/><span>Search workspaces</span><kbd>⌘ K</kbd>
       </button>
       <button
         aria-label="Toggle theme"
@@ -32,7 +33,7 @@ export function Tools({ tabs }: { tabs: { label: string; open: () => void }[] })
           set(!dark);
         }}
       >
-        {dark ? '☀' : '☾'}
+        {dark ? <Sun size={18}/> : <Moon size={18}/>}
       </button>
       <dialog className="palette" ref={ref} aria-label="Go to workspace">
         <input
