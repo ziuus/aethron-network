@@ -172,6 +172,7 @@ export function OverviewScreen({ snapshot: s, busy, onReplan, onOpenPlan, onOpen
                 const product = s.products.find((p) => p.id === r.productId);
                 const hasGap = (s.outlook?.[r.id]?.gapAtDeadline ?? 0) > 0;
                 const remaining = r.qtyRequested - r.servedQty - r.lateServedQty;
+                const expected=Math.max(0,remaining-(s.outlook?.[r.id]?.gapAtDeadline??remaining));
                 
                 return (
                   <Card 
@@ -203,6 +204,11 @@ export function OverviewScreen({ snapshot: s, busy, onReplan, onOpenPlan, onOpen
                         </Caption>
                       </View>
                     </View>
+                    <View accessibilityLabel={r.servedQty+' verified, '+expected+' expected'} style={{height:4,backgroundColor:colors.slate100,flexDirection:'row',borderRadius:4,overflow:'hidden'}}>
+                      <View style={{width:`${100*r.servedQty/r.qtyRequested}%`,backgroundColor:colors.success}}/>
+                      <View style={{width:`${100*expected/r.qtyRequested}%`,backgroundColor:colors.orange400}}/>
+                    </View>
+                    <Caption>{r.servedQty} verified · {expected} expected</Caption>
                   </Card>
                 );
               })}

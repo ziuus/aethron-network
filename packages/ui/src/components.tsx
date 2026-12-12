@@ -82,7 +82,7 @@ export function Button({
   compact?: boolean;
 }) {
   const palette = {
-    primary: { bg: colors.text, fg: '#fff', border: colors.text },
+    primary: { bg: '#c2410c', fg: '#fff', border: '#c2410c' },
     ghost: { bg: 'transparent', fg: colors.text, border: colors.border },
     danger: { bg: `${colors.red}18`, fg: colors.red, border: `${colors.red}66` },
     quiet: { bg: colors.raised, fg: colors.muted, border: colors.borderSoft },

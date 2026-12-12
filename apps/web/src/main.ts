@@ -1,3 +1,4 @@
+document.documentElement.dataset.mode=localStorage.getItem("sentinel.mode")??"light";
 interface RemoteProps {
   apiBase: string;
   mode: 'shell';

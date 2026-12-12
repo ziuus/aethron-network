@@ -1,3 +1,4 @@
+import {Tools} from "./Tools";
 import { createRoot, type Root } from 'react-dom/client';
 import { AppShell } from '@sc/ui';
 
@@ -10,7 +11,7 @@ let root: Root | undefined;
 
 export function mount(container: HTMLElement, props: RemoteProps): void {
   root = createRoot(container);
-  root.render(<AppShell apiBase={props.apiBase} />);
+  root.render(<AppShell tools={tabs=><Tools tabs={tabs}/>} apiBase={props.apiBase} />);
 }
 
 export function unmount(): void {

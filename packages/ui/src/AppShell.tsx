@@ -14,7 +14,7 @@ import { ShipmentsScreen } from './screens/ShipmentsScreen';
 import { AlertsScreen } from './screens/AlertsScreen';
 import { LoginScreen } from './screens/LoginScreen';
 
-type Tab = 'overview' | 'requirements' | 'plans' | 'shipments' | 'alerts' | 'inventory' | 'simulation';
+type Tab = 'studio' | 'overview' | 'requirements' | 'plans' | 'shipments' | 'alerts' | 'inventory' | 'simulation';
 
 interface Session {
   token: string;
@@ -33,9 +33,9 @@ function storage(): StorageLike | undefined {
   return (globalThis as unknown as { localStorage?: StorageLike }).localStorage;
 }
 
-export function AppShell({ apiBase }: { apiBase: string }) {
+export function AppShell({ apiBase,studio,tools }: { apiBase: string;studio?:(s:NetworkSnapshot,open:(id:string)=>void)=>React.ReactNode;tools?:(tabs:{label:string;open:()=>void}[])=>React.ReactNode }) {
   const { width } = useWindowDimensions();
-  const compact = width < 1080;
+  const compact = width < 1240;
   const [session, setSession] = useState<Session | undefined>(() => {
     try {
       const raw = storage()?.getItem(STORAGE_KEY);
@@ -205,6 +205,7 @@ export function AppShell({ apiBase }: { apiBase: string }) {
     { key: 'plans', label: 'Recovery' },
     { key: 'alerts', label: 'Alerts' },
   ];
+  if(studio) tabs.splice(3,0,{key:'studio',label:'Explore'});
   if (session.user.permissions.includes('simulator:run')) tabs.push({ key: 'simulation', label: 'Demo' });
   const navigation = (
     <Row style={{ gap: compact ? 4 : 10 }}>
@@ -247,12 +248,13 @@ export function AppShell({ apiBase }: { apiBase: string }) {
             accessibilityLabel={connected ? 'Connected' : 'Polling'}
             style={{ width: 7, height: 7, borderRadius: 5, backgroundColor: connected ? colors.teal : colors.amber }}
           />
-          <T variant="small">{session.user.role}</T>
+          {tools?.(tabs.map(t=>({label:t.label,open:()=>setTab(t.key)})))}
+          {!compact && <T variant="small">{session.user.role}</T>}
           <Button label="Sign out" variant="quiet" compact onPress={logout} />
         </Row>
       </View>
       {compact && (
-        <View style={{ backgroundColor: 'white', padding: 8 }}>
+        <View style={{ backgroundColor: colors.panel, padding: 8 }}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             {navigation}
           </ScrollView>
@@ -264,7 +266,7 @@ export function AppShell({ apiBase }: { apiBase: string }) {
             <T variant="label">Synchronising ledger</T>
             <T variant="small">Loading…</T>
           </View>
-        ) : tab === 'overview' ? (
+        ) : tab==='studio' && studio ? studio(snapshot,id=>{setFocusPlanId(id);setTab('plans')}) : tab === 'overview' ? (
           <OverviewScreen
             snapshot={snapshot}
             busy={cycleBusy}
@@ -311,7 +313,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 18,
     paddingVertical: 16,
-    backgroundColor: 'white',
+    backgroundColor: colors.panel,
     borderBottomWidth: 1,
     borderBottomColor: colors.borderSoft,
   },

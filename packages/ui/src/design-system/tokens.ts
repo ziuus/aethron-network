@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 /**
  * Design System Tokens — SupplyChain Sentinel Premium
  * 
@@ -8,7 +9,7 @@
 // Core Brand Colors — Orange Primary + Neutral Base
 export const colors = {
   // Primary Orange Palette
-  orange50: '#FFF7ED',
+  orange50: Platform.OS==='web'?'var(--orange50, #FFF7ED)':'#FFF7ED',
   orange100: '#FFEDD5',
   orange200: '#FED7AA',
   orange300: '#FDBA74',
@@ -21,7 +22,7 @@ export const colors = {
 
   // Neutral Palette
   slate50: '#F8FAFC',
-  slate100: '#F1F5F9',
+  slate100: Platform.OS==='web'?'var(--slate100, #F1F5F9)':'#F1F5F9',
   slate200: '#E2E8F0',
   slate300: '#CBD5E1',
   slate400: '#94A3B8',
@@ -42,23 +43,23 @@ export const colors = {
   infoDim: '#2563EB',
 
   // Surface & Background
-  bg: '#FAFBFC',
+  bg: Platform.OS==='web'?'var(--bg, #FAFBFC)':'#FAFBFC',
   bgDark: '#F8FAFC',
-  panel: '#FFFFFF',
-  panelAlt: '#F9FAFB',
-  raised: '#FFFFFF',
+  panel: Platform.OS==='web'?'var(--panel, #FFFFFF)':'#FFFFFF',
+  panelAlt: Platform.OS==='web'?'var(--panelAlt, #F9FAFB)':'#F9FAFB',
+  raised: Platform.OS==='web'?'var(--raised, #FFFFFF)':'#FFFFFF',
   overlay: 'rgba(15, 23, 42, 0.7)',
 
   // Borders
-  border: '#E2E8F0',
-  borderSoft: '#F1F5F9',
+  border: Platform.OS==='web'?'var(--border, #E2E8F0)':'#E2E8F0',
+  borderSoft: Platform.OS==='web'?'var(--borderSoft, #F1F5F9)':'#F1F5F9',
   borderEmphasis: '#CBD5E1',
   borderOrange: '#FED7AA',
 
   // Text
-  text: '#0F172A',
-  textMuted: '#475569',
-  textFaint: '#64748B',
+  text: Platform.OS==='web'?'var(--text, #0F172A)':'#0F172A',
+  textMuted: Platform.OS==='web'?'var(--textMuted, #475569)':'#475569',
+  textFaint: Platform.OS==='web'?'var(--textFaint, #64748B)':'#64748B',
   textInverse: '#FFFFFF',
   textOrange: '#EA580C',
 
