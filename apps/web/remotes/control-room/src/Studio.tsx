@@ -1,3 +1,5 @@
+import {lazy,Suspense} from 'react';
+const Analysis=lazy(()=>import('./Analysis'));
 import {useState,useEffect,useRef} from 'react';
 import type {NetworkSnapshot} from '@sc/contracts';
 import Geo from './Geo';
@@ -16,8 +18,9 @@ const req=s.requirements.find(r=>r.id===rid)??s.requirements.find(r=>r.id===plan
 function focus(id:string){select(id);choose('');demand('')}
 const entities=[...s.shipments.map(x=>({id:x.id,label:x.vehicleId+' · '+x.id})),...s.locations.map(l=>({id:l.id,label:l.name}))].filter(x=>(x.label+x.id).toLowerCase().includes(q.toLowerCase()));
 return <div className="studio" ref={root}><div className="tools" style={{justifyContent:'space-between',marginBottom:14}}><h2 style={{margin:0}}>Explore</h2><div className="tools"><small>Simulation · {utc(s.now)} UTC · v{s.version}</small><button onClick={()=>pause(paused?undefined:snapshot)}>{paused?'Resume':'Pause updates'}</button>{document.fullscreenEnabled&&<button onClick={()=>document.fullscreenElement?document.exitFullscreen():root.current?.requestFullscreen()}>Full screen</button>}</div></div>
-<div className="tools">{['Network'].map(t=><button key={t} aria-pressed={panel===t} onClick={()=>view(t)}>{t}</button>)}</div>
+<div className="tools">{['Network','Temperature','Flow','Compare','Stock','Timeline'].map(t=><button key={t} aria-pressed={panel===t} onClick={()=>view(t)}>{t}</button>)}</div>
 <div className="split"><section className="surface">
+{panel!=='Network'&&req&&<Suspense fallback={<p>Loading analysis…</p>}><Analysis {...{s,sh,req,plan,panel,dark,focus}} pick={choose}/></Suspense>}
 {panel==='Network'&&<Geo s={s} sh={sh} plan={plan} selected={selected} select={focus} dark={dark}/>}
 </section><aside className="surface">
 <h3>{sh?.vehicleId??'Facilities'} · {sh?.qualityHold?'Quality hold':sh?.status.replaceAll('_',' ')}</h3>
