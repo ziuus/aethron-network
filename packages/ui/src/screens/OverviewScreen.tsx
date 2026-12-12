@@ -295,7 +295,7 @@ export function OverviewScreen({ snapshot: s, busy, onReplan, onOpenPlan, onOpen
             
             {open.length === 0 ? (
               <View style={{ paddingVertical: spacing.lg, alignItems: 'center' }}>
-                <Badge variant="success" size="lg">All Systems Nominal</Badge>
+                <Badge variant="success" size="lg">No open alerts</Badge>
               </View>
             ) : (
               <View style={{ gap: spacing.sm }}>

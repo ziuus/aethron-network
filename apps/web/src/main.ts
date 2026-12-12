@@ -1,3 +1,5 @@
+import "maplibre-gl/dist/maplibre-gl.css";
+import "reactflow/dist/style.css";
 document.documentElement.dataset.mode=localStorage.getItem("sentinel.mode")??"light";
 interface RemoteProps {
   apiBase: string;

@@ -1,0 +1,31 @@
+import {useState,useEffect,useRef} from 'react';
+import type {NetworkSnapshot} from '@sc/contracts';
+import Geo from './Geo';
+import {utc} from './model';
+
+export default function Studio({snapshot,open}:{snapshot:NetworkSnapshot;open:(id:string)=>void}){
+const [paused,pause]=useState<NetworkSnapshot>(),s=paused??snapshot;
+const [selected,select]=useState(s.shipments[0]?.id??''),[q,search]=useState(''),[pid,choose]=useState(''),[rid,demand]=useState(''),[panel,view]=useState('Network');
+const root=useRef<HTMLDivElement>(null);
+const [dark,theme]=useState(document.documentElement.dataset.mode==='dark');
+useEffect(()=>{const obs=new MutationObserver(()=>theme(document.documentElement.dataset.mode==='dark'));obs.observe(document.documentElement,{attributes:true,attributeFilter:['data-mode']});return()=>obs.disconnect()},[]);
+const sh=s.shipments.find(x=>x.id===selected)??s.shipments.find(x=>[x.destinationLocationId,x.originLocationId].includes(selected))??s.shipments[0];
+const candidates=s.plans.filter(p=>p.snapshotVersion===s.version).sort((a,b)=>Number(!!b.recommended)-Number(!!a.recommended));
+const plan=candidates.find(p=>p.id===pid)??candidates.find(p=>p.actions.some(a=>a.kind==='reallocate'&&a.fromLocationId===selected))??candidates[0];
+const req=s.requirements.find(r=>r.id===rid)??s.requirements.find(r=>r.id===plan?.expectedService[0]?.requirementId)??s.requirements[0];
+function focus(id:string){select(id);choose('');demand('')}
+const entities=[...s.shipments.map(x=>({id:x.id,label:x.vehicleId+' · '+x.id})),...s.locations.map(l=>({id:l.id,label:l.name}))].filter(x=>(x.label+x.id).toLowerCase().includes(q.toLowerCase()));
+return <div className="studio" ref={root}><div className="tools" style={{justifyContent:'space-between',marginBottom:14}}><h2 style={{margin:0}}>Explore</h2><div className="tools"><small>Simulation · {utc(s.now)} UTC · v{s.version}</small><button onClick={()=>pause(paused?undefined:snapshot)}>{paused?'Resume':'Pause updates'}</button>{document.fullscreenEnabled&&<button onClick={()=>document.fullscreenElement?document.exitFullscreen():root.current?.requestFullscreen()}>Full screen</button>}</div></div>
+<div className="tools">{['Network'].map(t=><button key={t} aria-pressed={panel===t} onClick={()=>view(t)}>{t}</button>)}</div>
+<div className="split"><section className="surface">
+{panel==='Network'&&<Geo s={s} sh={sh} plan={plan} selected={selected} select={focus} dark={dark}/>}
+</section><aside className="surface">
+<h3>{sh?.vehicleId??'Facilities'} · {sh?.qualityHold?'Quality hold':sh?.status.replaceAll('_',' ')}</h3>
+{sh&&<p>{sh.originLocationId} → {sh.destinationLocationId}<br/>{sh.temperatureC??'—'} °C · ETA {utc(sh.etaAt)} UTC</p>}
+<input style={{width:'100%'}} aria-label="Find entity" placeholder="Find a vehicle or site" value={q} onChange={e=>search(e.target.value)}/>
+{entities.map(x=><button key={x.id} className="item" aria-pressed={selected===x.id} onClick={()=>focus(x.id)}>{x.label}</button>)}{!entities.length&&<p>No results</p>}
+{req&&<select aria-label="Requirement" className="item" value={req.id} onChange={e=>{const id=e.target.value;demand(id);choose(candidates.find(p=>p.expectedService.some(v=>v.requirementId===id))?.id??'')}}>{s.requirements.map(r=><option key={r.id} value={r.id}>{r.customer} · {r.productId}</option>)}</select>}
+{plan&&<><select aria-label="Alternative" className="item" value={plan.id} onChange={e=>{choose(e.target.value);demand('')}}>{candidates.map((p,i)=><option key={p.id} value={p.id}>{i+1} · {p.actions[0]?.kind} · {p.status}</option>)}</select>
+{!paused&&<button className="item" onClick={()=>open(plan.id)}>Review plan →</button>}</>}
+</aside></div></div>
+}

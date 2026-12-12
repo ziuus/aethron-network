@@ -11,7 +11,7 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     lib: { entry: 'src/mount.tsx', formats: ['es'], fileName: () => 'remote.js' },
-    rollupOptions: { output: { inlineDynamicImports: true } },
+    cssCodeSplit: false,
     minify: 'esbuild',
   },
 });

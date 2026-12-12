@@ -542,7 +542,7 @@ export interface NetworkSnapshot {
   outlook?: Record<string, { onTimeQty: number; gapAtDeadline: number }>;
   restocks?: { requirementId: string; source: string; km: number; qty: number; skipped: string[] }[];
   transferable?: Record<string, number>;
-  readings?: Record<string, { tempC: number; observedAt: string }[]>;
+  readings?: Record<string, { tempC: number; observedAt: string; lat?:number;lon?:number }[]>;
   now: ISODateTime;
   version: number;
   locations: Location[];

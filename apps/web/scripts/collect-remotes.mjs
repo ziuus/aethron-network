@@ -25,3 +25,8 @@ const manifest = remotes.map((remote) => ({
   title: remote.id === 'control-room' ? 'Control room' : 'Decision assurance',
 }));
 fs.writeFileSync(path.join(webDist, 'remotes.json'), JSON.stringify({ remotes: manifest }, null, 2));
+
+// MapLibre resolves its module worker and shared runtime relative to the renderer chunk.
+for (const file of ['maplibre-gl-worker.mjs','maplibre-gl-shared.mjs']) {
+  fs.copyFileSync(new URL(import.meta.resolve('maplibre-gl/dist/'+file)),path.join(webDist,'remotes/control-room',file));
+}
