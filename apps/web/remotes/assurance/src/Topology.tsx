@@ -39,9 +39,17 @@ export function Topology({ base, token }: { base: string; token: string }) {
   }, [base, token]);
   if (failed || !data)
     return (
-      <small style={{ color: 'var(--muted)' }}>
-        {failed ? 'Service metrics unavailable' : 'Reading service metrics…'}
-      </small>
+      <div className="studio topology-fallback">
+        <div className="surface topology">
+          <h3>Service path</h3>
+          <p>{failed ? 'Metrics endpoint unavailable in this session.' : 'Reading service metrics…'}</p>
+          <small>
+            {failed
+              ? 'The ledger snapshot above remains authoritative. Live cache, CDC and projection telemetry is labelled unavailable rather than inferred.'
+              : 'Polling the authoritative service every five seconds.'}
+          </small>
+        </div>
+      </div>
     );
   const m = data.metrics,
     stream = data.cdc === 'debezium';

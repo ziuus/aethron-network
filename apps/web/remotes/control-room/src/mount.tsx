@@ -1,6 +1,12 @@
 import { lazy, Suspense } from 'react';
 const Studio = lazy(() => import('./Studio'));
 import { Desktop } from './Desktop';
+import { DemandScreen } from './screens/Demand';
+import { ShipmentsScreen } from './screens/Shipments';
+import { InventoryScreen } from './screens/Inventory';
+import { RecoveryScreen } from './screens/Recovery';
+import { AlertsScreen } from './screens/Alerts';
+import { DemoScreen } from './screens/Demo';
 import { createRoot, type Root } from 'react-dom/client';
 import { AppShell } from '@sc/ui';
 
@@ -21,6 +27,14 @@ export function mount(container: HTMLElement, props: RemoteProps): void {
         </Suspense>
       )}
       frame={(w) => <Desktop {...w} />}
+      screens={{
+        requirements: (ctx) => <DemandScreen ctx={ctx} />,
+        shipments: (ctx) => <ShipmentsScreen ctx={ctx} />,
+        inventory: (ctx) => <InventoryScreen ctx={ctx} />,
+        plans: (ctx) => <RecoveryScreen ctx={ctx} />,
+        alerts: (ctx) => <AlertsScreen ctx={ctx} />,
+        simulation: (ctx) => <DemoScreen ctx={ctx} />,
+      }}
       apiBase={props.apiBase}
     />,
   );

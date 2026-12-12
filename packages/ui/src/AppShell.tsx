@@ -15,7 +15,31 @@ import { ShipmentsScreen } from './screens/ShipmentsScreen';
 import { AlertsScreen } from './screens/AlertsScreen';
 import { LoginScreen } from './screens/LoginScreen';
 
-type Tab = 'studio' | 'overview' | 'requirements' | 'plans' | 'shipments' | 'alerts' | 'inventory' | 'simulation';
+export type Tab = 'studio' | 'overview' | 'requirements' | 'plans' | 'shipments' | 'alerts' | 'inventory' | 'simulation';
+
+/**
+ * Context handed to platform-specific screen implementations. The shared React
+ * Native screens remain the native fallback; the web shell can supply richer
+ * DOM screens for the same tab and the same authoritative snapshot.
+ */
+export interface ScreenContext {
+  snapshot: NetworkSnapshot;
+  client: UiClient;
+  tab: Tab;
+  busy: boolean;
+  busyPlanId?: string;
+  busyIncidentId?: string;
+  focusPlanId?: string;
+  replan: () => void;
+  openPlan: (id: string) => void;
+  openTab: (tab: Tab) => void;
+  planAction: (planId: string, action: PlanAction) => void;
+  acknowledge: (incidentId: string) => void;
+  notify: (message: string) => void;
+  refresh: () => Promise<void>;
+}
+
+export type ScreenSlots = Partial<Record<Tab, (ctx: ScreenContext) => React.ReactNode>>;
 
 export interface Workspace {
   tabs: { key: Tab; label: string; open: () => void }[];
@@ -51,11 +75,14 @@ export function AppShell({
   studio,
   tools,
   frame,
+  screens,
 }: {
   apiBase: string;
   studio?: (s: NetworkSnapshot, open: (id: string) => void) => React.ReactNode;
   frame?: (w: Workspace) => React.ReactNode;
   tools?: (tabs: { label: string; open: () => void }[]) => React.ReactNode;
+  /** Optional richer per-tab implementations, resolved before the shared RN screens. */
+  screens?: ScreenSlots;
 }) {
   const { width } = useWindowDimensions();
   const compact = width < 1240;
@@ -268,6 +295,29 @@ export function AppShell({
           <T variant="label">Synchronising ledger</T>
           <T variant="small">Loading…</T>
         </View>
+      ) : screens?.[tab] ? (
+        screens[tab]({
+          snapshot,
+          client,
+          tab,
+          busy: cycleBusy,
+          busyPlanId,
+          busyIncidentId,
+          focusPlanId,
+          replan,
+          openPlan: (id) => {
+            setFocusPlanId(id);
+            setTab('plans');
+          },
+          openTab: (next) => {
+            setFocusPlanId(undefined);
+            setTab(next);
+          },
+          planAction,
+          acknowledge,
+          notify,
+          refresh,
+        })
       ) : tab === 'studio' ? (
         studio ? (
           studio(snapshot, (id) => {

@@ -61,11 +61,11 @@ export default function Studio({ snapshot, open }: { snapshot: NetworkSnapshot; 
   ].filter((x) => (x.label + x.id).toLowerCase().includes(q.toLowerCase()));
   return (
     <div className="studio" ref={root}>
-      <div className="tools" style={{ justifyContent: 'space-between', marginBottom: 14 }}>
+      <div className="tools studio-status" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
         <h2 style={{ margin: 0 }}>{panel}</h2>
         <div className="tools">
           <small>
-            Simulation · {utc(s.now)} UTC · v{s.version}
+            Updating · {utc(s.now)} UTC · v{s.version}
           </small>
           <button onClick={() => pause(paused ? undefined : snapshot)}>{paused ? 'Resume' : 'Pause updates'}</button>
           {document.fullscreenEnabled && (

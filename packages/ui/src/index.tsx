@@ -1,4 +1,4 @@
-export type { Workspace } from './AppShell';
+export type { Workspace, ScreenContext, ScreenSlots, Tab } from './AppShell';
 export { AppShell } from './AppShell';
 export { LoginScreen } from './screens/LoginScreen';
 export { OverviewScreen } from './screens/OverviewScreen';
@@ -6,7 +6,7 @@ export { RequirementsScreen } from './screens/RequirementsScreen';
 export { PlansScreen } from './screens/PlansScreen';
 export { ShipmentsScreen } from './screens/ShipmentsScreen';
 export { AlertsScreen } from './screens/AlertsScreen';
-export { createHttpClient, type UiClient, type PlanAction } from './client';
+export { createHttpClient, type DemoResult, type UiClient, type PlanAction } from './client';
 export { colors, space, radius, statusTone } from './theme';
 export * from './format';
 

@@ -393,13 +393,9 @@ export default function Geo({
         })}
       </div>
       <small>
-        {mode === 'Vector'
-          ? 'OpenFreeMap · © OpenStreetMap contributors'
-          : mode === 'Loading'
-            ? 'Loading basemap · schematic'
-            : 'Offline schematic'}{' '}
-        · {road ? 'OSRM · ' + road.km.toFixed(1) + ' km · ' + road.minutes + ' min · advisory' : 'Schematic routes'} ·{' '}
-        {gps ? 'Simulated GPS' : 'No recorded GPS'}
+        {mode === 'Vector' ? 'OpenFreeMap' : mode === 'Loading' ? 'Basemap loading' : 'Offline schematic'} ·{' '}
+        {road ? 'Road advisory · ' + road.km.toFixed(1) + ' km · ' + road.minutes + ' min' : 'Schematic routes'} ·{' '}
+        {gps ? 'Recorded GPS' : 'No GPS'}
       </small>
       {samples.length > 0 && (
         <div className="tools">
