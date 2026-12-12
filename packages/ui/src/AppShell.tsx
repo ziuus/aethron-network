@@ -208,7 +208,7 @@ export function AppShell({ apiBase,studio,tools }: { apiBase: string;studio?:(s:
   if(studio) tabs.splice(3,0,{key:'studio',label:'Explore'});
   if (session.user.permissions.includes('simulator:run')) tabs.push({ key: 'simulation', label: 'Demo' });
   const navigation = (
-    <Row style={{ gap: compact ? 4 : 10 }}>
+    <Row style={{ gap: compact ? 3 : 6 }}>
       {tabs.map((item) => (
         <Pressable
           accessibilityRole="tab"
@@ -312,13 +312,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 18,
-    paddingVertical: 16,
+    paddingVertical: 12,
     backgroundColor: colors.panel,
     borderBottomWidth: 1,
     borderBottomColor: colors.borderSoft,
   },
   tab: { paddingHorizontal: 10, paddingVertical: 10, borderRadius: 8 },
-  tabActive: { backgroundColor: '#FFF7ED' },
+  tabActive: { backgroundColor: colors.accentSoft },
   body: { flex: 1, minHeight: 0, width: '100%', maxWidth: 1240, alignSelf: 'center' },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6, padding: space.xxl },
   toast: {

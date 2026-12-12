@@ -40,9 +40,9 @@ export function Card({
       borderColor: colors.borderEmphasis,
     },
     elevated: {
-      backgroundColor: colors.raised,
-      borderWidth: 0,
-      boxShadow: shadows.lg,
+      backgroundColor: colors.panel,
+      borderWidth: 1,
+      borderColor: colors.borderSoft,boxShadow: shadows.sm,
     },
   };
 
@@ -89,8 +89,7 @@ export function MetricCard({
       padding="lg"
       style={[
         {
-          borderLeftWidth: 3,
-          borderLeftColor: highlight ? colors.orange500 : colors.border,
+          borderColor: colors.borderSoft,
         },
         style,
       ]}
@@ -126,7 +125,7 @@ export function StatusCard({
         {
           borderLeftWidth: 4,
           borderLeftColor: statusColor,
-          backgroundColor: `${statusColor}08`
+          backgroundColor: colors.panelAlt
         },
         style,
       ]}

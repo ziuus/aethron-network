@@ -59,7 +59,7 @@ export function Badge({ label, tone, subtle }: { label: string; tone?: keyof typ
     <View
       style={[
         styles.badge,
-        { borderColor: subtle ? colors.borderSoft : color, backgroundColor: subtle ? 'transparent' : `${color}18` },
+        { borderColor:'transparent', backgroundColor: subtle?'transparent':colors.panelAlt },
       ]}
     >
       <View style={[styles.dot, { backgroundColor: color }]} />
@@ -82,9 +82,9 @@ export function Button({
   compact?: boolean;
 }) {
   const palette = {
-    primary: { bg: '#c2410c', fg: '#fff', border: '#c2410c' },
+    primary: { bg: '#cc5015', fg: '#fff', border: '#cc5015' },
     ghost: { bg: 'transparent', fg: colors.text, border: colors.border },
-    danger: { bg: `${colors.red}18`, fg: colors.red, border: `${colors.red}66` },
+    danger: { bg: colors.panelAlt, fg: colors.red, border: colors.border },
     quiet: { bg: colors.raised, fg: colors.muted, border: colors.borderSoft },
   }[variant];
   return (
@@ -197,7 +197,7 @@ export function Pill({ label, active, onPress }: { label: string; active: boolea
         styles.pill,
         {
           borderColor: active ? colors.lime : colors.border,
-          backgroundColor: active ? `${colors.lime}14` : 'transparent',
+          backgroundColor: active ? colors.accentSoft : 'transparent',
         },
       ]}
     >
@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   dot: { width: 5, height: 5, borderRadius: 3 },
-  badgeText: { fontSize: 10, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase' },
+  badgeText: { fontSize: 12, fontWeight: '500' },
   button: {
     borderWidth: 1,
     borderRadius: radius.sm,

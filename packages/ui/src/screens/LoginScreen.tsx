@@ -149,7 +149,7 @@ export function LoginScreen({ onLogin, busy, error }: Props) {
           {/* Actions */}
           <View style={{ gap: spacing.lg }}>
             {error && (
-              <Card variant="flat" padding="md" style={{ backgroundColor: '#FEE2E2', borderLeftWidth: 3, borderLeftColor: colors.error }}>
+              <Card variant="flat" padding="md" style={{ backgroundColor: colors.errorBg, borderLeftWidth: 3, borderLeftColor: colors.error }}>
                 <Small style={{ color: colors.error }}>{error}</Small>
               </Card>
             )}

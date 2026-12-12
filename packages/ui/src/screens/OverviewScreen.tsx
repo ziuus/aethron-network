@@ -1,16 +1,10 @@
-/**
- * Premium Overview Screen — Real-time Supply Chain Intelligence
- * 
- * Key metrics, delivery timeline, cold-chain monitoring, alerts
- */
-
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import type { NetworkSnapshot, RecoveryPlan } from '@sc/contracts';
-import { H1, H3, H4, Body, Small, Caption, Label, MetricValue } from '../design-system/typography';
+import { H1, H3, Body, Small, Caption } from '../design-system/typography';
 import { Button } from '../design-system/Button';
-import { Card, MetricCard } from '../design-system/Card';
-import { Badge } from '../design-system/Badge';
-import { colors, spacing } from '../design-system/tokens';
+import { Card } from '../design-system/Card';
+import {useState} from 'react';
+import { colors } from '../design-system/tokens';
 import { time, titleCase } from '../format';
 
 interface Props {
@@ -40,315 +34,74 @@ export function OverviewScreen({ snapshot: s, busy, onReplan, onOpenPlan, onOpen
   const atRiskCount = demand.filter((r) => (s.outlook?.[r.id]?.gapAtDeadline ?? 0) > 0).length;
   const inTransitCount = s.shipments.filter((x) => x.status === 'in_transit').length;
   const onHoldCount = held.length;
-  const alertsCount = open.length;
-  
-  const criticalAlerts = open.filter(i => i.severity === 'critical').length;
-  
-  return (
-    <ScrollView
-      contentContainerStyle={{
-        gap: spacing['2xl'],
-        padding: wide ? spacing['3xl'] : spacing.xl,
-        paddingBottom: spacing['5xl'],
-        width: '100%',
-        maxWidth: 1280,
-        alignSelf: 'center',
-        backgroundColor: colors.bg,
-      }}
-    >
-      {/* Header */}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.lg, flexWrap: 'wrap' }}>
-        <View style={{ gap: spacing.xs }}>
-          <H1 style={{ fontSize: wide ? 36 : 28 }}>
-            Overview
-          </H1>
-          <Body style={{ color: colors.textMuted }}>
-            Simulation · {time(s.now)}
-          </Body>
-        </View>
-        <Button 
-          onPress={onReplan} 
-          disabled={busy} 
-          loading={busy}
-          size={wide ? 'lg' : 'md'}
-          variant={atRiskCount > 0 ? 'primary' : 'secondary'}
-        >
-          {busy ? 'Analyzing...' : 'Run recovery'}
-        </Button>
-      </View>
-
-      {/* Key Metrics Grid */}
-      <View 
-        style={{ 
-          flexDirection: 'row', 
-          gap: spacing.lg,
-          flexWrap: wide ? 'nowrap' : 'wrap',
-        }}
-      >
-        <MetricCard 
-          highlight={atRiskCount > 0}
-          style={{ flex: 1, minWidth: wide ? 'auto' : '45%' }}
-        >
-          <View style={{ gap: spacing.sm }}>
-            <Label style={{ color: colors.textMuted }}>At Risk</Label>
-            <MetricValue style={{ color: atRiskCount > 0 ? colors.error : colors.text }}>
-              {atRiskCount}
-            </MetricValue>
-            <Small style={{ color: colors.textMuted }}>
-              {atRiskCount === 0 ? 'All deliveries covered' : 'Deliveries need attention'}
-            </Small>
-          </View>
-        </MetricCard>
-
-        <MetricCard style={{ flex: 1, minWidth: wide ? 'auto' : '45%' }}>
-          <View style={{ gap: spacing.sm }}>
-            <Label style={{ color: colors.textMuted }}>In Transit</Label>
-            <MetricValue style={{ color: colors.info }}>
-              {inTransitCount}
-            </MetricValue>
-            <Small style={{ color: colors.textMuted }}>
-              Active shipments
-            </Small>
-          </View>
-        </MetricCard>
-
-        <MetricCard 
-          highlight={onHoldCount > 0}
-          style={{ flex: 1, minWidth: wide ? 'auto' : '45%' }}
-        >
-          <View style={{ gap: spacing.sm }}>
-            <Label style={{ color: colors.textMuted }}>Quality Hold</Label>
-            <MetricValue style={{ color: onHoldCount > 0 ? colors.warning : colors.text }}>
-              {onHoldCount}
-            </MetricValue>
-            <Small style={{ color: colors.textMuted }}>
-              {onHoldCount === 0 ? 'No holds' : 'Shipments under review'}
-            </Small>
-          </View>
-        </MetricCard>
-
-        <MetricCard 
-          highlight={criticalAlerts > 0}
-          style={{ flex: 1, minWidth: wide ? 'auto' : '45%' }}
-        >
-          <View style={{ gap: spacing.sm }}>
-            <Label style={{ color: colors.textMuted }}>Alerts</Label>
-            <MetricValue style={{ color: criticalAlerts > 0 ? colors.error : colors.text }}>
-              {alertsCount}
-            </MetricValue>
-            <Small style={{ color: colors.textMuted }}>
-              {criticalAlerts > 0 ? `${criticalAlerts} critical` : 'No critical alerts'}
-            </Small>
-          </View>
-        </MetricCard>
-      </View>
-
-      {/* Main Content Grid */}
-      <View 
-        style={{ 
-          flexDirection: wide ? 'row' : 'column', 
-          gap: spacing.xl,
-          alignItems: 'stretch',
-        }}
-      >
-        {/* Upcoming Deliveries */}
-        <Card 
-          variant="elevated" 
-          padding="xl" 
-          style={{ flex: wide ? 1.6 : 1, gap: spacing.lg }}
-        >
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <H3>Upcoming Deliveries</H3>
-            <Badge variant="default">{demand.length} Active</Badge>
-          </View>
-          
-          {demand.length === 0 ? (
-            <View style={{ paddingVertical: spacing['2xl'], alignItems: 'center' }}>
-              <Body style={{ color: colors.textMuted }}>All deliveries complete</Body>
-            </View>
-          ) : (
-            <View style={{ gap: spacing.md }}>
-              {demand.slice(0, 5).map((r) => {
-                const product = s.products.find((p) => p.id === r.productId);
-                const hasGap = (s.outlook?.[r.id]?.gapAtDeadline ?? 0) > 0;
-                const remaining = r.qtyRequested - r.servedQty - r.lateServedQty;
-                const expected=Math.max(0,remaining-(s.outlook?.[r.id]?.gapAtDeadline??remaining));
-                
-                return (
-                  <Card 
-                    key={r.id} 
-                    variant="flat" 
-                    padding="md"
-                    style={{ 
-                      borderLeftWidth: 3,
-                      borderLeftColor: hasGap ? colors.error : colors.success,
-                    }}
-                  >
-                    <View style={{ gap: spacing.sm }}>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.md }}>
-                        <View style={{ flex: 1, gap: 4 }}>
-                          <H4 style={{ fontSize: 16 }}>{product?.name ?? r.productId}</H4>
-                          <Small style={{ color: colors.textMuted }}>{r.customer}</Small>
-                        </View>
-                        <Badge variant={hasGap ? 'error' : 'success'} size="sm">
-                          {hasGap ? 'At Risk' : 'On Track'}
-                        </Badge>
-                      </View>
-                      
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <Body style={{ fontWeight: '600', color: colors.orange600 }}>
-                          {remaining} {product?.unit}
-                        </Body>
-                        <Caption style={{ color: colors.textMuted }}>
-                          Due {time(r.latestAt)}
-                        </Caption>
-                      </View>
-                    </View>
-                    <View accessibilityLabel={r.servedQty+' verified, '+expected+' expected'} style={{height:4,backgroundColor:colors.slate100,flexDirection:'row',borderRadius:4,overflow:'hidden'}}>
-                      <View style={{width:`${100*r.servedQty/r.qtyRequested}%`,backgroundColor:colors.success}}/>
-                      <View style={{width:`${100*expected/r.qtyRequested}%`,backgroundColor:colors.orange400}}/>
-                    </View>
-                    <Caption>{r.servedQty} verified · {expected} expected</Caption>
-                  </Card>
-                );
-              })}
-            </View>
-          )}
+  const [expanded,expand]=useState('');
+  const metrics=[['At risk',atRiskCount],['In transit',inTransitCount],['On hold',onHoldCount],['Open alerts',open.length]] as const;
+  const primary=plans[0];
+  return <ScrollView contentContainerStyle={{padding:wide?32:16,gap:22,maxWidth:1200,width:'100%',alignSelf:'center',paddingBottom:64}}>
+    <View style={{flexDirection:'row',justifyContent:'space-between',alignItems:'center'}}>
+      <View style={{gap:4}}><H1 style={{fontSize:wide?32:25,letterSpacing:-1}}>Overview</H1><Small color={colors.textMuted}>Simulation · {time(s.now)}</Small></View>
+      <Button onPress={onReplan} disabled={busy} loading={busy} size="md">{busy?'Checking…':'Run recovery'}</Button>
+    </View>
+    <Card padding="md" style={{flexDirection:'row',flexWrap:'wrap',borderColor:colors.borderSoft}}>
+      {metrics.map(([name,value],i)=><View key={name} style={{width:wide?'25%':'50%',gap:5,paddingHorizontal:wide?16:8,paddingVertical:9,borderLeftWidth:i%(wide?4:2)?1:0,borderColor:colors.borderSoft}}>
+        <Small color={colors.textMuted}>{name}</Small>
+        <Body style={{fontWeight:'600',fontSize:28,lineHeight:34,letterSpacing:-1}}>{value}</Body>
+      </View>)}
+    </Card>
+    <View style={{flexDirection:wide?'row':'column',gap:18,alignItems:'flex-start'}}>
+      <View style={{flex:wide?1.8:undefined,width:wide?undefined:'100%',minWidth:0}}>
+        <Card padding="xl" style={{borderColor:colors.borderSoft}}>
+          <View style={{flexDirection:'row',justifyContent:'space-between',marginBottom:14,alignItems:'center'}}><H3>Deliveries</H3><Small color={colors.textMuted}>{demand.length} open</Small></View>
+          {!demand.length&&<Body>No open deliveries</Body>}
+          {demand.map(r=>{
+            const product=s.products.find(p=>p.id===r.productId);
+            const projection=s.outlook?.[r.id],gap=projection?.gapAtDeadline;
+            const active=expanded===r.id;
+            return <Pressable key={r.id} accessibilityRole="button" accessibilityState={{expanded:active}} onPress={()=>expand(active?'':r.id)} style={{borderTopWidth:1,borderColor:colors.borderSoft,paddingVertical:15,gap:9}}>
+              <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
+                <View style={{flex:1,gap:4}}><Body style={{fontWeight:'600'}}>{product?.name??r.productId}</Body><Small color={colors.textMuted}>{r.customer}</Small></View>
+                {wide&&<View style={{width:'25%',gap:4}}><Body>{r.qtyRequested} {product?.unit}</Body><Small color={colors.textMuted}>Due {time(r.latestAt)}</Small></View>}
+                <View style={{alignItems:'flex-end',gap:5}}>
+                  <Small color={gap==null?colors.textMuted:gap?colors.error:colors.success}>{gap==null?'Unassessed':gap?gap+' short':'On track'}</Small>
+                  <Small color={colors.textMuted}>{r.servedQty} verified</Small>
+                </View>
+                <Body color={colors.textMuted}>{active?'−':'+'}</Body>
+              </View>
+              {active&&<View style={{gap:8,backgroundColor:colors.panelAlt,padding:12,borderRadius:8}}><Small>{r.id} · {r.qtyRequested} {product?.unit} due {time(r.latestAt)}</Small><Small>{projection?.onTimeQty??'—'} expected · {r.lateServedQty} late</Small>
+                <View style={{height:5,backgroundColor:colors.border,flexDirection:'row',borderRadius:3,overflow:'hidden'}}>
+                  <View style={{width:`${100*r.servedQty/Math.max(1,r.qtyRequested)}%`,backgroundColor:colors.success}}/>
+                  <View style={{width:`${100*(projection?.onTimeQty??0)/Math.max(1,r.qtyRequested)}%`,backgroundColor:colors.orange400}}/>
+                </View></View>}
+            </Pressable>
+          })}
         </Card>
-
-        {/* Right Column - Cold Chain & Alerts */}
-        <View style={{ flex: wide ? 1 : undefined, gap: spacing.xl }}>
-          {/* Cold Chain Monitoring */}
-          <Card variant="elevated" padding="xl" style={{ gap: spacing.lg }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <H3>Cold Chain</H3>
-              <Caption style={{ color: colors.textMuted }}>{time(s.now)}</Caption>
-            </View>
-            
-            {s.shipments.filter((x) => x.reefer).length === 0 ? (
-              <Body style={{ color: colors.textMuted, paddingVertical: spacing.lg }}>
-                No refrigerated shipments
-              </Body>
-            ) : (
-              <View style={{ gap: spacing.md }}>
-                {s.shipments
-                  .filter((x) => x.reefer)
-                  .slice(0, 4)
-                  .map((x) => {
-                    const destination = s.locations.find((l) => l.id === x.destinationLocationId);
-                    const cargo=s.products.filter(p=>x.cargo.some(c=>c.productId===p.id));
-                    const min=Math.max(...cargo.map(p=>p.tempMinC)),max=Math.min(...cargo.map(p=>p.tempMaxC));
-                    const tempStatus=x.temperatureC==null||!cargo.length?'unknown':x.qualityHold||x.temperatureC>max||x.temperatureC<min?'critical':x.temperatureC>=max-1?'warning':'normal';
-                    return (
-                      <View 
-                        key={x.id} 
-                        style={{ 
-                          flexDirection: 'row', 
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          paddingVertical: spacing.sm,
-                          borderBottomWidth: 1,
-                          borderBottomColor: colors.borderSoft,
-                          gap: spacing.md,
-                        }}
-                      >
-                        <View style={{ flex: 1, gap: 4 }}>
-                          <Body style={{ fontWeight: '500' }}>
-                            {destination?.name ?? x.destinationLocationId}
-                          </Body>
-                          <Small style={{ color: x.qualityHold ? colors.error : colors.textMuted }}>
-                            {x.id} · {x.qualityHold ? 'Quality hold' : titleCase(x.status)}
-                          </Small>
-                        </View>
-                        
-                        <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                          <MetricValue style={{ 
-                            fontSize: 24,
-                            color: tempStatus === 'critical' ? colors.error :
-                                   tempStatus === 'warning' ? colors.warning : 
-                                   colors.success
-                          }}>
-                            {x.temperatureC == null ? '—' : `${x.temperatureC}°C`}
-                          </MetricValue>
-                          {x.temperatureC != null && (
-                            <Caption style={{ color: colors.textMuted }}>{cargo.length?min+'–'+max+'°C':'Band unavailable'}</Caption>
-                          )}
-                        </View>
-                      </View>
-                    );
-                  })}
-              </View>
-            )}
-          </Card>
-
-          {/* Active Alerts */}
-          <Card variant="elevated" padding="xl" style={{ gap: spacing.lg }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <H3>Active Alerts</H3>
-              {alertsCount > 0 && (
-                <Button variant="ghost" size="sm" onPress={onOpenAlerts}>
-                  View All
-                </Button>
-              )}
-            </View>
-            
-            {open.length === 0 ? (
-              <View style={{ paddingVertical: spacing.lg, alignItems: 'center' }}>
-                <Badge variant="success" size="lg">No open alerts</Badge>
-              </View>
-            ) : (
-              <View style={{ gap: spacing.sm }}>
-                {open.slice(0, 4).map((i) => (
-                  <Pressable key={i.id} onPress={onOpenAlerts}>
-                    <Card 
-                      variant="flat" 
-                      padding="md"
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: spacing.md,
-                        borderLeftWidth: 3,
-                        borderLeftColor: i.severity === 'critical' ? colors.error : colors.warning,
-                      }}
-                    >
-                      <View
-                        style={{
-                          width: 8,
-                          height: 8,
-                          borderRadius: 4,
-                          backgroundColor: i.severity === 'critical' ? colors.error : colors.warning,
-                        }}
-                      />
-                      <View style={{ flex: 1 }}>
-                        <Body style={{ fontWeight: '500' }}>{titleCase(i.kind)}</Body>
-                        <Caption style={{ color: colors.textMuted }}>
-                          {i.shipmentId ?? i.locationId}
-                        </Caption>
-                      </View>
-                      <Badge 
-                        variant={i.severity === 'critical' ? 'error' : 'warning'}
-                        size="sm"
-                      >
-                        {i.severity}
-                      </Badge>
-                    </Card>
-                  </Pressable>
-                ))}
-              </View>
-            )}
-            
-            {plans.length > 0 && (
-              <Button 
-                variant="primary" 
-                fullWidth 
-                onPress={() => onOpenPlan(plans[0])}
-              >
-                Review Recovery Plan
-              </Button>
-            )}
-          </Card>
-        </View>
       </View>
-    </ScrollView>
-  );
+      <View style={{flex:wide?1:undefined,width:wide?undefined:'100%',gap:18,minWidth:0}}>
+        <Card padding="xl" style={{gap:16,borderColor:colors.borderSoft}}>
+          <H3>Cold chain</H3>
+          {!s.shipments.some(x=>x.reefer)&&<Small>No refrigerated shipments</Small>}
+          {s.shipments.filter(x=>x.reefer).map(x=>{
+            const cargo=s.products.filter(p=>x.cargo.some(c=>c.productId===p.id)),min=Math.max(...cargo.map(p=>p.tempMinC)),max=Math.min(...cargo.map(p=>p.tempMaxC));
+            const breach=x.temperatureC!=null&&cargo.length>0&&(x.temperatureC>max||x.temperatureC<min);
+            return <View key={x.id} style={{gap:10}}>
+              <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8}}>
+                <View style={{flex:1,gap:4}}><Body style={{fontWeight:'600'}}>{s.locations.find(l=>l.id===x.destinationLocationId)?.name??x.destinationLocationId}</Body>
+                <Small color={x.qualityHold?colors.error:colors.textMuted}>{x.id} · {x.qualityHold?'Quality hold':titleCase(x.status)}</Small></View>
+                <Body color={breach?colors.error:colors.text} style={{fontSize:23,lineHeight:30,fontWeight:'600'}}>{x.temperatureC??'—'}°C</Body>
+              </View>
+              <Caption color={colors.textMuted}>{cargo.length?'Target '+min+'–'+max+' °C':'No band'}{s.readings?.[x.id]?.length?'    ·    '+s.readings[x.id].slice(-4).map(e=>e.tempC+'°').join(' → '):''}</Caption>
+            </View>})}
+        </Card>
+        <Card padding="xl" style={{gap:16,borderColor:colors.borderSoft}}>
+          <View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><H3>Alerts</H3>{!!open.length&&<Pressable accessibilityRole="button" onPress={onOpenAlerts}><Small color={colors.orange600}>View all →</Small></Pressable>}</View>
+          {!open.length&&<Small color={colors.textMuted}>No open alerts</Small>}
+          {open.slice(0,3).map(i=><Pressable key={i.id} accessibilityRole="button" onPress={onOpenAlerts} style={{flexDirection:'row',alignItems:'center',gap:10}}>
+            <View style={{width:7,height:7,borderRadius:4,backgroundColor:i.severity==='critical'?colors.error:colors.warning}}/>
+            <View style={{flex:1,gap:2}}><Body>{titleCase(i.kind)}</Body><Small color={colors.textMuted}>{i.shipmentId??i.locationId} · {i.severity}</Small></View>
+          </Pressable>)}
+          {primary&&<Button variant="outline" onPress={()=>onOpenPlan(primary)}>Review recovery →</Button>}
+        </Card>
+      </View>
+    </View>
+  </ScrollView>
 }

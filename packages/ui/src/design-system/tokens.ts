@@ -10,21 +10,21 @@ import { Platform } from 'react-native';
 export const colors = {
   // Primary Orange Palette
   orange50: Platform.OS==='web'?'var(--orange50, #FFF7ED)':'#FFF7ED',
-  orange100: '#FFEDD5',
+  orange100: Platform.OS==='web'?'var(--orange50)':'#fff0e6',
   orange200: '#FED7AA',
   orange300: '#FDBA74',
-  orange400: '#FB923C',
-  orange500: '#F97316',  // Primary brand
-  orange600: '#EA580C',  // Primary dark
-  orange700: '#C2410C',
+  orange400: '#e98242',
+  orange500: '#CC5015',  // Primary brand
+  orange600: Platform.OS==='web'?'var(--accent)':'#b84610',  // Primary dark
+  orange700: Platform.OS==='web'?'var(--accent)':'#b84610',
   orange800: '#9A3412',
   orange900: '#7C2D12',
 
   // Neutral Palette
   slate50: '#F8FAFC',
   slate100: Platform.OS==='web'?'var(--slate100, #F1F5F9)':'#F1F5F9',
-  slate200: '#E2E8F0',
-  slate300: '#CBD5E1',
+  slate200: Platform.OS==='web'?'var(--borderSoft)':'#e9e9e5',
+  slate300: Platform.OS==='web'?'var(--border)':'#dfdfda',
   slate400: '#94A3B8',
   slate500: '#64748B',
   slate600: '#475569',
@@ -32,15 +32,18 @@ export const colors = {
   slate800: '#1E293B',
   slate900: '#0F172A',
 
+  successBg: Platform.OS==='web'?'var(--positive-bg)':'#e9f5ee',
+  errorBg: Platform.OS==='web'?'var(--negative-bg)':'#fcefeb',
+  warningBg: Platform.OS==='web'?'var(--warning-bg)':'#fcf2de',
   // Semantic Status Colors
-  success: '#10B981',
-  successDim: '#059669',
-  warning: '#F59E0B',
-  warningDim: '#D97706',
-  error: '#EF4444',
-  errorDim: '#DC2626',
-  info: '#3B82F6',
-  infoDim: '#2563EB',
+  success: Platform.OS==='web'?'var(--success)':'#247154',
+  successDim: Platform.OS==='web'?'var(--success)':'#247154',
+  warning: Platform.OS==='web'?'var(--warning)':'#956016',
+  warningDim: Platform.OS==='web'?'var(--warning)':'#956016',
+  error: Platform.OS==='web'?'var(--danger)':'#b33e35',
+  errorDim: Platform.OS==='web'?'var(--danger)':'#b33e35',
+  info: Platform.OS==='web'?'var(--muted)':'#686862',
+  infoDim: Platform.OS==='web'?'var(--muted)':'#686862',
 
   // Surface & Background
   bg: Platform.OS==='web'?'var(--bg, #FAFBFC)':'#FAFBFC',
@@ -64,9 +67,9 @@ export const colors = {
   textOrange: '#EA580C',
 
   // Interactive
-  link: '#F97316',
+  link: '#CC5015',
   linkHover: '#EA580C',
-  focus: '#FB923C',
+  focus: '#e98242',
 };
 
 // Typography Scale — Inter + JetBrains Mono
@@ -235,7 +238,7 @@ export const supplyChainColors = {
   
   // Priority Levels
   priorityCritical: '#DC2626',
-  priorityHigh: '#F97316',
+  priorityHigh: '#CC5015',
   priorityMedium: '#F59E0B',
   priorityLow: '#3B82F6',
   
@@ -254,7 +257,7 @@ export const supplyChainColors = {
   // Facility Types
   warehouse: '#3B82F6',
   hospital: '#EF4444',
-  clinic: '#F97316',
+  clinic: '#CC5015',
   lab: '#8B5CF6',
 };
 
@@ -268,21 +271,21 @@ export const visualizationColors = {
     '#3B82F6',
     '#FED7AA',
     '#FDBA74',
-    '#FB923C',
-    '#F97316',
+    '#e98242',
+    '#CC5015',
     '#EF4444',
     '#DC2626',
   ],
   
   // Route Colors
-  routePrimary: '#F97316',
+  routePrimary: '#CC5015',
   routeSecondary: '#3B82F6',
   routeAlternate: '#8B5CF6',
   routeBackup: '#10B981',
   
   // Chart Palette
   chart: [
-    '#F97316', // Orange
+    '#CC5015', // Orange
     '#3B82F6', // Blue
     '#10B981', // Green
     '#8B5CF6', // Purple

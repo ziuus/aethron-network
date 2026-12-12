@@ -72,7 +72,7 @@ export function Button({
           container: {
             backgroundColor: isDisabled ? colors.slate300 : colors.orange500,
             borderWidth: 0,
-            boxShadow: shadows.md,
+            boxShadow: shadows.sm,
           },
           text: { color: colors.textInverse },
         };
@@ -111,7 +111,7 @@ export function Button({
           container: {
             backgroundColor: isDisabled ? colors.slate300 : colors.error,
             borderWidth: 0,
-            boxShadow: shadows.md,
+            boxShadow: shadows.sm,
           },
           text: { color: colors.textInverse },
         };

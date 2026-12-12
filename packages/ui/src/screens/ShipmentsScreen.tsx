@@ -177,8 +177,8 @@ function ShipmentCard({ shipment, snapshot, wide }: { shipment: Shipment; snapsh
             padding="md"
             style={{
               alignItems: 'center',
-              backgroundColor: tempStatus === 'critical' ? '#FEE2E2' :
-                             tempStatus === 'warning' ? '#FEF3C7' : '#D1FAE5',
+              backgroundColor: tempStatus === 'critical' ? colors.errorBg :
+                             tempStatus === 'warning' ? colors.warningBg : colors.successBg,
               borderWidth: 2,
               borderColor: tempStatus === 'critical' ? colors.error :
                           tempStatus === 'warning' ? colors.warning : colors.success,
