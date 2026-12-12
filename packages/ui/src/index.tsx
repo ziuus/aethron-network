@@ -11,6 +11,7 @@ export * from './format';
 
 // Legacy components (internal use only)
 export { T, Panel, Divider, Empty, Row, Pill, Bar, Field, Metric, Brand } from './components';
+export { Button as LegacyButton, Badge as LegacyBadge } from './components';
 
 // Premium Design System (primary interface)
 export * from './design-system';

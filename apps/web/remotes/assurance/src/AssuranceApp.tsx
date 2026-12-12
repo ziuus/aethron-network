@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import type { NetworkSnapshot } from '@sc/contracts';
-import { Badge, Button, Metric, Panel, PlansScreen, Row, T, colors, createHttpClient, space } from '@sc/ui';
+import { LegacyBadge as Badge, LegacyButton as Button, Metric, Panel, PlansScreen, Row, T, colors, createHttpClient, space } from '@sc/ui';
 import type { PlanAction } from '@sc/ui';
 
 interface Session {

@@ -1,15 +1,24 @@
+/**
+ * Premium Shipments Screen — Cold-Chain Tracking & Fleet Management
+ * 
+ * Real-time shipment tracking with temperature monitoring
+ */
+
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ScrollView, View, useWindowDimensions, Pressable } from 'react-native';
 import type { NetworkSnapshot, Shipment } from '@sc/contracts';
-import { Badge, Bar, Button, Panel, Pill, Row, T } from '../components';
-import { colors, space } from '../theme';
+import { H1, H3, H4, Body, Small, Caption, Label } from '../design-system/typography';
+import { Button } from '../design-system/Button';
+import { Card, MetricCard } from '../design-system/Card';
+import { Badge, StatusBadge } from '../design-system/Badge';
+import { colors, spacing, radius, supplyChainColors } from '../design-system/tokens';
 import { clockTime, kg, relative, titleCase } from '../format';
 
 export function ShipmentsScreen({ snapshot }: { snapshot: NetworkSnapshot }) {
   const { width } = useWindowDimensions();
   const wide = width > 900;
-  const [network, setNetwork] = useState(false);
   const [filter, setFilter] = useState<'active' | 'all' | 'exception'>('active');
+  
   const shipments = useMemo(
     () =>
       snapshot.shipments.filter((s) => {
@@ -20,74 +29,100 @@ export function ShipmentsScreen({ snapshot }: { snapshot: NetworkSnapshot }) {
     [snapshot, filter],
   );
 
-  return (
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-      <View style={{ gap: 4 }}>
-        <T variant="title">Shipments</T>
-      </View>
-      <Row style={{ gap: 6, flexWrap: 'wrap' }}>
-        {(['active', 'exception', 'all'] as const).map((f) => (
-          <Pill key={f} label={titleCase(f)} active={filter === f} onPress={() => setFilter(f)} />
-        ))}
-      </Row>
+  const activeCount = snapshot.shipments.filter(s => ['in_transit', 'loading'].includes(s.status)).length;
+  const breachCount = snapshot.shipments.filter(s => temperatureBreach(s, snapshot)).length;
+  const delayedCount = snapshot.shipments.filter(s => s.status === 'delayed').length;
+  const onHoldCount = snapshot.shipments.filter(s => s.qualityHold).length;
 
-      <View style={{ flexDirection: wide ? 'row' : 'column', flexWrap: 'wrap', gap: space.sm }}>
-        {shipments.map((shipment) => (
-          <ShipmentCard key={shipment.id} shipment={shipment} snapshot={snapshot} width={wide ? '49%' : '100%'} />
+  return (
+    <ScrollView
+      contentContainerStyle={{
+        gap: spacing['2xl'],
+        padding: wide ? spacing['3xl'] : spacing.xl,
+        paddingBottom: spacing['5xl'],
+        maxWidth: 1280,
+        alignSelf: 'center',
+        backgroundColor: colors.bg,
+      }}
+    >
+      {/* Header */}
+      <View style={{ gap: spacing.sm }}>
+        <H1 style={{ fontSize: wide ? 36 : 28 }}>Fleet & Shipments</H1>
+        <Body style={{ color: colors.textMuted }}>
+          Real-time tracking and cold-chain monitoring
+        </Body>
+      </View>
+
+      {/* Metrics */}
+      <View style={{ flexDirection: 'row', gap: spacing.lg, flexWrap: wide ? 'nowrap' : 'wrap' }}>
+        <MetricCard style={{ flex: 1, minWidth: wide ? 'auto' : '45%' }}>
+          <Label style={{ color: colors.textMuted }}>Active</Label>
+          <H1 style={{ fontSize: 32, color: colors.info }}>{activeCount}</H1>
+          <Small style={{ color: colors.textMuted }}>In transit or loading</Small>
+        </MetricCard>
+
+        <MetricCard highlight={breachCount > 0} style={{ flex: 1, minWidth: wide ? 'auto' : '45%' }}>
+          <Label style={{ color: colors.textMuted }}>Temperature</Label>
+          <H1 style={{ fontSize: 32, color: breachCount > 0 ? colors.error : colors.success }}>{breachCount}</H1>
+          <Small style={{ color: colors.textMuted }}>Excursions detected</Small>
+        </MetricCard>
+
+        <MetricCard highlight={delayedCount > 0} style={{ flex: 1, minWidth: wide ? 'auto' : '45%' }}>
+          <Label style={{ color: colors.textMuted }}>Delayed</Label>
+          <H1 style={{ fontSize: 32, color: delayedCount > 0 ? colors.warning : colors.text }}>{delayedCount}</H1>
+          <Small style={{ color: colors.textMuted }}>Behind schedule</Small>
+        </MetricCard>
+
+        <MetricCard highlight={onHoldCount > 0} style={{ flex: 1, minWidth: wide ? 'auto' : '45%' }}>
+          <Label style={{ color: colors.textMuted }}>On Hold</Label>
+          <H1 style={{ fontSize: 32, color: onHoldCount > 0 ? colors.warning : colors.text }}>{onHoldCount}</H1>
+          <Small style={{ color: colors.textMuted }}>Quality review</Small>
+        </MetricCard>
+      </View>
+
+      {/* Filters */}
+      <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
+        {([
+          { id: 'active', label: 'Active Shipments', count: shipments.filter(s => filter === 'active').length },
+          { id: 'exception', label: 'Exceptions Only', count: breachCount + delayedCount },
+          { id: 'all', label: 'All Shipments', count: snapshot.shipments.length },
+        ] as const).map(({ id, label, count }) => (
+          <Pressable key={id} onPress={() => setFilter(id)}>
+            <Card
+              variant={filter === id ? 'elevated' : 'flat'}
+              padding="md"
+              style={{
+                borderWidth: 2,
+                borderColor: filter === id ? colors.orange500 : 'transparent',
+                backgroundColor: filter === id ? colors.orange50 : colors.panel,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+                <Body style={{ fontWeight: '600' }}>{label}</Body>
+                <Badge variant={filter === id ? 'orange' : 'default'} size="sm">{count}</Badge>
+              </View>
+            </Card>
+          </Pressable>
         ))}
       </View>
-      <Button
-        label={network ? 'Hide network' : 'Facility network'}
-        variant="quiet"
-        onPress={() => setNetwork(!network)}
-      />
-      {network && (
-        <Panel style={{ gap: 16 }}>
-          {snapshot.locations.map((l) => (
-            <View key={l.id} style={{ gap: 4 }}>
-              <T style={{ fontWeight: '600' }}>{l.name}</T>
-              {snapshot.shipments
-                .filter((s) => s.originLocationId === l.id || s.destinationLocationId === l.id)
-                .map((s) => (
-                  <T key={s.id} variant="small">
-                    {s.originLocationId} → {s.destinationLocationId} · {s.vehicleId}
-                  </T>
-                ))}
-              <T variant="small">
-                {l.docks} docks ·{' '}
-                {
-                  snapshot.resources.filter(
-                    (r) =>
-                      r.locationId === l.id &&
-                      r.kind === 'vehicle' &&
-                      r.availableFrom <= snapshot.now &&
-                      r.availableTo > snapshot.now &&
-                      !snapshot.claims.some(
-                        (c) =>
-                          c.resourceId === r.id &&
-                          c.status !== 'released' &&
-                          c.start <= snapshot.now &&
-                          c.end > snapshot.now,
-                      ) &&
-                      !snapshot.shipments.some((s) => s.vehicleId === r.id && s.status === 'in_transit'),
-                  ).length
-                }{' '}
-                idle vehicles
-              </T>
-            </View>
-          ))}
-        </Panel>
-      )}
+
+      {/* Shipments Grid */}
       {shipments.length === 0 ? (
-        <Panel tone="quiet">
-          <T variant="small">No shipments in this view.</T>
-        </Panel>
-      ) : null}
+        <Card variant="flat" padding="xl" style={{ alignItems: 'center' }}>
+          <Body style={{ color: colors.textMuted }}>No shipments in this view</Body>
+        </Card>
+      ) : (
+        <View style={{ flexDirection: wide ? 'row' : 'column', flexWrap: 'wrap', gap: spacing.lg }}>
+          {shipments.map((shipment) => (
+            <ShipmentCard key={shipment.id} shipment={shipment} snapshot={snapshot} wide={wide} />
+          ))}
+        </View>
+      )}
     </ScrollView>
   );
 }
 
-function ShipmentCard({ shipment, snapshot, width }: { shipment: Shipment; snapshot: NetworkSnapshot; width: string }) {
+function ShipmentCard({ shipment, snapshot, wide }: { shipment: Shipment; snapshot: NetworkSnapshot; wide: boolean }) {
   const product = snapshot.products.find((p) => shipment.cargo.some((c) => c.productId === p.id));
   const breach = temperatureBreach(shipment, snapshot);
   const departed = new Date(shipment.departAt).getTime();
@@ -96,69 +131,137 @@ function ShipmentCard({ shipment, snapshot, width }: { shipment: Shipment; snaps
   const qty = shipment.cargo.reduce((sum, c) => sum + c.qty, 0);
   const verified = shipment.cargo.reduce((sum, c) => sum + c.verifiedQty, 0);
 
+  const tempStatus = shipment.temperatureC == null ? 'unknown' :
+                     breach ? 'critical' :
+                     shipment.temperatureC > (product?.tempMaxC ?? 8) - 1 ? 'warning' : 'normal';
+
   return (
-    <Panel style={{ width, gap: space.sm }}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Row style={{ gap: space.sm }}>
-          {shipment.qualityHold ? <Badge label="Quality hold" tone="red" /> : <Badge label={shipment.status} />}
-          {shipment.reefer && !breach && !shipment.qualityHold && shipment.temperatureC != null ? (
-            <Badge label="In range" tone="teal" subtle />
-          ) : null}
-          {breach ? <Badge label="excursion" tone="red" /> : null}
-        </Row>
-        <T variant="small">{shipment.vehicleId}</T>
-      </Row>
-
-      <Row style={{ justifyContent: 'space-between', gap: space.sm }}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <T variant="small">{shipment.originLocationId.replace(/^loc-/, '')}</T>
-          <T variant="heading">→ {shipment.destinationLocationId.replace(/^loc-/, '')}</T>
+    <Card
+      variant="elevated"
+      padding="lg"
+      style={{
+        width: wide ? 'calc(50% - 8px)' : '100%',
+        gap: spacing.md,
+        borderLeftWidth: 3,
+        borderLeftColor: breach ? colors.error :
+                        shipment.status === 'delayed' ? colors.warning :
+                        shipment.qualityHold ? colors.warning : colors.success,
+      }}
+    >
+      {/* Status Row */}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.md, flexWrap: 'wrap' }}>
+        <View style={{ flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' }}>
+          <StatusBadge status={shipment.status} size="sm" />
+          {shipment.qualityHold && <Badge variant="warning" size="sm">Quality Hold</Badge>}
+          {shipment.reefer && !breach && shipment.temperatureC != null && <Badge variant="success" size="sm">In Range</Badge>}
+          {breach && <Badge variant="error" size="sm" dot>Excursion</Badge>}
         </View>
-        <View style={{ alignItems: 'flex-end', gap: 2 }}>
-          <T variant="monoStrong" style={{ color: breach ? colors.red : colors.text }}>
-            {shipment.temperatureC !== undefined ? `${shipment.temperatureC.toFixed(1)}°C` : '—'}
-          </T>
-          <T variant="small">band {product ? `${product.tempMinC}…${product.tempMaxC}°C` : 'unknown'}</T>
-        </View>
-      </Row>
+        <Caption style={{ color: colors.textMuted }}>{shipment.vehicleId}</Caption>
+      </View>
 
-      {!!snapshot.readings?.[shipment.id]?.length && (
-        <T variant="small">{snapshot.readings[shipment.id].map((p) => p.tempC + '°C').join('  →  ')}</T>
-      )}
+      {/* Route */}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md }}>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Caption style={{ color: colors.textMuted }}>From</Caption>
+          <Body style={{ fontWeight: '600' }}>{shipment.originLocationId.replace(/^loc-/, '')}</Body>
+          <View style={{ height: 20, justifyContent: 'center' }}>
+            <View style={{ height: 2, backgroundColor: colors.orange300, borderRadius: 1 }} />
+          </View>
+          <Caption style={{ color: colors.textMuted }}>To</Caption>
+          <H4 style={{ fontSize: 17 }}>{shipment.destinationLocationId.replace(/^loc-/, '')}</H4>
+        </View>
+
+        {/* Temperature Display */}
+        {shipment.reefer && (
+          <Card
+            variant="flat"
+            padding="md"
+            style={{
+              alignItems: 'center',
+              backgroundColor: tempStatus === 'critical' ? '#FEE2E2' :
+                             tempStatus === 'warning' ? '#FEF3C7' : '#D1FAE5',
+              borderWidth: 2,
+              borderColor: tempStatus === 'critical' ? colors.error :
+                          tempStatus === 'warning' ? colors.warning : colors.success,
+            }}
+          >
+            <H1 style={{
+              fontSize: 28,
+              color: tempStatus === 'critical' ? colors.error :
+                     tempStatus === 'warning' ? colors.warning : colors.success,
+            }}>
+              {shipment.temperatureC !== undefined ? `${shipment.temperatureC.toFixed(1)}°C` : '—'}
+            </H1>
+            <Caption style={{ color: colors.textMuted }}>
+              Target: {product ? `${product.tempMinC}-${product.tempMaxC}°C` : 'N/A'}
+            </Caption>
+          </Card>
+        )}
+      </View>
+
+      {/* Progress Bar */}
+      <View style={{ gap: spacing.xs }}>
+        <View style={{ height: 6, backgroundColor: colors.slate200, borderRadius: radius.full, overflow: 'hidden' }}>
+          <View
+            style={{
+              width: `${Math.max(0, Math.min(1, progress)) * 100}%`,
+              height: '100%',
+              backgroundColor: breach ? colors.error :
+                             shipment.status === 'delayed' ? colors.warning :
+                             colors.success,
+              borderRadius: radius.full,
+            }}
+          />
+        </View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+          <Caption>{clockTime(shipment.departAt)}</Caption>
+          <Caption style={{ color: shipment.status === 'delayed' ? colors.warning : colors.textMuted }}>
+            ETA {clockTime(shipment.etaAt)} · {relative(shipment.etaAt, snapshot.now)}
+          </Caption>
+        </View>
+      </View>
+
+      {/* GPS Position */}
       {shipment.position && (
-        <T variant="small">
-          GPS · {shipment.position.lat.toFixed(3)}, {shipment.position.lon.toFixed(3)} ·{' '}
-          {clockTime(shipment.position.observedAt)}
-        </T>
+        <View style={{ paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.borderSoft }}>
+          <Caption style={{ color: colors.textMuted }}>
+            GPS: {shipment.position.lat.toFixed(4)}, {shipment.position.lon.toFixed(4)} · {clockTime(shipment.position.observedAt)}
+          </Caption>
+        </View>
       )}
-      <Bar
-        value={Math.max(0, Math.min(1, progress))}
-        tone={breach ? 'red' : shipment.status === 'delayed' ? 'amber' : 'lime'}
-        height={5}
-      />
-      <Row style={{ justifyContent: 'space-between' }}>
-        <T variant="small">
-          {clockTime(shipment.departAt)} → {clockTime(shipment.etaAt)}
-        </T>
-        <T variant="small" style={{ color: shipment.status === 'delayed' ? colors.amber : colors.muted }}>
-          {relative(shipment.etaAt, snapshot.now)}
-        </T>
-      </Row>
 
-      <Row style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: space.sm }}>
-        <T variant="small">
-          {kg(qty)} cargo · {kg(verified)} verified
-        </T>
-        <T variant="small">
-          {shipment.distanceKm} km · {shipment.driver}
-        </T>
-      </Row>
-      <Row style={{ gap: space.sm, flexWrap: 'wrap' }}>
-        {shipment.cargo.map((c) => (
-          <Badge key={c.batchId} label={`${kg(c.qty)} ${c.productId.replace(/^prod-/, '')}`} tone="muted" subtle />
-        ))}
-      </Row>
-    </Panel>
+      {/* Cargo & Details */}
+      <View style={{ gap: spacing.sm, paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.borderSoft }}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: spacing.sm }}>
+          <View style={{ gap: 2 }}>
+            <Caption style={{ color: colors.textMuted }}>Cargo</Caption>
+            <Body style={{ fontWeight: '600' }}>{kg(qty)}</Body>
+          </View>
+          <View style={{ gap: 2 }}>
+            <Caption style={{ color: colors.textMuted }}>Verified</Caption>
+            <Body style={{ fontWeight: '600', color: verified === qty ? colors.success : colors.warning }}>
+              {kg(verified)}
+            </Body>
+          </View>
+          <View style={{ gap: 2 }}>
+            <Caption style={{ color: colors.textMuted }}>Distance</Caption>
+            <Body style={{ fontWeight: '600' }}>{shipment.distanceKm} km</Body>
+          </View>
+          <View style={{ gap: 2 }}>
+            <Caption style={{ color: colors.textMuted }}>Driver</Caption>
+            <Body style={{ fontWeight: '600' }}>{shipment.driver}</Body>
+          </View>
+        </View>
+
+        <View style={{ flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' }}>
+          {shipment.cargo.map((c) => (
+            <Badge key={c.batchId} variant="default" size="sm">
+              {kg(c.qty)} {c.productId.replace(/^prod-/, '')}
+            </Badge>
+          ))}
+        </View>
+      </View>
+    </Card>
   );
 }
 
@@ -169,7 +272,3 @@ function temperatureBreach(shipment: Shipment, snapshot: NetworkSnapshot): boole
     return product ? shipment.temperatureC! > product.tempMaxC || shipment.temperatureC! < product.tempMinC : false;
   });
 }
-
-const styles = StyleSheet.create({
-  content: { padding: space.lg, gap: space.lg, paddingBottom: 44 },
-});
