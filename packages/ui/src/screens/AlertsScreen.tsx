@@ -12,11 +12,11 @@ interface Props {
 }
 
 export function AlertsScreen({ snapshot, busyId, onAck }: Props) {
-  const [filter, setFilter] = useState<'active' | 'all'>('active');
+  const [filter, setFilter] = useState<'active' | 'all' | 'critical'>('active');
   const incidents = useMemo(
     () =>
       [...snapshot.incidents]
-        .filter((i) => (filter === 'active' ? !['resolved', 'closed_unverified'].includes(i.status) : true))
+        .filter((i) => (filter==='critical'?i.severity==='critical'&&!['resolved','closed_unverified'].includes(i.status):filter === 'active' ? !['resolved', 'closed_unverified'].includes(i.status) : true))
         .sort(
           (a, b) => severityRank(a.severity) - severityRank(b.severity) || b.detectedAt.localeCompare(a.detectedAt),
         ),
@@ -32,7 +32,7 @@ export function AlertsScreen({ snapshot, busyId, onAck }: Props) {
       <Row style={{ gap: 6 }}>
         <Pill label="Active" active={filter === 'active'} onPress={() => setFilter('active')} />
         <Pill label="All" active={filter === 'all'} onPress={() => setFilter('all')} />
-        <Badge label={`${snapshot.incidents.filter((i) => i.severity === 'critical').length} critical`} tone="red" />
+        <Pill label="Critical" active={filter==='critical'} onPress={()=>setFilter('critical')}/>
       </Row>
 
       <View style={{ gap: space.sm }}>
@@ -59,7 +59,7 @@ export function AlertsScreen({ snapshot, busyId, onAck }: Props) {
               <Row style={{ gap: space.md, flexWrap: 'wrap' }}>
                 <T variant="small">detected {clockTime(incident.detectedAt)}</T>
 
-                <T variant="small">{incident.affectedRequirementIds.length} requirements</T>
+                <T variant="small">{incident.affectedRequirementIds.join(' · ')||'No impacted demand'}</T>
                 {incident.shipmentId ? <T variant="small">shipment {incident.shipmentId.slice(-8)}</T> : null}
               </Row>
               <Row style={{ gap: space.sm, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -79,7 +79,7 @@ export function AlertsScreen({ snapshot, busyId, onAck }: Props) {
                     Awaiting evidence
                   </T>
                 ) : null}
-                {!closed ? (
+                {!closed && incident.status!=='investigating' ? (
                   <View style={{ marginLeft: 'auto' }}>
                     <Button
                       label={busyId === incident.id ? 'Acknowledging…' : 'Acknowledge'}

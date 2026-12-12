@@ -236,10 +236,9 @@ export function OverviewScreen({ snapshot: s, busy, onReplan, onOpenPlan, onOpen
                   .slice(0, 4)
                   .map((x) => {
                     const destination = s.locations.find((l) => l.id === x.destinationLocationId);
-                    const tempStatus = x.temperatureC == null ? 'unknown' : 
-                                      x.temperatureC > 8 ? 'critical' :
-                                      x.temperatureC > 4 ? 'warning' : 'normal';
-                    
+                    const cargo=s.products.filter(p=>x.cargo.some(c=>c.productId===p.id));
+                    const min=Math.max(...cargo.map(p=>p.tempMinC)),max=Math.min(...cargo.map(p=>p.tempMaxC));
+                    const tempStatus=x.temperatureC==null||!cargo.length?'unknown':x.qualityHold||x.temperatureC>max||x.temperatureC<min?'critical':x.temperatureC>=max-1?'warning':'normal';
                     return (
                       <View 
                         key={x.id} 
@@ -272,7 +271,7 @@ export function OverviewScreen({ snapshot: s, busy, onReplan, onOpenPlan, onOpen
                             {x.temperatureC == null ? '—' : `${x.temperatureC}°C`}
                           </MetricValue>
                           {x.temperatureC != null && (
-                            <Caption style={{ color: colors.textMuted }}>Target: 2-8°C</Caption>
+                            <Caption style={{ color: colors.textMuted }}>{cargo.length?min+'–'+max+'°C':'Band unavailable'}</Caption>
                           )}
                         </View>
                       </View>

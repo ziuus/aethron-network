@@ -139,7 +139,7 @@ function ShipmentCard({ shipment, snapshot, wide }: { shipment: Shipment; snapsh
       variant="elevated"
       padding="lg"
       style={{
-        width: wide ? 'calc(50% - 8px)' : '100%',
+        width: wide && snapshot.shipments.length>1 ? '49%' : '100%',
         gap: spacing.md,
         borderLeftWidth: 3,
         borderLeftColor: breach ? colors.error :
@@ -152,7 +152,7 @@ function ShipmentCard({ shipment, snapshot, wide }: { shipment: Shipment; snapsh
         <View style={{ flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' }}>
           <StatusBadge status={shipment.status} size="sm" />
           {shipment.qualityHold && <Badge variant="warning" size="sm">Quality Hold</Badge>}
-          {shipment.reefer && !breach && shipment.temperatureC != null && <Badge variant="success" size="sm">In Range</Badge>}
+          {shipment.reefer && !shipment.qualityHold && !breach && shipment.temperatureC != null && <Badge variant="success" size="sm">In Range</Badge>}
           {breach && <Badge variant="error" size="sm" dot>Excursion</Badge>}
         </View>
         <Caption style={{ color: colors.textMuted }}>{shipment.vehicleId}</Caption>
@@ -220,6 +220,13 @@ function ShipmentCard({ shipment, snapshot, wide }: { shipment: Shipment; snapsh
         </View>
       </View>
 
+      {!!snapshot.readings?.[shipment.id]?.length && <View style={{gap:6}}>
+        <Caption>Recent readings · °C</Caption>
+        <View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>{snapshot.readings[shipment.id].slice(-6).map((r,i)=><View key={i} style={{gap:4}}>
+          <Body style={{color:temperatureBreach({...shipment,temperatureC:r.tempC},snapshot)?colors.error:colors.text}}>{r.tempC}°</Body>
+          <Caption>{r.observedAt.slice(11,16)} UTC</Caption>
+        </View>)}</View>
+      </View>}
       {/* GPS Position */}
       {shipment.position && (
         <View style={{ paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.borderSoft }}>

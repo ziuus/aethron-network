@@ -1,4 +1,5 @@
 import {lazy,Suspense} from 'react';
+const Graph=lazy(()=>import('./Graph'));
 const Analysis=lazy(()=>import('./Analysis'));
 import {useState,useEffect,useRef} from 'react';
 import type {NetworkSnapshot} from '@sc/contracts';
@@ -13,14 +14,16 @@ const [dark,theme]=useState(document.documentElement.dataset.mode==='dark');
 useEffect(()=>{const obs=new MutationObserver(()=>theme(document.documentElement.dataset.mode==='dark'));obs.observe(document.documentElement,{attributes:true,attributeFilter:['data-mode']});return()=>obs.disconnect()},[]);
 const sh=s.shipments.find(x=>x.id===selected)??s.shipments.find(x=>[x.destinationLocationId,x.originLocationId].includes(selected))??s.shipments[0];
 const candidates=s.plans.filter(p=>p.snapshotVersion===s.version).sort((a,b)=>Number(!!b.recommended)-Number(!!a.recommended));
-const plan=candidates.find(p=>p.id===pid)??candidates.find(p=>p.actions.some(a=>a.kind==='reallocate'&&a.fromLocationId===selected))??candidates[0];
+const plan=candidates.find(p=>p.id===pid)??(rid?candidates.find(p=>p.expectedService.some(e=>e.requirementId===rid)):candidates.find(p=>p.actions.some(a=>a.kind==='reallocate'&&a.fromLocationId===selected))??candidates[0]);
 const req=s.requirements.find(r=>r.id===rid)??s.requirements.find(r=>r.id===plan?.expectedService[0]?.requirementId)??s.requirements[0];
 function focus(id:string){select(id);choose('');demand('')}
 const entities=[...s.shipments.map(x=>({id:x.id,label:x.vehicleId+' · '+x.id})),...s.locations.map(l=>({id:l.id,label:l.name}))].filter(x=>(x.label+x.id).toLowerCase().includes(q.toLowerCase()));
 return <div className="studio" ref={root}><div className="tools" style={{justifyContent:'space-between',marginBottom:14}}><h2 style={{margin:0}}>Explore</h2><div className="tools"><small>Simulation · {utc(s.now)} UTC · v{s.version}</small><button onClick={()=>pause(paused?undefined:snapshot)}>{paused?'Resume':'Pause updates'}</button>{document.fullscreenEnabled&&<button onClick={()=>document.fullscreenElement?document.exitFullscreen():root.current?.requestFullscreen()}>Full screen</button>}</div></div>
-<div className="tools">{['Network','Temperature','Flow','Compare','Stock','Timeline'].map(t=><button key={t} aria-pressed={panel===t} onClick={()=>view(t)}>{t}</button>)}</div>
+<div className="tools">{['Network','Temperature','Incidents','Graph','Flow','Compare','Stock','Timeline'].map(t=><button key={t} aria-pressed={panel===t} onClick={()=>view(t)}>{t}</button>)}</div>
 <div className="split"><section className="surface">
-{panel!=='Network'&&req&&<Suspense fallback={<p>Loading analysis…</p>}><Analysis {...{s,sh,req,plan,panel,dark,focus}} pick={choose}/></Suspense>}
+{panel==='Incidents'&&<><h3>Incident queue</h3>{!s.incidents.length&&<p>No recorded incidents</p>}{s.incidents.map(x=><div key={x.id} style={{padding:'14px 0',borderBottom:'1px solid var(--borderSoft)'}}><strong>{x.severity} · {x.kind.replaceAll('_',' ')}</strong><p>{x.summary}</p><small>{utc(x.detectedAt)} UTC · {Math.max(0,Math.floor((Date.parse(s.now)-Date.parse(x.detectedAt))/60000))} min · {x.status}</small><div className="tools">{x.shipmentId&&<button onClick={()=>{focus(x.shipmentId!);view('Network')}}>{x.shipmentId} ↗</button>}{x.affectedRequirementIds.map(id=><button key={id} onClick={()=>{demand(id);choose(candidates.find(p=>p.incidentId===x.id&&p.expectedService.some(e=>e.requirementId===id))?.id??'');view('Compare')}}>{id} →</button>)}</div></div>)}</>}
+{panel==='Graph'&&req&&<Suspense fallback={<p>Loading graph…</p>}><Graph {...{s,req,plan}}/></Suspense>}
+{!['Network','Graph','Incidents'].includes(panel)&&req&&<Suspense fallback={<p>Loading analysis…</p>}><Analysis {...{s,sh,req,plan,panel,dark,focus}} pick={id=>{choose(id);view('Graph')}}/></Suspense>}
 {panel==='Network'&&<Geo s={s} sh={sh} plan={plan} selected={selected} select={focus} dark={dark}/>}
 </section><aside className="surface">
 <h3>{sh?.vehicleId??'Facilities'} · {sh?.qualityHold?'Quality hold':sh?.status.replaceAll('_',' ')}</h3>
