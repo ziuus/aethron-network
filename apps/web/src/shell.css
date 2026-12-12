@@ -1,7 +1,12 @@
 :root {
   color-scheme: light;
-  background: #F8FAFC;
-  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background: #f8fafc;
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
 }
 
 * {
@@ -14,7 +19,7 @@ body,
   margin: 0;
   min-height: 100%;
   height: 100%;
-  background: #F8FAFC;
+  background: #f8fafc;
   color: #edf3f8;
 }
 
@@ -57,63 +62,369 @@ body,
   cursor: pointer;
 }
 
-:root{
- --bg:#f7f7f5;--panel:#fff;--raised:#fff;--panelAlt:#f1f1ee;--text:#21211f;--muted:#6a6965;
- --border:#dfdfda;--borderSoft:#e9e9e5;--accent:#b84610;--orange50:#fff0e6;
- --success:#247154;--danger:#b33e35;--warning:#956016;
- --positive-bg:#e9f5ee;--negative-bg:#fcefeb;--warning-bg:#fcf2de;
- --textMuted:var(--muted);--textFaint:var(--muted);--faint:var(--muted);--slate100:var(--panelAlt)
+:root {
+  --bg: #f7f7f5;
+  --panel: #fff;
+  --raised: #fff;
+  --panelAlt: #f1f1ee;
+  --text: #21211f;
+  --muted: #6a6965;
+  --border: #dfdfda;
+  --borderSoft: #e9e9e5;
+  --accent: #b84610;
+  --orange50: #fff0e6;
+  --success: #247154;
+  --danger: #b33e35;
+  --warning: #956016;
+  --positive-bg: #e9f5ee;
+  --negative-bg: #fcefeb;
+  --warning-bg: #fcf2de;
+  --textMuted: var(--muted);
+  --textFaint: var(--muted);
+  --faint: var(--muted);
+  --slate100: var(--panelAlt);
 }
-:root[data-mode=dark]{
- color-scheme:dark;--bg:#111110;--panel:#1b1b1a;--raised:#20201f;--panelAlt:#262624;--text:#f3f2ee;--muted:#aaa9a3;
- --border:#3b3b38;--borderSoft:#2c2c29;--accent:#ffa36a;--orange50:#39271c;
- --success:#82cba9;--danger:#ff998a;--warning:#eac07a;--positive-bg:#20342b;--negative-bg:#392321;--warning-bg:#372f20
+:root[data-mode='dark'] {
+  color-scheme: dark;
+  --bg: #111110;
+  --panel: #1b1b1a;
+  --raised: #20201f;
+  --panelAlt: #262624;
+  --text: #f3f2ee;
+  --muted: #aaa9a3;
+  --border: #3b3b38;
+  --borderSoft: #2c2c29;
+  --accent: #ffa36a;
+  --orange50: #39271c;
+  --success: #82cba9;
+  --danger: #ff998a;
+  --warning: #eac07a;
+  --positive-bg: #20342b;
+  --negative-bg: #392321;
+  --warning-bg: #372f20;
 }
-body,#root{background:var(--bg);color:var(--text)}
-button,input,select,dialog{font:inherit;color:inherit}
-:focus-visible{outline:3px solid #fb923c;outline-offset:2px}
-.controls,.studio,.palette{color:var(--text);font:13px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
-.controls,.tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.controls button,.studio :is(button,input,select):not(.maplibregl-ctrl button),.palette :is(button,input){background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:8px 11px;min-height:34px;max-width:100%}
-button{cursor:pointer}
-.studio button:hover,.controls button:hover,.palette button:hover{background-color:var(--panelAlt)}
-.studio button[aria-pressed=true]{color:var(--accent);background:var(--orange50);border-color:transparent}
-.palette{background:var(--panel);border:1px solid var(--border);border-radius:16px;width:min(400px,88vw);box-shadow:0 18px 80px #0003}
-.palette::backdrop{background:#13192070;backdrop-filter:blur(4px)}
-.palette button,.palette input{display:block;width:100%;text-align:left;margin:5px 0}
-.studio{height:100%;overflow:auto;padding:20px clamp(12px,3vw,42px);background:var(--bg)}
-.studio h2,.studio h3,.studio p{margin:0 0 12px}
-.studio h2{font-size:24px;letter-spacing:-.8px}
-.studio h3{font-size:15px}
-.studio small{color:var(--muted);font-size:12px}
-.studio .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(245px,24%);gap:14px;margin-top:14px}
-.studio .surface{padding:18px;background:var(--panel);border:1px solid var(--borderSoft);border-radius:14px;min-width:0;overflow:auto}
-.studio .item{display:block;text-align:left;width:100%;margin:6px 0}
-.studio table{border-collapse:collapse;white-space:nowrap;width:100%;text-align:left}
-.studio td,.studio th{padding:12px;border-bottom:1px solid var(--borderSoft)}
-.studio .geo{position:relative;height:clamp(370px,60vh,780px);overflow:hidden;border-radius:10px;background:var(--panelAlt);margin-top:12px}
-.geo .base{position:absolute;inset:0}
-.geo .pin{position:absolute;transform:translate(-50%,-50%);z-index:1;white-space:nowrap;box-shadow:0 3px 8px #0001;font-weight:600}
-.geo .pin i{display:inline-block;width:9px;height:9px;background:var(--accent);border-radius:2px;margin-right:5px}
-.geo .pin.truck{background:#c7501a;color:#fff}
-.geo .pin.hold{background:#ad463b;color:#fff}
-.geo .pin.truck i{background:white;border-radius:50%}
-.geo svg.network{width:100%;height:100%;position:absolute;inset:0;pointer-events:none}
-@media(max-width:850px){.studio .split{grid-template-columns:100%}.controls button{padding:6px}.studio{padding:12px}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+body,
+#root {
+  background: var(--bg);
+  color: var(--text);
+}
+button,
+input,
+select,
+dialog {
+  font: inherit;
+  color: inherit;
+}
+:focus-visible {
+  outline: 3px solid #fb923c;
+  outline-offset: 2px;
+}
+.controls,
+.studio,
+.palette {
+  color: var(--text);
+  font:
+    13px/1.45 system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.controls,
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.controls button,
+.studio :is(button, input, select):not(:where(.maplibregl-ctrl button)),
+.palette :is(button, input) {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 11px;
+  min-height: 34px;
+  max-width: 100%;
+}
+button {
+  cursor: pointer;
+}
+.studio button:hover,
+.controls button:hover,
+.palette button:hover {
+  background-color: var(--panelAlt);
+}
+.studio button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--orange50);
+  border-color: transparent;
+}
+.palette {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  width: min(400px, 88vw);
+  box-shadow: 0 18px 80px #0003;
+}
+.palette::backdrop {
+  background: #13192070;
+  backdrop-filter: blur(4px);
+}
+.palette button,
+.palette input {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 5px 0;
+}
+.studio {
+  height: 100%;
+  overflow: auto;
+  padding: 20px clamp(12px, 3vw, 42px);
+  background: var(--bg);
+}
+.studio h2,
+.studio h3,
+.studio p {
+  margin: 0 0 12px;
+}
+.studio h2 {
+  font-size: 24px;
+  letter-spacing: -0.8px;
+}
+.studio h3 {
+  font-size: 15px;
+}
+.studio small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.studio .split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(245px, 24%);
+  gap: 14px;
+  margin-top: 14px;
+}
+.studio .surface {
+  padding: 18px;
+  background: var(--panel);
+  border: 1px solid var(--borderSoft);
+  border-radius: 14px;
+  min-width: 0;
+  overflow: auto;
+}
+.studio .item {
+  display: block;
+  text-align: left;
+  width: 100%;
+  margin: 6px 0;
+}
+.studio table {
+  border-collapse: collapse;
+  white-space: nowrap;
+  width: 100%;
+  text-align: left;
+}
+.studio td,
+.studio th {
+  padding: 12px;
+  border-bottom: 1px solid var(--borderSoft);
+}
+.studio .geo {
+  position: relative;
+  height: clamp(370px, 60vh, 780px);
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--panelAlt);
+  margin-top: 12px;
+}
+.geo .base {
+  position: absolute;
+  inset: 0;
+}
+.geo .pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+  white-space: nowrap;
+  box-shadow: 0 3px 8px #0001;
+  font-weight: 600;
+}
+.geo .pin i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  background: var(--accent);
+  border-radius: 2px;
+  margin-right: 5px;
+}
+.geo .pin.truck {
+  background: #c7501a;
+  color: #fff;
+}
+.geo .pin.hold {
+  background: #ad463b;
+  color: #fff;
+}
+.geo .pin.truck i {
+  background: white;
+  border-radius: 50%;
+}
+.geo svg.network {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+@media (max-width: 850px) {
+  .studio .split {
+    grid-template-columns: 100%;
+  }
+  .controls button {
+    padding: 6px;
+  }
+  .studio {
+    padding: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
 
-.studio .tools button,.controls button,.studio button.item,.palette button{border:1px solid transparent;color:var(--muted);background:transparent;font-weight:500}
-.studio .tools button:hover,.controls button:hover,.studio button.item:hover,.palette button:hover{color:var(--text);background:var(--panelAlt)}
-.studio .tools button[aria-pressed=true],.studio button.item[aria-pressed=true]{background:var(--orange50);color:var(--accent)}
-.studio .views{gap:18px;border-bottom:1px solid var(--border);flex-wrap:nowrap;overflow:auto;scrollbar-width:none}
-.studio .views button,.studio .views button[aria-pressed=true]{border-radius:0;padding:10px 1px;border:0;border-bottom:2px solid transparent;white-space:nowrap;background:transparent}
-.studio .views button[aria-pressed=true]{border-color:#ed722e;color:var(--text);font-weight:600}
-.studio .item{margin:2px 0}
-.studio aside select.item{margin-top:12px}
-.studio progress{accent-color:#dc6828}
-.studio .react-flow__controls-button{fill:var(--text);padding:4px!important;border-radius:4px!important}
-.studio .react-flow__minimap{background:var(--panel)}
-.studio .react-flow__minimap-mask{fill:var(--borderSoft);opacity:.6}
-.studio .geo button.pin{padding:4px 8px;font-size:11px;min-height:26px;border-color:var(--border)}
-.studio .geo .pin.truck{color:#fff;border-color:transparent}
-.studio .geo button.pin:hover{outline:2px solid var(--accent)}
+.studio .tools button,
+.controls button,
+.studio button.item,
+.palette button {
+  border: 1px solid transparent;
+  color: var(--muted);
+  background: transparent;
+  font-weight: 500;
+}
+.studio .tools button:hover,
+.controls button:hover,
+.studio button.item:hover,
+.palette button:hover {
+  color: var(--text);
+  background: var(--panelAlt);
+}
+.studio .tools button[aria-pressed='true'],
+.studio button.item[aria-pressed='true'] {
+  background: var(--orange50);
+  color: var(--accent);
+}
+.studio .views {
+  gap: 18px;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: nowrap;
+  overflow: auto;
+  scrollbar-width: none;
+}
+.studio .views button,
+.studio .views button[aria-pressed='true'] {
+  border-radius: 0;
+  padding: 10px 1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+  background: transparent;
+}
+.studio .views button[aria-pressed='true'] {
+  border-color: #ed722e;
+  color: var(--text);
+  font-weight: 600;
+}
+.studio .item {
+  margin: 2px 0;
+}
+.studio aside select.item {
+  margin-top: 12px;
+}
+.studio progress {
+  accent-color: #dc6828;
+}
+.studio .react-flow__controls-button {
+  fill: var(--text);
+  padding: 4px !important;
+  border-radius: 4px !important;
+}
+.studio .react-flow__minimap {
+  background: var(--panel);
+}
+.studio .react-flow__minimap-mask {
+  fill: var(--borderSoft);
+  opacity: 0.6;
+}
+.studio .geo button.pin {
+  padding: 4px 8px;
+  font-size: 11px;
+  min-height: 26px;
+  border-color: var(--border);
+}
+.studio .geo .pin.truck {
+  color: #fff;
+  border-color: transparent;
+}
+.studio .geo button.pin:hover {
+  outline: 2px solid var(--accent);
+}
+
+.studio .surface {
+  box-shadow: 0 1px 2px #00000005;
+}
+.studio .tools button {
+  white-space: nowrap;
+}
+.studio .tools button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.studio .views button:hover {
+  background: transparent;
+}
+.studio h2 {
+  font-size: 29px;
+}
+.studio h3 {
+  font-size: 17px;
+  letter-spacing: -0.4px;
+}
+.studio summary {
+  cursor: pointer;
+}
+.studio .chart {
+  min-width: 0;
+}
+.studio .pin.truck::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 52px);
+  width: 9px;
+  height: 9px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: #ea6821;
+  border: 2px solid white;
+  box-shadow: 0 1px 5px #0004;
+}
+.studio .pin.truck.hold::after {
+  background: #b33e35;
+}
+@media (max-width: 540px) {
+  .studio .geo button.pin {
+    font-size: 10px;
+    padding: 4px;
+  }
+  .studio .geo button.pin i {
+    display: none;
+  }
+  .studio .surface {
+    padding: 13px;
+  }
+  .studio .views {
+    gap: 14px;
+  }
+}

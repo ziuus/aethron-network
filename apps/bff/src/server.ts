@@ -52,12 +52,13 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
     role: Role;
   }>();
 
-  let hits=0,misses=0;
-  const recent:{type:string;version:number;received:string}[]=[];
+  let hits = 0,
+    misses = 0;
+  const recent: { type: string; version: number; received: string }[] = [];
   const publish = (event: PushedEvent) => {
-    if(event.type!=='audit.appended'){
-      recent.unshift({type:event.type,version:event.version,received:new Date().toISOString()});
-      recent.length=Math.min(recent.length,12);
+    if (event.type !== 'audit.appended') {
+      recent.unshift({ type: event.type, version: event.version, received: new Date().toISOString() });
+      recent.length = Math.min(recent.length, 12);
     }
     version = event.type === 'command.completed' ? version : Math.max(version + 1, event.version);
     for (const client of sockets) {
@@ -121,11 +122,21 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
     return result;
   });
 
-  app.get('/api/observations',async(request,reply)=>{
-    if(!requirePermission(request,reply,'read'))return;
-    if(!options.api.observations)return reply.code(503).send({error:'Metrics unavailable'});
-    const observation=await options.api.observations();
-    return {...observation,hits,misses,cache:cache.kind,cdc:events.kind,lag:events.lag,archive:events.kind==='debezium'&&!!process.env.MONGO_URL,clients:sockets.size,recent};
+  app.get('/api/observations', async (request, reply) => {
+    if (!requirePermission(request, reply, 'read')) return;
+    if (!options.api.observations) return reply.code(503).send({ error: 'Metrics unavailable' });
+    const observation = await options.api.observations();
+    return {
+      ...observation,
+      hits,
+      misses,
+      cache: cache.kind,
+      cdc: events.kind,
+      lag: events.lag,
+      archive: events.kind === 'debezium' && !!process.env.MONGO_URL,
+      clients: sockets.size,
+      recent,
+    };
   });
 
   app.get('/api/audit', async (request, reply) => {

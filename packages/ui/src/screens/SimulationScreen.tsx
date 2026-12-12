@@ -14,7 +14,7 @@ export function SimulationScreen({
   refresh: () => Promise<void>;
   snapshot: NetworkSnapshot;
 }) {
-  const [stage,setStage]=useState('initial');
+  const [stage, setStage] = useState('initial');
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [message, setMessage] = useState('');
@@ -74,32 +74,46 @@ export function SimulationScreen({
         <T variant="heading">Hospital A</T>
         <T variant="small">Separate simulation · 500 doses due by 14:00 UTC · 100 on hand</T>
         <Button label="Compare backup options" variant="quiet" disabled={busy} onPress={() => run('compound')} />
-        {results&&<Row style={{gap:8,flexWrap:'wrap'}}>{results.map(r=><Button key={r.stage} label={r.stage==='initial'?'Original plan':r.stage==='backup'?'Truck failure':'No reserve'} variant={stage===r.stage?'primary':'quiet'} compact onPress={()=>setStage(r.stage)}/>)}</Row>}
-        {results?.filter(r=>r.stage===stage).map((r) => (
-          <View key={r.stage} style={{ gap: 8 }}>
-            <Divider />
-            <T style={{ fontWeight: '600' }}>
-              {r.stage === 'initial'
-                ? 'Before dispatch'
-                : r.stage === 'backup'
-                  ? 'With emergency supply'
-                  : 'Without emergency supply'}
-            </T>
-            <T>
-              {r.verified} verified · {r.outstanding} outstanding
-            </T>
-            <Bar value={r.verified/Math.max(1,r.verified+r.outstanding)} tone="teal"/>
-            {r.transfers.map(([id, qty, at]) => (
-              <T key={id} variant="small">
-                {id} · {qty} doses · {at.slice(11, 16)} UTC
-              </T>
+        {results && (
+          <Row style={{ gap: 8, flexWrap: 'wrap' }}>
+            {results.map((r) => (
+              <Button
+                key={r.stage}
+                label={r.stage === 'initial' ? 'Original plan' : r.stage === 'backup' ? 'Truck failure' : 'No reserve'}
+                variant={stage === r.stage ? 'primary' : 'quiet'}
+                compact
+                onPress={() => setStage(r.stage)}
+              />
             ))}
-            <T variant="small">
-              {r.held ? 'Original shipment on hold' : 'Check cargo'} ·{' '}
-              {r.donorsProtected ? 'Donor demand covered' : 'Donor shortage'}
-            </T>
-          </View>
-        ))}
+          </Row>
+        )}
+        {results
+          ?.filter((r) => r.stage === stage)
+          .map((r) => (
+            <View key={r.stage} style={{ gap: 8 }}>
+              <Divider />
+              <T style={{ fontWeight: '600' }}>
+                {r.stage === 'initial'
+                  ? 'Before dispatch'
+                  : r.stage === 'backup'
+                    ? 'With emergency supply'
+                    : 'Without emergency supply'}
+              </T>
+              <T>
+                {r.verified} verified · {r.outstanding} outstanding
+              </T>
+              <Bar value={r.verified / Math.max(1, r.verified + r.outstanding)} tone="teal" />
+              {r.transfers.map(([id, qty, at]) => (
+                <T key={id} variant="small">
+                  {id} · {qty} doses · {at.slice(11, 16)} UTC
+                </T>
+              ))}
+              <T variant="small">
+                {r.held ? 'Original shipment on hold' : 'Check cargo'} ·{' '}
+                {r.donorsProtected ? 'Donor demand covered' : 'Donor shortage'}
+              </T>
+            </View>
+          ))}
       </Panel>
       <Button label="Recent activity" variant="quiet" disabled={busy} onPress={() => run('audit')} />
       {audit.map((entry, i) => (

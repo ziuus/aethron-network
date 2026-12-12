@@ -1,6 +1,6 @@
 /**
  * Premium Input Component
- * 
+ *
  * Text input with consistent styling and states
  */
 
@@ -60,7 +60,7 @@ export function Input({
   return (
     <View style={[{ gap: spacing.xs }, style]}>
       {label && <Label color={hasError ? colors.error : colors.textMuted}>{label}</Label>}
-      
+
       <View
         style={{
           flexDirection: 'row',
@@ -76,12 +76,8 @@ export function Input({
           boxShadow: isFocused && !hasError ? shadows.sm : undefined,
         }}
       >
-        {icon && (
-          <View style={{ width: 20, height: 20, marginTop: multiline ? 2 : 0 }}>
-            {icon}
-          </View>
-        )}
-        
+        {icon && <View style={{ width: 20, height: 20, marginTop: multiline ? 2 : 0 }}>{icon}</View>}
+
         <TextInput
           value={value}
           onChangeText={onChangeText}
@@ -108,19 +104,11 @@ export function Input({
             inputStyle,
           ]}
         />
-        
-        {iconRight && (
-          <View style={{ width: 20, height: 20, marginTop: multiline ? 2 : 0 }}>
-            {iconRight}
-          </View>
-        )}
+
+        {iconRight && <View style={{ width: 20, height: 20, marginTop: multiline ? 2 : 0 }}>{iconRight}</View>}
       </View>
 
-      {showHelper && (
-        <Small color={hasError ? colors.error : colors.textMuted}>
-          {error || helperText}
-        </Small>
-      )}
+      {showHelper && <Small color={hasError ? colors.error : colors.textMuted}>{error || helperText}</Small>}
     </View>
   );
 }
@@ -143,9 +131,7 @@ export function SearchInput({
       onChangeText={onChangeText}
       placeholder={placeholder}
       style={style}
-      icon={
-        <View style={{ width: 16, height: 16, backgroundColor: colors.slate400, borderRadius: 8 }} />
-      }
+      icon={<View style={{ width: 16, height: 16, backgroundColor: colors.slate400, borderRadius: 8 }} />}
     />
   );
 }

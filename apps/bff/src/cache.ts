@@ -39,13 +39,13 @@ interface RedisLike {
 
 /** Redis cache that degrades to an in-process cache when Redis is unavailable. */
 export class ResilientCache implements Cache {
-  get kind(){return this.healthy?'redis':'memory fallback'}
+  get kind() {
+    return this.healthy ? 'redis' : 'memory fallback';
+  }
   private readonly fallback = new MemoryCache();
   private healthy = true;
 
-  constructor(private readonly redis: RedisLike) {
-
-  }
+  constructor(private readonly redis: RedisLike) {}
 
   private async ensure(): Promise<boolean> {
     if (!this.healthy) return false;

@@ -41,11 +41,29 @@ export function InventoryScreen({ snapshot: s }: { snapshot: NetworkSnapshot }) 
                   </T>
                 </View>
               </Row>
-              <View style={{height:6,borderRadius:4,backgroundColor:colors.borderSoft,flexDirection:'row',overflow:'hidden'}}>
-                {[free,h.reserved,h.encumbered,Math.max(0,h.onHand-free-h.reserved-h.encumbered)].map((v,i)=><View key={i} style={{width:`${100*v/Math.max(1,h.onHand)}%`,backgroundColor:[colors.teal,colors.limeDim,colors.muted,colors.red][i]}}/>)}
+              <View
+                style={{
+                  height: 6,
+                  borderRadius: 4,
+                  backgroundColor: colors.borderSoft,
+                  flexDirection: 'row',
+                  overflow: 'hidden',
+                }}
+              >
+                {[free, h.reserved, h.encumbered, Math.max(0, h.onHand - free - h.reserved - h.encumbered)].map(
+                  (v, i) => (
+                    <View
+                      key={i}
+                      style={{
+                        width: `${(100 * v) / Math.max(1, h.onHand)}%`,
+                        backgroundColor: [colors.teal, colors.limeDim, colors.muted, colors.red][i],
+                      }}
+                    />
+                  ),
+                )}
               </View>
               <T variant="small">
-                {h.encumbered} committed · {Math.max(0,h.onHand-free-h.reserved-h.encumbered)} unavailable ·{' '}
+                {h.encumbered} committed · {Math.max(0, h.onHand - free - h.reserved - h.encumbered)} unavailable ·{' '}
                 {free ? (s.transferable?.[h.batchId + '@' + h.locationId] ?? '—') : 0} transferable
               </T>
             </View>

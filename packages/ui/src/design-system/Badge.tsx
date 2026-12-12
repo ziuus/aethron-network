@@ -1,6 +1,6 @@
 /**
  * Premium Badge Component
- * 
+ *
  * Small status indicators and labels
  */
 
@@ -20,13 +20,7 @@ interface BadgeProps {
   style?: ViewStyle;
 }
 
-export function Badge({
-  children,
-  variant = 'default',
-  size = 'md',
-  dot = false,
-  style,
-}: BadgeProps) {
+export function Badge({ children, variant = 'default', size = 'md', dot = false, style }: BadgeProps) {
   const sizeConfig = {
     sm: {
       paddingHorizontal: spacing.xs,
@@ -113,21 +107,13 @@ export function Badge({
           }}
         />
       )}
-      <BadgeText style={{ fontSize: config.fontSize, color: colorScheme.text }}>
-        {children}
-      </BadgeText>
+      <BadgeText style={{ fontSize: config.fontSize, color: colorScheme.text }}>{children}</BadgeText>
     </View>
   );
 }
 
 // Status-specific badge
-export function StatusBadge({
-  status,
-  size = 'md',
-}: {
-  status: string;
-  size?: BadgeSize;
-}) {
+export function StatusBadge({ status, size = 'md' }: { status: string; size?: BadgeSize }) {
   const getVariant = (status: string): BadgeVariant => {
     if (['verified', 'fulfilled', 'resolved', 'arrived'].includes(status)) return 'success';
     if (['rejected', 'failed', 'missed', 'critical'].includes(status)) return 'error';
@@ -137,7 +123,7 @@ export function StatusBadge({
   };
 
   const formatLabel = (status: string): string => {
-    return status.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+    return status.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
   };
 
   return (

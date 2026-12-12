@@ -1,0 +1,98 @@
+// Use the existing compatibility browser dependency against a local demo with a recorded cold scenario.
+import { chromium } from '../proofs/node_modules/playwright-core/index.mjs';
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+const folder = 'dist/visual-check';
+await mkdir(folder, { recursive: true });
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM ?? '/usr/bin/chromium',
+  args: ['--enable-unsafe-swiftshader', '--disable-dev-shm-usage'],
+});
+try {
+  const p = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  p.setDefaultTimeout(12000);
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  const click = async (name) => p.getByText(name, { exact: true }).filter({ visible: true }).first().click();
+  const capture = async (name) => {
+    await p.waitForTimeout(350);
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, name);
+    await p.screenshot({ path: folder + '/' + name + '.png' });
+    console.log(name);
+  };
+  await p.goto('http://127.0.0.1:' + (process.env.BFF_PORT ?? 4401), { waitUntil: 'networkidle' });
+  await capture('login');
+  await click('Supervisor');
+  await click('Open demo');
+  await p.getByText('Deliveries', { exact: true }).waitFor();
+  assert.equal(
+    await p.evaluate(() =>
+      performance.getEntriesByType('resource').some((r) => /maplibre-gl-|Analysis-|Graph-/.test(r.name)),
+    ),
+    false,
+  );
+  for (const theme of ['light', 'dark']) {
+    if (theme === 'dark') await p.getByLabel('Toggle theme').click();
+    await click('Overview');
+    await capture(theme + '-overview');
+    await click('Vaccine');
+    await p
+      .getByText(/R-VAX ·/)
+      .first()
+      .waitFor();
+    await click('Vaccine');
+    await p.keyboard.press('Control+k');
+    await p.getByPlaceholder('Go to…').fill('explore');
+    await p.keyboard.press('Enter');
+    await p.locator('.geo').waitFor();
+    await p
+      .getByText(/^(Perspective|Retry tiles)$/)
+      .first()
+      .waitFor({ timeout: 23000 });
+    await p.waitForTimeout(1800);
+    await capture(theme + '-network');
+    if (await p.getByText('Offline', { exact: true }).isVisible()) {
+      await click('Offline');
+      await p.getByText(/Offline schematic/).waitFor();
+    }
+    await click('Replay GPS');
+    await p.getByText('Pause', { exact: true }).waitFor();
+    await click('Latest');
+    await click('Central Hub');
+    await p.getByText(/kg capacity/).waitFor();
+    await click('Pause updates');
+    await click('Resume');
+    for (const tab of ['Temperature', 'Incidents', 'Graph', 'Flow', 'Compare', 'Stock', 'Timeline']) {
+      await click(tab);
+      if (['Temperature', 'Stock', 'Flow'].includes(tab)) await p.locator('section canvas').first().waitFor();
+      if (tab === 'Graph') await p.locator('.react-flow__node').first().waitFor();
+      await capture(theme + '-' + tab);
+    }
+    await p.setViewportSize({ width: 390, height: 844 });
+    await capture(theme + '-compact');
+    await click('Overview');
+    await capture(theme + '-phone');
+    await p.setViewportSize({ width: 1440, height: 900 });
+  }
+  for (const name of [
+    'Shipments',
+    'Inventory',
+    'Recovery',
+    'Alerts',
+    'Demo',
+    'Compare backup options',
+    'Truck failure',
+    'No reserve',
+  ]) {
+    await click(name);
+    await capture(name.replaceAll(' ', '-'));
+  }
+  await p.getByText(/400 verified · 100 outstanding/).waitFor();
+  await click('Assurance ↗');
+  await click('Planner');
+  await p.getByText(/ms last cycle/).waitFor();
+  await capture('services');
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+}

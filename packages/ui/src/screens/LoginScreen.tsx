@@ -1,6 +1,6 @@
 /**
  * Premium Login Screen — SupplyChain Sentinel
- * 
+ *
  * Orange-themed authentication with role selection
  */
 
@@ -24,9 +24,9 @@ export function LoginScreen({ onLogin, busy, error }: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState('dispatch');
-  
+
   const submit = () => (credentials ? onLogin(email.trim(), password) : onLogin(role + '@sc.local', role));
-  
+
   const roles = [
     { id: 'dispatch', label: 'Dispatcher', desc: 'Manage shipments and vehicle routing' },
     { id: 'super', label: 'Supervisor', desc: 'Override decisions and handle escalations' },
@@ -35,32 +35,32 @@ export function LoginScreen({ onLogin, busy, error }: Props) {
   ];
 
   return (
-    <View 
-      testID="signin" 
-      style={{ 
-        flex: 1, 
-        flexDirection: 'row', 
-        backgroundColor: colors.bg, 
-        padding: wide ? spacing.lg : 0 
+    <View
+      testID="signin"
+      style={{
+        flex: 1,
+        flexDirection: 'row',
+        backgroundColor: colors.bg,
+        padding: wide ? spacing.lg : 0,
       }}
     >
       {/* Login Form */}
       <ScrollView
-        contentContainerStyle={{ 
-          flexGrow: 1, 
-          alignItems: 'center', 
-          justifyContent: 'center', 
-          padding: wide ? spacing['4xl'] : spacing.xl 
+        contentContainerStyle={{
+          flexGrow: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: wide ? spacing['4xl'] : spacing.xl,
         }}
         style={{ flex: 1 }}
       >
         <View style={{ width: '100%', maxWidth: 420, gap: spacing.xl }}>
           {/* Logo and Brand */}
           <View style={{ gap: spacing.sm }}>
-            <View 
-              style={{ 
-                width: 44, 
-                height: 44, 
+            <View
+              style={{
+                width: 44,
+                height: 44,
                 backgroundColor: colors.orange500,
                 borderRadius: radius.lg,
                 boxShadow: shadows.orange,
@@ -77,13 +77,9 @@ export function LoginScreen({ onLogin, busy, error }: Props) {
 
           {/* Header */}
           <View style={{ gap: spacing.sm }}>
-            <H1 style={{ fontSize: 36, letterSpacing: -1.5 }}>
-              Control Room
-            </H1>
+            <H1 style={{ fontSize: 36, letterSpacing: -1.5 }}>Control Room</H1>
             <Body style={{ color: colors.textMuted, lineHeight: 24 }}>
-              {credentials 
-                ? 'Enter your credentials.' 
-                : 'Choose a demo role.'}
+              {credentials ? 'Enter your credentials.' : 'Choose a demo role.'}
             </Body>
           </View>
 
@@ -127,7 +123,6 @@ export function LoginScreen({ onLogin, busy, error }: Props) {
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                       <View style={{ flex: 1, gap: 4 }}>
                         <Body style={{ fontWeight: '600', fontSize: 16 }}>{label}</Body>
-                        
                       </View>
                       <View
                         style={{
@@ -149,18 +144,16 @@ export function LoginScreen({ onLogin, busy, error }: Props) {
           {/* Actions */}
           <View style={{ gap: spacing.lg }}>
             {error && (
-              <Card variant="flat" padding="md" style={{ backgroundColor: colors.errorBg, borderLeftWidth: 3, borderLeftColor: colors.error }}>
+              <Card
+                variant="flat"
+                padding="md"
+                style={{ backgroundColor: colors.errorBg, borderLeftWidth: 3, borderLeftColor: colors.error }}
+              >
                 <Small style={{ color: colors.error }}>{error}</Small>
               </Card>
             )}
-            
-            <Button
-              onPress={submit}
-              disabled={busy}
-              loading={busy}
-              fullWidth
-              size="lg"
-            >
+
+            <Button onPress={submit} disabled={busy} loading={busy} fullWidth size="lg">
               {busy ? 'Authenticating...' : credentials ? 'Sign In' : 'Open demo'}
             </Button>
 
@@ -174,18 +167,17 @@ export function LoginScreen({ onLogin, busy, error }: Props) {
               </Small>
             </Pressable>
           </View>
-
         </View>
       </ScrollView>
 
       {/* Hero Image - Desktop Only */}
       {wide && (
         <View style={{ width: '50%', padding: spacing.lg }}>
-          <Card 
-            variant="elevated" 
-            padding="xs" 
-            style={{ 
-              height: '100%', 
+          <Card
+            variant="elevated"
+            padding="xs"
+            style={{
+              height: '100%',
               overflow: 'hidden',
               backgroundColor: colors.slate900,
             }}
@@ -193,9 +185,9 @@ export function LoginScreen({ onLogin, busy, error }: Props) {
             <Image
               resizeMode="cover"
               source={{ uri: '/transit.webp' }}
-              style={{ 
-                width: '100%', 
-                height: '100%', 
+              style={{
+                width: '100%',
+                height: '100%',
                 borderRadius: radius.md,
                 opacity: 0.9,
               }}

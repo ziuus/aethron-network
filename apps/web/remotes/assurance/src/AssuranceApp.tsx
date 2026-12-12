@@ -1,8 +1,19 @@
-import {Topology} from './Topology';
+import { Topology } from './Topology';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import type { NetworkSnapshot } from '@sc/contracts';
-import { LegacyBadge as Badge, LegacyButton as Button, Metric, Panel, PlansScreen, Row, T, colors, createHttpClient, space } from '@sc/ui';
+import {
+  LegacyBadge as Badge,
+  LegacyButton as Button,
+  Metric,
+  Panel,
+  PlansScreen,
+  Row,
+  T,
+  colors,
+  createHttpClient,
+  space,
+} from '@sc/ui';
 import type { PlanAction } from '@sc/ui';
 
 interface Session {
@@ -96,7 +107,7 @@ export function AssuranceApp({ apiBase }: { apiBase: string }) {
     );
   }
 
-  const plans = snapshot?.plans.filter(p=>p.snapshotVersion===snapshot.version) ?? [];
+  const plans = snapshot?.plans.filter((p) => p.snapshotVersion === snapshot.version) ?? [];
   const validated = plans.filter((p) => p.validation);
   const passRate = validated.length ? validated.filter((p) => p.validation?.passed).length / validated.length : 1;
   const gateFailures = plans.reduce((sum, p) => sum + (p.validation?.gates.filter((g) => !g.passed).length ?? 0), 0);
@@ -121,7 +132,7 @@ export function AssuranceApp({ apiBase }: { apiBase: string }) {
         </Row>
       </View>
       <ScrollView contentContainerStyle={styles.content}>
-        <Topology base={apiBase} token={session.token}/>
+        <Topology base={apiBase} token={session.token} />
         <View style={styles.metrics}>
           <Metric
             label="Validator pass rate"

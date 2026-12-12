@@ -1,6 +1,6 @@
 /**
  * Premium Card Component
- * 
+ *
  * Elevated surface for content grouping
  */
 
@@ -13,16 +13,10 @@ interface CardProps {
   variant?: 'default' | 'flat' | 'bordered' | 'elevated';
   padding?: keyof typeof spacing;
   onPress?: () => void;
-  style?: import("react-native").StyleProp<ViewStyle>;
+  style?: import('react-native').StyleProp<ViewStyle>;
 }
 
-export function Card({
-  children,
-  variant = 'default',
-  padding = 'lg',
-  onPress,
-  style,
-}: CardProps) {
+export function Card({ children, variant = 'default', padding = 'lg', onPress, style }: CardProps) {
   const variantStyles: Record<string, ViewStyle> = {
     default: {
       backgroundColor: colors.panel,
@@ -42,7 +36,8 @@ export function Card({
     elevated: {
       backgroundColor: colors.panel,
       borderWidth: 1,
-      borderColor: colors.borderSoft,boxShadow: shadows.sm,
+      borderColor: colors.borderSoft,
+      boxShadow: shadows.sm,
     },
   };
 
@@ -81,7 +76,7 @@ export function MetricCard({
 }: {
   children: React.ReactNode;
   highlight?: boolean;
-  style?: import("react-native").StyleProp<ViewStyle>;
+  style?: import('react-native').StyleProp<ViewStyle>;
 }) {
   return (
     <Card
@@ -106,7 +101,7 @@ export function StatusCard({
 }: {
   children: React.ReactNode;
   status: 'success' | 'warning' | 'error' | 'info';
-  style?: import("react-native").StyleProp<ViewStyle>;
+  style?: import('react-native').StyleProp<ViewStyle>;
 }) {
   const statusColors = {
     success: colors.success,
@@ -116,7 +111,7 @@ export function StatusCard({
   };
 
   const statusColor = statusColors[status];
-  
+
   return (
     <Card
       variant="default"
@@ -125,7 +120,7 @@ export function StatusCard({
         {
           borderLeftWidth: 4,
           borderLeftColor: statusColor,
-          backgroundColor: colors.panelAlt
+          backgroundColor: colors.panelAlt,
         },
         style,
       ]}

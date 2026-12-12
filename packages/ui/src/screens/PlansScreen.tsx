@@ -287,7 +287,7 @@ function ActionRow({
 function gateAvailability(plan: RecoveryPlan) {
   const validationPassed = plan.validation?.passed === true && !plan.actions.some((a) => a.kind === 'acquire');
   const reserved = plan.reservation?.status === 'reserved';
-  const authorized = plan.authorization?.decision === 'authorized' || plan.authorization?.decision === 'conditional';
+  const authorized = plan.authorization?.decision === 'authorized';
   return {
     validate: plan.status === 'proposed' || plan.status === 'rejected',
     reserve: validationPassed && !reserved,

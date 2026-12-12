@@ -57,10 +57,7 @@ export function Badge({ label, tone, subtle }: { label: string; tone?: keyof typ
   const color = colors[tone ?? statusTone(label.toLowerCase())];
   return (
     <View
-      style={[
-        styles.badge,
-        { borderColor:'transparent', backgroundColor: subtle?'transparent':colors.panelAlt },
-      ]}
+      style={[styles.badge, { borderColor: 'transparent', backgroundColor: subtle ? 'transparent' : colors.panelAlt }]}
     >
       <View style={[styles.dot, { backgroundColor: color }]} />
       <Text style={[styles.badgeText, { color: subtle ? colors.muted : color }]}>{label.replace(/_/g, ' ')}</Text>

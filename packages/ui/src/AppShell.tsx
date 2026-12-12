@@ -1,4 +1,4 @@
-import {NetworkScreen} from './screens/NetworkScreen';
+import { NetworkScreen } from './screens/NetworkScreen';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { LoginResponse, NetworkSnapshot, RecoveryPlan } from '@sc/contracts';
@@ -34,7 +34,15 @@ function storage(): StorageLike | undefined {
   return (globalThis as unknown as { localStorage?: StorageLike }).localStorage;
 }
 
-export function AppShell({ apiBase,studio,tools }: { apiBase: string;studio?:(s:NetworkSnapshot,open:(id:string)=>void)=>React.ReactNode;tools?:(tabs:{label:string;open:()=>void}[])=>React.ReactNode }) {
+export function AppShell({
+  apiBase,
+  studio,
+  tools,
+}: {
+  apiBase: string;
+  studio?: (s: NetworkSnapshot, open: (id: string) => void) => React.ReactNode;
+  tools?: (tabs: { label: string; open: () => void }[]) => React.ReactNode;
+}) {
   const { width } = useWindowDimensions();
   const compact = width < 1240;
   const [session, setSession] = useState<Session | undefined>(() => {
@@ -206,7 +214,7 @@ export function AppShell({ apiBase,studio,tools }: { apiBase: string;studio?:(s:
     { key: 'plans', label: 'Recovery' },
     { key: 'alerts', label: 'Alerts' },
   ];
-  if(studio||Platform.OS!=='web') tabs.splice(3,0,{key:'studio',label:'Explore'});
+  if (studio || Platform.OS !== 'web') tabs.splice(3, 0, { key: 'studio', label: 'Explore' });
   if (session.user.permissions.includes('simulator:run')) tabs.push({ key: 'simulation', label: 'Demo' });
   const navigation = (
     <Row style={{ gap: compact ? 3 : 6 }}>
@@ -249,7 +257,7 @@ export function AppShell({ apiBase,studio,tools }: { apiBase: string;studio?:(s:
             accessibilityLabel={connected ? 'Connected' : 'Polling'}
             style={{ width: 7, height: 7, borderRadius: 5, backgroundColor: connected ? colors.teal : colors.amber }}
           />
-          {tools?.(tabs.map(t=>({label:t.label,open:()=>setTab(t.key)})))}
+          {tools?.(tabs.map((t) => ({ label: t.label, open: () => setTab(t.key) })))}
           {!compact && <T variant="small">{session.user.role}</T>}
           <Button label="Sign out" variant="quiet" compact onPress={logout} />
         </Row>
@@ -267,7 +275,22 @@ export function AppShell({ apiBase,studio,tools }: { apiBase: string;studio?:(s:
             <T variant="label">Synchronising ledger</T>
             <T variant="small">Loading…</T>
           </View>
-        ) : tab==='studio' ? (studio ? studio(snapshot,id=>{setFocusPlanId(id);setTab('plans')}) : <NetworkScreen s={snapshot} open={id=>{setFocusPlanId(id);setTab('plans')}}/>) : tab === 'overview' ? (
+        ) : tab === 'studio' ? (
+          studio ? (
+            studio(snapshot, (id) => {
+              setFocusPlanId(id);
+              setTab('plans');
+            })
+          ) : (
+            <NetworkScreen
+              s={snapshot}
+              open={(id) => {
+                setFocusPlanId(id);
+                setTab('plans');
+              }}
+            />
+          )
+        ) : tab === 'overview' ? (
           <OverviewScreen
             snapshot={snapshot}
             busy={cycleBusy}

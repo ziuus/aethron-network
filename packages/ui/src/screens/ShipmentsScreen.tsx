@@ -1,6 +1,6 @@
 /**
  * Premium Shipments Screen — Cold-Chain Tracking & Fleet Management
- * 
+ *
  * Real-time shipment tracking with temperature monitoring
  */
 
@@ -17,7 +17,7 @@ export function ShipmentsScreen({ snapshot }: { snapshot: NetworkSnapshot }) {
   const { width } = useWindowDimensions();
   const wide = width > 900;
   const [filter, setFilter] = useState<'active' | 'all' | 'exception'>('active');
-  
+
   const shipments = useMemo(
     () =>
       snapshot.shipments.filter((s) => {
@@ -28,10 +28,10 @@ export function ShipmentsScreen({ snapshot }: { snapshot: NetworkSnapshot }) {
     [snapshot, filter],
   );
 
-  const activeCount = snapshot.shipments.filter(s => ['in_transit', 'loading'].includes(s.status)).length;
-  const breachCount = snapshot.shipments.filter(s => temperatureBreach(s, snapshot)).length;
-  const delayedCount = snapshot.shipments.filter(s => s.status === 'delayed').length;
-  const onHoldCount = snapshot.shipments.filter(s => s.qualityHold).length;
+  const activeCount = snapshot.shipments.filter((s) => ['in_transit', 'loading'].includes(s.status)).length;
+  const breachCount = snapshot.shipments.filter((s) => temperatureBreach(s, snapshot)).length;
+  const delayedCount = snapshot.shipments.filter((s) => s.status === 'delayed').length;
+  const onHoldCount = snapshot.shipments.filter((s) => s.qualityHold).length;
 
   return (
     <ScrollView
@@ -39,7 +39,8 @@ export function ShipmentsScreen({ snapshot }: { snapshot: NetworkSnapshot }) {
         gap: spacing['2xl'],
         padding: wide ? spacing['3xl'] : spacing.xl,
         paddingBottom: spacing['5xl'],
-        width:'100%',maxWidth: 1200,
+        width: '100%',
+        maxWidth: 1200,
         alignSelf: 'center',
         backgroundColor: colors.bg,
       }}
@@ -47,9 +48,7 @@ export function ShipmentsScreen({ snapshot }: { snapshot: NetworkSnapshot }) {
       {/* Header */}
       <View style={{ gap: spacing.sm }}>
         <H1 style={{ fontSize: wide ? 36 : 28 }}>Shipments</H1>
-        <Body style={{ color: colors.textMuted }}>
-          Simulation · {clockTime(snapshot.now)}
-        </Body>
+        <Body style={{ color: colors.textMuted }}>Simulation · {clockTime(snapshot.now)}</Body>
       </View>
 
       {/* Metrics */}
@@ -81,11 +80,25 @@ export function ShipmentsScreen({ snapshot }: { snapshot: NetworkSnapshot }) {
 
       {/* Filters */}
       <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
-        {([
-          { id: 'active', label: 'Active Shipments', count: snapshot.shipments.filter(s=>['planned','loading','in_transit','delayed'].includes(s.status)).length },
-          { id: 'exception', label: 'Exceptions Only', count: snapshot.shipments.filter(s=>s.qualityHold || s.status==='delayed'||temperatureBreach(s,snapshot)).length },
-          { id: 'all', label: 'All Shipments', count: snapshot.shipments.length },
-        ] as const).map(({ id, label, count }) => (
+        {(
+          [
+            {
+              id: 'active',
+              label: 'Active Shipments',
+              count: snapshot.shipments.filter((s) =>
+                ['planned', 'loading', 'in_transit', 'delayed'].includes(s.status),
+              ).length,
+            },
+            {
+              id: 'exception',
+              label: 'Exceptions Only',
+              count: snapshot.shipments.filter(
+                (s) => s.qualityHold || s.status === 'delayed' || temperatureBreach(s, snapshot),
+              ).length,
+            },
+            { id: 'all', label: 'All Shipments', count: snapshot.shipments.length },
+          ] as const
+        ).map(({ id, label, count }) => (
           <Pressable key={id} onPress={() => setFilter(id)}>
             <Card
               variant={filter === id ? 'elevated' : 'flat'}
@@ -98,7 +111,9 @@ export function ShipmentsScreen({ snapshot }: { snapshot: NetworkSnapshot }) {
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
                 <Body style={{ fontWeight: '600' }}>{label}</Body>
-                <Badge variant={filter === id ? 'orange' : 'default'} size="sm">{count}</Badge>
+                <Badge variant={filter === id ? 'orange' : 'default'} size="sm">
+                  {count}
+                </Badge>
               </View>
             </Card>
           </Pressable>
@@ -123,7 +138,9 @@ export function ShipmentsScreen({ snapshot }: { snapshot: NetworkSnapshot }) {
 
 function ShipmentCard({ shipment, snapshot, wide }: { shipment: Shipment; snapshot: NetworkSnapshot; wide: boolean }) {
   const products = snapshot.products.filter((p) => shipment.cargo.some((c) => c.productId === p.id));
-  const product=products.length?{tempMinC:Math.max(...products.map(p=>p.tempMinC)),tempMaxC:Math.min(...products.map(p=>p.tempMaxC))}:undefined;
+  const product = products.length
+    ? { tempMinC: Math.max(...products.map((p) => p.tempMinC)), tempMaxC: Math.min(...products.map((p) => p.tempMaxC)) }
+    : undefined;
   const breach = temperatureBreach(shipment, snapshot);
   const departed = new Date(shipment.departAt).getTime();
   const eta = new Date(shipment.etaAt).getTime();
@@ -131,30 +148,59 @@ function ShipmentCard({ shipment, snapshot, wide }: { shipment: Shipment; snapsh
   const qty = shipment.cargo.reduce((sum, c) => sum + c.qty, 0);
   const verified = shipment.cargo.reduce((sum, c) => sum + c.verifiedQty, 0);
 
-  const tempStatus = shipment.temperatureC == null ? 'unknown' :
-                     breach ? 'critical' :
-                     shipment.temperatureC > (product?.tempMaxC ?? 8) - 1 ? 'warning' : 'normal';
+  const tempStatus =
+    shipment.temperatureC == null
+      ? 'unknown'
+      : breach
+        ? 'critical'
+        : shipment.temperatureC > (product?.tempMaxC ?? 8) - 1
+          ? 'warning'
+          : 'normal';
 
   return (
     <Card
       variant="elevated"
       padding="lg"
       style={{
-        width: wide && snapshot.shipments.length>1 ? '48%' : '100%',
+        width: wide && snapshot.shipments.length > 1 ? '48%' : '100%',
         gap: spacing.md,
         borderLeftWidth: 1,
-        borderLeftColor: breach ? colors.error :
-                        shipment.status === 'delayed' ? colors.warning :
-                        shipment.qualityHold ? colors.warning : colors.success,
+        borderLeftColor: breach
+          ? colors.error
+          : shipment.status === 'delayed'
+            ? colors.warning
+            : shipment.qualityHold
+              ? colors.warning
+              : colors.success,
       }}
     >
       {/* Status Row */}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.md, flexWrap: 'wrap' }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'flex-start',
+          gap: spacing.md,
+          flexWrap: 'wrap',
+        }}
+      >
         <View style={{ flexDirection: 'row', gap: spacing.xs, flexWrap: 'wrap' }}>
           <StatusBadge status={shipment.status} size="sm" />
-          {shipment.qualityHold && <Badge variant="warning" size="sm">Quality Hold</Badge>}
-          {shipment.reefer && !shipment.qualityHold && !breach && shipment.temperatureC != null && <Badge variant="success" size="sm">In Range</Badge>}
-          {breach && <Badge variant="error" size="sm" dot>Excursion</Badge>}
+          {shipment.qualityHold && (
+            <Badge variant="warning" size="sm">
+              Quality Hold
+            </Badge>
+          )}
+          {shipment.reefer && !shipment.qualityHold && !breach && shipment.temperatureC != null && (
+            <Badge variant="success" size="sm">
+              In Range
+            </Badge>
+          )}
+          {breach && (
+            <Badge variant="error" size="sm" dot>
+              Excursion
+            </Badge>
+          )}
         </View>
         <Caption style={{ color: colors.textMuted }}>{shipment.vehicleId}</Caption>
       </View>
@@ -178,18 +224,24 @@ function ShipmentCard({ shipment, snapshot, wide }: { shipment: Shipment; snapsh
             padding="md"
             style={{
               alignItems: 'center',
-              backgroundColor: tempStatus === 'critical' ? colors.errorBg :
-                             tempStatus === 'warning' ? colors.warningBg : colors.successBg,
+              backgroundColor:
+                tempStatus === 'critical'
+                  ? colors.errorBg
+                  : tempStatus === 'warning'
+                    ? colors.warningBg
+                    : colors.successBg,
               borderWidth: 0,
-              borderColor: tempStatus === 'critical' ? colors.error :
-                          tempStatus === 'warning' ? colors.warning : colors.success,
+              borderColor:
+                tempStatus === 'critical' ? colors.error : tempStatus === 'warning' ? colors.warning : colors.success,
             }}
           >
-            <H1 style={{
-              fontSize: 28,
-              color: tempStatus === 'critical' ? colors.error :
-                     tempStatus === 'warning' ? colors.warning : colors.success,
-            }}>
+            <H1
+              style={{
+                fontSize: 28,
+                color:
+                  tempStatus === 'critical' ? colors.error : tempStatus === 'warning' ? colors.warning : colors.success,
+              }}
+            >
               {shipment.temperatureC !== undefined ? `${shipment.temperatureC.toFixed(1)}°C` : '—'}
             </H1>
             <Caption style={{ color: colors.textMuted }}>
@@ -206,9 +258,7 @@ function ShipmentCard({ shipment, snapshot, wide }: { shipment: Shipment; snapsh
             style={{
               width: `${Math.max(0, Math.min(1, progress)) * 100}%`,
               height: '100%',
-              backgroundColor: breach ? colors.error :
-                             shipment.status === 'delayed' ? colors.warning :
-                             colors.success,
+              backgroundColor: breach ? colors.error : shipment.status === 'delayed' ? colors.warning : colors.success,
               borderRadius: radius.full,
             }}
           />
@@ -221,18 +271,33 @@ function ShipmentCard({ shipment, snapshot, wide }: { shipment: Shipment; snapsh
         </View>
       </View>
 
-      {!!snapshot.readings?.[shipment.id]?.length && <View style={{gap:6}}>
-        <Caption>Recent readings · °C</Caption>
-        <View style={{flexDirection:'row',gap:8,flexWrap:'wrap'}}>{snapshot.readings[shipment.id].slice(-6).map((r,i)=><View key={i} style={{gap:4}}>
-          <Body style={{color:temperatureBreach({...shipment,temperatureC:r.tempC},snapshot)?colors.error:colors.text}}>{r.tempC}°</Body>
-          <Caption>{r.observedAt.slice(11,16)} UTC</Caption>
-        </View>)}</View>
-      </View>}
+      {!!snapshot.readings?.[shipment.id]?.length && (
+        <View style={{ gap: 6 }}>
+          <Caption>Recent readings · °C</Caption>
+          <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+            {snapshot.readings[shipment.id].slice(-6).map((r, i) => (
+              <View key={i} style={{ gap: 4 }}>
+                <Body
+                  style={{
+                    color: temperatureBreach({ ...shipment, temperatureC: r.tempC }, snapshot)
+                      ? colors.error
+                      : colors.text,
+                  }}
+                >
+                  {r.tempC}°
+                </Body>
+                <Caption>{r.observedAt.slice(11, 16)} UTC</Caption>
+              </View>
+            ))}
+          </View>
+        </View>
+      )}
       {/* GPS Position */}
       {shipment.position && (
         <View style={{ paddingTop: spacing.sm, borderTopWidth: 1, borderTopColor: colors.borderSoft }}>
           <Caption style={{ color: colors.textMuted }}>
-            GPS: {shipment.position.lat.toFixed(4)}, {shipment.position.lon.toFixed(4)} · {clockTime(shipment.position.observedAt)}
+            GPS: {shipment.position.lat.toFixed(4)}, {shipment.position.lon.toFixed(4)} ·{' '}
+            {clockTime(shipment.position.observedAt)}
           </Caption>
         </View>
       )}

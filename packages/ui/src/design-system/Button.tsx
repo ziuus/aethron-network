@@ -1,6 +1,6 @@
 /**
  * Premium Button Component
- * 
+ *
  * Variants: primary, secondary, outline, ghost, danger
  * Sizes: sm, md, lg
  */
@@ -76,7 +76,7 @@ export function Button({
           },
           text: { color: colors.textInverse },
         };
-      
+
       case 'secondary':
         return {
           container: {
@@ -86,7 +86,7 @@ export function Button({
           },
           text: { color: isDisabled ? colors.textFaint : colors.text },
         };
-      
+
       case 'outline':
         return {
           container: {
@@ -96,7 +96,7 @@ export function Button({
           },
           text: { color: isDisabled ? colors.textFaint : colors.orange600 },
         };
-      
+
       case 'ghost':
         return {
           container: {
@@ -105,7 +105,7 @@ export function Button({
           },
           text: { color: isDisabled ? colors.textFaint : colors.orange600 },
         };
-      
+
       case 'danger':
         return {
           container: {

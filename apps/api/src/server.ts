@@ -150,7 +150,10 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     );
     const history = await store.telemetryHistory();
     snapshot.readings = Object.fromEntries(
-      [...history].map(([id, list]) => [id, list.slice(-120).map(({ tempC, observedAt,lat,lon }) => ({ tempC, observedAt,lat,lon }))]),
+      [...history].map(([id, list]) => [
+        id,
+        list.slice(-120).map(({ tempC, observedAt, lat, lon }) => ({ tempC, observedAt, lat, lon })),
+      ]),
     );
     for (const shipment of snapshot.shipments) {
       const latest = history.get(shipment.id)?.at(-1);

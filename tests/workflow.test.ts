@@ -48,9 +48,14 @@ it('recovers through both services when Redis is unreachable, rejects replay and
     expect((await post('simulator/unknown')).statusCode).toBe(400);
     expect((await post('simulator/cold')).statusCode).toBe(200);
     const s = await read();
-    expect((await bff.app.inject({method:'GET',url:'/api/observations'})).statusCode).toBe(401);
-    const observations=await bff.app.inject({method:'GET',url:'/api/observations',headers});
-    expect(observations.json()).toMatchObject({store:'memory',cdc:'disabled',metrics:{sc_telemetry_events_total:3},cache:'memory fallback'});
+    expect((await bff.app.inject({ method: 'GET', url: '/api/observations' })).statusCode).toBe(401);
+    const observations = await bff.app.inject({ method: 'GET', url: '/api/observations', headers });
+    expect(observations.json()).toMatchObject({
+      store: 'memory',
+      cdc: 'disabled',
+      metrics: { sc_telemetry_events_total: 3 },
+      cache: 'memory fallback',
+    });
     const p = s.plans.find((p) => p.recommended && p.expectedService.some((x) => x.requirementId === 'R-VAX'))!;
     expect(s.shipments[0].qualityHold).toBe(true);
     const act = (name: string) => post('plans/' + p.id + '/' + name);
