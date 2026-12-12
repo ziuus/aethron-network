@@ -11,3 +11,9 @@ Evidence applies to local synthetic runs. Checkboxes track engineering work, nev
 - [x] Inspect end-to-end operator actions, current drafts, evidence handling and role boundaries.
 - [x] Confirm launch instructions, scaling and Java/EDI design, rubric evidence, narration, final deck and portable source package.
 - [ ] Human-only release tasks: record voice narration, verify cutoff (Nov 13 5pm), publish repository, share submission links.
+
+## Frontend acceptance
+
+- [x] Verified both web themes, mobile-width layout, shared selection, real vector tiles and offline fallback.
+- [x] Verified telemetry, case comparison, service readings, Android playback, automated checks and native exports.
+- [ ] Native dark mode and iOS runtime remain unverified. Road geometry needs an approved private OSRM proxy.

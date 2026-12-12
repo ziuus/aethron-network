@@ -1,0 +1,20 @@
+npm notice run supplychain-recovery-platform@1.0.0 check
+npm notice run npm run typecheck && npm run lint && npm test
+npm notice run supplychain-recovery-platform@1.0.0 typecheck
+npm notice run tsc --noEmit
+npm notice run supplychain-recovery-platform@1.0.0 lint
+npm notice run eslint .
+npm notice run supplychain-recovery-platform@1.0.0 test
+npm notice run vitest run
+
+ RUN  v5.1.2 /home/zius/Projects/ICTAK hackathon/Supplychain
+
+
+ Test Files  7 passed (7)
+      Tests  56 passed (56)
+   Start at  23:08:19
+   Duration  2.38s (tests 60%, import 30%, transform 9%, worker 1%)
+
+    Isolate  7 workers spawned · ~114ms startup each (spawn + environment, per file)
+             at least ~286ms faster with isolate: false — reuses workers across files instead of one per file
+
