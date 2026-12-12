@@ -1,3 +1,4 @@
+import {Topology} from './Topology';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import type { NetworkSnapshot } from '@sc/contracts';
@@ -95,7 +96,7 @@ export function AssuranceApp({ apiBase }: { apiBase: string }) {
     );
   }
 
-  const plans = snapshot?.plans ?? [];
+  const plans = snapshot?.plans.filter(p=>p.snapshotVersion===snapshot.version) ?? [];
   const validated = plans.filter((p) => p.validation);
   const passRate = validated.length ? validated.filter((p) => p.validation?.passed).length / validated.length : 1;
   const gateFailures = plans.reduce((sum, p) => sum + (p.validation?.gates.filter((g) => !g.passed).length ?? 0), 0);
@@ -120,12 +121,13 @@ export function AssuranceApp({ apiBase }: { apiBase: string }) {
         </Row>
       </View>
       <ScrollView contentContainerStyle={styles.content}>
+        <Topology base={apiBase} token={session.token}/>
         <View style={styles.metrics}>
           <Metric
             label="Validator pass rate"
             value={validated.length ? `${Math.round(passRate * 100)}%` : '—'}
             tone={passRate === 1 ? 'teal' : 'amber'}
-            hint={`${validated.length} validated plans`}
+            hint={`${validated.length} checked plans`}
           />
           <Metric
             label="Open gate failures"

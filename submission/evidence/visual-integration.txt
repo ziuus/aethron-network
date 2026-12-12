@@ -1,0 +1,40 @@
+Dashboard cache HIT
+[scenario] snapshot v1 at 2026-11-12T16:00:00.000Z · 1 shipments
+[scenario] injecting 3 cold-excursion pings for SH-1 (4°C → 7°C → 10°C)
+[scenario] telemetry accepted=3 duplicates=0 incidents=5
+[scenario] cycle: 5 incidents, 24 plans, selected 5d2380f5e1
+[scenario] validate 5d2380f5e1: PASS
+[scenario] reserve 5d2380f5e1: reserved
+[scenario] authorize 5d2380f5e1: authorized · dispatcher within scope
+[scenario] simulated outcomes [ 'completed' ]
+[scenario] dispatch 5d2380f5e1: 1 intents
+[scenario] recomputed after execution: 1 recommendations pending review
+[scenario] done · v3 · 48 plans · 5 open incidents
+WebSocket plan.proposed 2
+MongoDB archived sentinelviz.public.outbox:0:1
+Post-event cache MISS
+Verified replacement doses 48, exposed cargo credited 0, no invariant alarms
+Ledger 3 held cargo [ 'SH-1' ]
+sc_http_requests_total 16
+sc_http_duration_seconds_sum 0.45959114699999554
+sc_planning_last_seconds 0.01689668400000119
+sc_plan_execution_errors_total 0
+sc_reservation_errors_total 0
+sc_stale_heartbeats 0
+sc_oldest_ping_seconds 5
+sc_requirements_fulfilled 0
+sc_requirements_total 5
+# HELP sc_snapshot_version Current ledger snapshot version
+# TYPE sc_snapshot_version gauge
+sc_snapshot_version 3
+# TYPE sc_incidents_open gauge
+sc_incidents_open 5
+# TYPE sc_plans_total gauge
+sc_plans_total 48
+# TYPE sc_dispatch_intents_total counter
+sc_dispatch_intents_total 1
+# TYPE sc_cycles_total counter
+sc_cycles_total 2
+# TYPE sc_telemetry_events_total counter
+sc_telemetry_events_total 3
+

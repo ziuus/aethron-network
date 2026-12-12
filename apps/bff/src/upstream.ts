@@ -12,6 +12,7 @@ export class UpstreamError extends Error {
 }
 
 export interface ApiClient {
+  observations?():Promise<{store:string;metrics:Record<string,number>}>;
   snapshot(): Promise<NetworkSnapshot>;
   scenario(name: string, actor: Actor): Promise<unknown>;
   audit(actor: Actor): Promise<unknown>;
@@ -30,6 +31,17 @@ export class HttpApiClient implements ApiClient {
     private readonly baseUrl = process.env.API_BASE_URL ?? 'http://localhost:4400',
     private readonly fetchImpl: typeof fetch = fetch,
   ) {}
+
+  async observations(){
+    const [health,response]=await Promise.all([this.call<{store:string}>('/health',{method:'GET'}),this.fetchImpl(this.baseUrl+'/metrics',{signal:AbortSignal.timeout(3000)})]);
+    if(!response.ok) throw new UpstreamError(503,'Metrics unavailable');
+    const metrics:Record<string,number>={};
+    for(const line of (await response.text()).split('\n')){
+      const [key,value]=line.split(' ');
+      if(/^sc_[a-z_]+$/.test(key)&&Number.isFinite(Number(value))) metrics[key]=Number(value);
+    }
+    return {store:health.store,metrics};
+  }
 
   private headers(actor?: Actor): Record<string, string> {
     const headers: Record<string, string> = {};

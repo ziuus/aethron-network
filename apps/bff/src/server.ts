@@ -52,7 +52,13 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
     role: Role;
   }>();
 
+  let hits=0,misses=0;
+  const recent:{type:string;version:number;received:string}[]=[];
   const publish = (event: PushedEvent) => {
+    if(event.type!=='audit.appended'){
+      recent.unshift({type:event.type,version:event.version,received:new Date().toISOString()});
+      recent.length=Math.min(recent.length,12);
+    }
     version = event.type === 'command.completed' ? version : Math.max(version + 1, event.version);
     for (const client of sockets) {
       if (client.role !== 'admin' && event.type === 'audit.appended') continue;
@@ -115,6 +121,13 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
     return result;
   });
 
+  app.get('/api/observations',async(request,reply)=>{
+    if(!requirePermission(request,reply,'read'))return;
+    if(!options.api.observations)return reply.code(503).send({error:'Metrics unavailable'});
+    const observation=await options.api.observations();
+    return {...observation,hits,misses,cache:cache.kind,cdc:events.kind,lag:events.lag,archive:events.kind==='debezium'&&!!process.env.MONGO_URL,clients:sockets.size,recent};
+  });
+
   app.get('/api/audit', async (request, reply) => {
     const user = requirePermission(request, reply, 'audit:read');
     if (!user) return;
@@ -147,6 +160,7 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
     const key = `bff:dashboard:${payload.role}:${version}`;
     const cached = await cache.get(key);
     if (cached) {
+      hits++;
       reply.header('x-cache', 'HIT').header('x-snapshot-version', String(version));
       return JSON.parse(cached) as NetworkSnapshot;
     }
@@ -156,6 +170,7 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
     if (version === 0) version = snapshot.version;
     const fullKey = `bff:dashboard:${payload.role}:${version}`;
     await cache.set(fullKey, JSON.stringify(snapshot), ttl);
+    misses++;
     reply.header('x-cache', 'MISS').header('x-snapshot-version', String(version));
     return snapshot;
   });
