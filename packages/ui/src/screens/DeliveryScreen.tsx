@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Platform, ScrollView, View, Pressable } from 'react-native';
+import { Modal, Platform, ScrollView, View, Pressable } from 'react-native';
 import { DELIVERY_ISSUES, type DeliveryIssue } from '@sc/contracts';
 import type { UiClient } from '../client';
 import { T, Panel, Row } from '../components';
@@ -41,6 +41,7 @@ export function DeliveryScreen({ client, name, logout,modeLabel }: { modeLabel:s
     [selected, pick] = useState(''),
     [issue, choose] = useState<DeliveryIssue>(),
     [reporting, show] = useState(false),
+    [fullMap, setFullMap] = useState(false),
     [busy, save] = useState(false),
     [message, say] = useState(''),
     [error, fail] = useState('');
@@ -104,9 +105,12 @@ export function DeliveryScreen({ client, name, logout,modeLabel }: { modeLabel:s
     >
       <View style={{ width: '100%', maxWidth: 590, gap: 15 }}>
         <Row style={{ justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-          <T variant="heading">
-            <T style={{ color: colors.limeDim, fontWeight: '900', fontSize: 22 }}>/// </T>Aethron
-          </T>
+          <Row style={{ alignItems: 'center', gap: 10 }}>
+            <View style={{ width: 32, height: 32, borderRadius: 10, backgroundColor: '#EA580C', alignItems: 'center', justifyContent: 'center' }}>
+              <T style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 16 }}>A</T>
+            </View>
+            <T variant="heading" style={{ fontWeight: '700' }}>Aethron</T>
+          </Row>
           <Row style={{ gap: 8 }}>
             {Platform.OS === 'web' && (
               <Action
@@ -165,11 +169,59 @@ export function DeliveryScreen({ client, name, logout,modeLabel }: { modeLabel:s
               <T style={{ color: '#d8ddd9' }}>ETA · {clockTime(job.etaAt)} UTC</T>
               {job.instructions && <T style={{ color: '#c4ccc8', fontSize: 13 }}>{job.instructions}</T>}
               {job.position && (
-                <T style={{ color: '#9ca8a2', fontSize: 12 }}>
-                  GPS · {job.position.lat.toFixed(3)}, {job.position.lon.toFixed(3)} · Schematic route {job.originCoords ? 'ready' : ''}
-                </T>
+                <Row style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                  <T style={{ color: '#9ca8a2', fontSize: 12 }}>
+                    GPS · {job.position.lat.toFixed(3)}, {job.position.lon.toFixed(3)}
+                  </T>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setFullMap(true)}
+                    style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: '#EA580C' }}
+                  >
+                    <T style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}>Fullscreen route map</T>
+                  </Pressable>
+                </Row>
               )}
             </View>
+            <Modal visible={fullMap} animationType="slide" onRequestClose={() => setFullMap(false)}>
+              <View style={{ flex: 1, backgroundColor: '#141210', padding: 20, gap: 16 }}>
+                <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+                  <View>
+                    <T style={{ color: '#FAFAF9', fontSize: 18, fontWeight: '700' }}>{job.vehicle} · Route Map</T>
+                    <T style={{ color: '#A8A29E', fontSize: 12 }}>{job.origin} → {job.destination}</T>
+                  </View>
+                  <Action label="Close" run={() => setFullMap(false)} />
+                </Row>
+                <View style={{ flex: 1, borderRadius: 20, backgroundColor: '#1F1C19', padding: 18, justifyContent: 'space-between' }}>
+                  {(() => {
+                    const o = job.originCoords ?? { lat: 9.93, lon: 76.26 };
+                    const d = job.destinationCoords ?? { lat: 11.25, lon: 75.78 };
+                    const p = job.position ?? o;
+                    const lons = [o.lon, d.lon, p.lon];
+                    const lats = [o.lat, d.lat, p.lat];
+                    const px = (v: number) => 12 + (76 * (v - Math.min(...lons))) / (Math.max(...lons) - Math.min(...lons) || 1);
+                    const py = (v: number) => 12 + (76 * (Math.max(...lats) - v)) / (Math.max(...lats) - Math.min(...lats) || 1);
+                    return (
+                      <View style={{ flex: 1 }}>
+                        <View style={{ position: 'absolute', left: `${px(o.lon)}%`, top: `${py(o.lat)}%`, padding: 8, borderRadius: 10, backgroundColor: '#292524' }}>
+                          <T style={{ color: '#FAFAF9', fontSize: 11, fontWeight: '700' }}>Origin</T>
+                        </View>
+                        <View style={{ position: 'absolute', left: `${px(d.lon)}%`, top: `${py(d.lat)}%`, padding: 8, borderRadius: 10, backgroundColor: '#EA580C' }}>
+                          <T style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>Destination</T>
+                        </View>
+                        <View style={{ position: 'absolute', left: `${px(p.lon)}%`, top: `${py(p.lat)}%`, padding: 9, borderRadius: 999, backgroundColor: job.held ? '#DC2626' : '#22C55E', borderWidth: 2, borderColor: '#FFFFFF' }}>
+                          <T style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>{job.vehicle}</T>
+                        </View>
+                      </View>
+                    );
+                  })()}
+                  <Row style={{ justifyContent: 'space-between', paddingTop: 12, borderTopWidth: 1, borderTopColor: '#292524' }}>
+                    <T style={{ color: '#D6D3D1', fontSize: 13 }}>ETA {clockTime(job.etaAt)} UTC · {job.distanceKm} km</T>
+                    <T style={{ color: hot ? '#F87171' : '#4ADE80', fontSize: 14, fontWeight: '700' }}>{job.temperatureC ?? '—'} °C</T>
+                  </Row>
+                </View>
+              </View>
+            </Modal>
             {(job.held || hot) && (
               <View
                 accessibilityRole="alert"
