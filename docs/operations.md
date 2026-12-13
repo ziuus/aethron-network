@@ -46,7 +46,7 @@
 
 **ESLint**: Enforces consistent formatting, unused variable detection, import ordering, React hooks rules. No warnings tolerated in main branch.
 
-**Testing**: 52 unit/integration tests covering decision oracles (spec §8), validator mutations, reservation races, replay determinism, objective fixtures, API/BFF smoke tests. 100% coverage of domain core logic paths. Tests use deterministic fixtures with explicit expected values (no fuzzing or random assertions).
+**Testing**: 68 unit/integration tests across 9 suites covering decision oracles (spec §8), validator mutations, reservation races, replay determinism, objective fixtures, environment isolation, and API/BFF smoke tests. Tests use deterministic fixtures with explicit expected values (no fuzzing or random assertions).
 
 **Modularity**: npm workspaces with package-level boundaries, domain has zero Node/network dependencies (pure functions), contracts package shared by all services, no circular dependencies between packages.
 
@@ -73,7 +73,7 @@ This is a hackathon demonstration with **simulated execution** only:
 - No real GPS telemetry stream (device SDK or telematics platform needed)
 - No supplier purchase order automation (ERP integration required)
 - Temperature sensor readings are synthetic (IoT platform integration needed)
-- Routing uses haversine distance × 1.25, not actual road network (Google Routes or OSRM required)
+- Routing uses OSRM road geometry in the web app with haversine (`× 1.25`) schematic fallback when no OSRM proxy is configured (commercial routing SLA / paid credentials not connected)
 - Authorization mocked with hardcoded demo credentials (OAuth/SAML needed)
 - No multi-tenancy isolation (single-tenant only)
 - Database migrations manual (would use Flyway/Liquibase in production)

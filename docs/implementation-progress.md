@@ -42,20 +42,24 @@ implemented have code in this repository.
 - `packages/domain` — **implemented**: unified projection, detection, eight typed skills,
   candidate composition, bounded scenarios, independent validator, lexicographic
   objectives, execution/reconciliation, deterministic hashing and replay.
-- `packages/ui` — **planned**: shared RN screens for fleet, cold chain, inventory,
-  requirements, recovery plans, alerts and simulator.
-- `apps/api` — **implemented (Milestone 2)**: authoritative Fastify service with
-  PostgreSQL ledger + outbox, transactional reservations, authorization, simulated
-  execution, telemetry ingestion, audit chain and Prometheus metrics. Memory store is an
-  explicit test/dev adapter; PostgreSQL is the authoritative store.
-- `apps/bff` — **planned**: JWT, REST snapshots, Redis cache, WebSocket push from CDC.
-- `apps/web` — **planned**: React shell + independently built microfrontends.
-- `apps/native` — **planned**: Expo app using the same screens.
-- `apps/simulator` — **partial**: demo seed into the Postgres ledger; scenario driver planned.
-- `infra/` — **partial**: `docker-compose.yml` and `scripts/infra.sh` for
-  Postgres/Redis/Mongo/Redpanda; CDC/Connect/Prometheus planned. Docker daemon was not
-  running on this host, so compose startup is unverified; PostgreSQL was verified with
-  embedded binaries instead.
+- `packages/ui` — **implemented**: shared RN screens for fleet, cold chain, inventory,
+  requirements, recovery plans, alerts, simulator, and fullscreen route modals.
+- `apps/api` — **implemented**: authoritative Fastify service with PostgreSQL ledger +
+  outbox, transactional reservations, authorization, simulated execution, telemetry
+  ingestion, audit chain and Prometheus metrics. Memory store is an explicit test/dev
+  adapter; PostgreSQL is the authoritative store.
+- `apps/bff` — **implemented**: JWT/RBAC, versioned REST snapshots, Redis cache-aside,
+  and WebSocket push from Debezium CDC.
+- `apps/web` — **implemented**: Vite React shell + independently built `control-room`
+  (including `NetworkReconfigGraph`, MapLibre/OSRM Fleet Control, and 3D Driver Nav) and
+  `assurance` microfrontends, plus PWA (`manifest.webmanifest`, `sw.js`).
+- `apps/native` — **implemented**: Expo SDK 58 app composing the shared `packages/ui`
+  screens (`web`/`android`/`ios` exports verified; iOS runtime unverified on Linux).
+- `apps/simulator` — **implemented**: deterministic seed and scenario driver using the
+  normal ingestion path.
+- `infra/` — **implemented & verified**: `docker-compose.yml` and `scripts/infra.sh`
+  running PostgreSQL (logical replication), Redis, MongoDB, Redpanda, Debezium Connect,
+  and Prometheus.
 
 ## Verified functionality
 
@@ -196,3 +200,10 @@ Next gate is a fresh final integration run, independent nearest-hub draft verifi
 - [ ] External prerequisites remain for iOS runtime, real devices and dispatch adapters, production hardening and the participant’s own narration. Recheck the organizer cutoff before official submission.
 
 The GitHub clone at 22d44b9 passed npm ci, check, web build, pair startup with new credentials, all 25 rehearsal steps and browser verification on existing Compose infrastructure. The multi-commit CI run could not resolve the Gitleaks scan range with a shallow checkout. The workflow now fetches full history. See submission/evidence/CLEAN-CLONE-VERIFICATION.md.
+
+### Adaptive Network Reconfiguration Graph, PWA & Assurance Polish · main · d8b4d14
+
+- [x] Added `NetworkReconfigGraph.tsx` inside `Recovery.tsx` with **Selected plan** / **Compare alternatives** views showing held shipments (`0 credit`), eligible donor hubs (`donorFloor` protection), composed skill actions, rejected gate details, and explicit unmet shortfalls.
+- [x] Verified compound disruption (`Cold Breach` → `Reserve → Authorize → Dispatch` → `Demand surge`) in Chromium (`submission/evidence/current/ui-recovery-reconfig.png`) with 1:1 PostgreSQL (`outbox=486`) → Debezium/Redpanda → MongoDB (`history_simulation=486`) archival.
+- [x] Added PWA installability (`manifest.webmanifest`, `sw.js`, icons) and `BFF_HOST=0.0.0.0` in `scripts/environments.sh`, removed internal infra jargon from `AssuranceApp.tsx`, and scoped `apps/native/metro.config.js` `watchFolders` to avoid `proofs/` `EACCES`.
+- [x] Updated `submission/Aethron-Network.pptx`, `submission/COMPLETE-TECHNICAL-DEMONSTRATION.md`, and `QUICK-START-RECORDING.md`; `npm run check` passed (`9/9` test files, `68/68` Vitest tests, `tsc --noEmit`, `eslint .`).
