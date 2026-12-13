@@ -1,6 +1,6 @@
 # Implementation progress
 
-Updated: 2026-12-12 (takeover session)
+Updated 2026-12-13
 
 ## Recovery assessment (as found)
 
@@ -162,4 +162,7 @@ Next gate is a fresh final integration run, independent nearest-hub draft verifi
 ### Second visual pass · feat/premium-ui
 - [x] Replaced desktop navigation and overview with a Motion rail, Radix drawers, Manrope typography and responsive operational widgets. Preserved native navigation, role gates, live data and plan actions. Adaptations of Magic UI Number Ticker, React Bits SpotlightCard and shadcn/ui Sheet retain notices in apps/web/remotes/control-room. React Bits carries the Commons Clause.
 - [x] Ran npm run check (56 passed), built web, exercised both themes against port 4471 with scripts/visual-check.mjs, inspected actual desktop and phone captures. Chromium recorded the first interaction pass.
-- [ ] Refine map marker separation, analytical transitions and remaining screen details. Repeat final viewport captures, recording, checks and native exports.
+- [x] Refined mobile map fit and marker separation, analytical transitions, role-aware actions, stock counts and selected-demand coverage. Client controls share the same presentation checks across Recovery, Assurance and native. The API remains authoritative.
+- [x] Captured 1920×1080, 1440×900, 820×1180 and 390×844 web views in both themes. Inspected the captures and recording against the supplied references. The recording includes an injected temperature excursion, three GPS samples, plan selection, simulated execution, confirmed partial receipt and replanning. See `submission/evidence/pass2` and the reproduction commands in `SUBMISSION.md`.
+- [x] Ran `npm run check` with 57 tests across seven suites, built both web remotes, exported Expo web, Android and iOS, and ran `npm run scan`. Gitleaks found no secrets in the scanned paths. npm reported three moderate findings through Expo and minimatch. No forced dependency changes.
+- [ ] Remaining limits include native device review of this pass, large-fleet clustering and live road provider verification. The existing port 4401 demo supplied temperatures without GPS coordinates. Its data was preserved. Recording used a fresh resettable in-memory simulator on 4491. No real shipments, external submission or publication.

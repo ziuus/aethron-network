@@ -1,0 +1,6 @@
+Reserve 200
+Authorize 200
+Dispatch 200
+Execute 200
+Receipt confirmed in the UI · 48 / 120 doses on time · 72 short
+Replanned after receipt

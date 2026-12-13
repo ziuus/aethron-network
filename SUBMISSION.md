@@ -35,7 +35,7 @@ SupplyChain Sentinel is a **requirement-centric supply recovery platform** that 
 | **Observability & alerting** | Prometheus metrics, monitoring script, health endpoints | `scripts/monitor.mjs`, `submission/evidence/monitor.jsonl` |
 | **React Native mobile** | Shared screens, Android verified, iOS exported | `submission/evidence/android.png`, `submission/evidence/native.txt` |
 | **AI/ML decision-making** | Deterministic feasibility engine, eight recovery skills, bounded scenarios | `packages/domain/`, `tests/domain.test.ts` (27 tests) |
-| **Frontend excellence** | Minimal ultra-clean UI per user request, web + native composition | `submission/evidence/login.png`, `submission/evidence/demo.png` |
+| **Frontend excellence** | Responsive operations workspace, network map and verified recovery | [Recorded demo](submission/evidence/pass2/interactions.webm), [screenshots](submission/evidence/pass2/) |
 | **Deployment strategy** | Theoretical design: multi-region active-active, HPA, circuit breakers | `docs/operations.md` §Deployment strategy |
 | **Legacy integration** | Theoretical design: Java/EDI adapter, SOAP gateway, async transformation | `docs/operations.md` §Java/EDI legacy integration |
 
@@ -50,7 +50,7 @@ SupplyChain Sentinel is a **requirement-centric supply recovery platform** that 
 - **Idempotent replay**: Same event sequence produces same hash, suppresses external sends
 - **Reservation mutual exclusion**: PostgreSQL transactions serialize concurrent attempts (150-100=50 in race test)
 
-**52 tests pass** covering feasibility projection, validator mutations, reservation conflicts, replay determinism, objective fixtures, API/BFF smoke tests, safety constraints.
+**57 tests pass** covering feasibility projection, validator mutations, reservation conflicts, replay determinism, objective fixtures, API/BFF smoke tests, safety constraints.
 
 ### Real-time integration
 
@@ -93,7 +93,7 @@ Evidence: `submission/evidence/integration.txt` shows dashboard HIT, `plan.propo
 │   ├── db/schema.sql     # PostgreSQL schema
 │   ├── connector.json    # Debezium configuration
 │   └── semgrep.yml       # Security scanning rules
-├── tests/                # 52 unit/integration tests
+├── tests/                # 57 unit/integration tests
 ├── scripts/              # Development automation
 ├── docs/
 │   ├── decision-specification.md   # Formal spec (60KB, axioms A1-A5, §1-§10)
@@ -141,7 +141,7 @@ Verify CDC pipeline: `npm run verify:stack`
 ### Verification commands
 
 ```bash
-npm run check        # 52 tests, typecheck, lint (2.4s)
+npm run check        # 57 tests, typecheck, lint
 npm run build:web    # Build shell + remotes
 npm run scan         # Security audit + Gitleaks
 npm run benchmark    # Performance metrics (23ms median cycle)
@@ -149,6 +149,26 @@ npm run monitor      # API metrics (Prometheus)
 ```
 
 ---
+
+## Recorded recovery
+
+[Watch the 31-second walkthrough](submission/evidence/pass2/interactions.webm). A simulated temperature excursion puts the original shipment on hold. The supervisor reviews alternatives, reserves resources, authorizes the transfer and dispatches it. The simulator confirms 48 of 120 vaccine doses on time. Replanning starts with 72 still short.
+
+To reproduce from a clean checkout with dependencies installed, start an isolated simulator in one terminal. Use a fresh pair of ports and keep this server running.
+
+```bash
+API_PORT=4490 BFF_PORT=4491 STORE=memory API_SERVICE_KEY=$(openssl rand -hex 32) TELEMETRY_API_KEY=$(openssl rand -hex 32) bash scripts/dev.sh
+```
+
+In a second terminal, use the project's Playwright proof dependency and local Chromium. Set `CHROMIUM` if the executable is outside `/usr/bin/chromium`. The first command changes the simulator state. Run it once on a fresh baseline. The second checks the resulting receipt, chart interactions and separate hospital cases.
+
+```bash
+BFF_PORT=4491 node scripts/capture-ui.mjs --record --inject-cold --execute
+BFF_PORT=4491 node scripts/visual-check.mjs
+BFF_PORT=4491 node scripts/capture-ui.mjs
+```
+
+The recording uses in-memory services with CDC disabled. The earlier distributed integration evidence is separate. Hospital cases are independent simulations. The no-reserve case produces 400 verified doses and 100 outstanding against a different 500-dose requirement.
 
 ## Evidence artifacts
 
@@ -161,7 +181,7 @@ All in `submission/evidence/`:
 | `demand.png` | 48 verified doses, 72 short (after recovery) |
 | `android.png` | Mobile app screenshot |
 | `integration.txt` | End-to-end CDC verification log |
-| `checks.txt` | 52 tests passing output |
+| `pass2/checks.txt` | 57 tests passing output |
 | `scan.txt` | Security scan results (0 high findings, 3 moderate Expo deps) |
 | `compose.txt` | Docker stack startup log |
 | `benchmark.json` | Performance metrics (23ms p50 cycle time) |
@@ -186,7 +206,7 @@ PowerPoint deck: `submission/Sentinel.pptx` (2.6MB)
 - No multi-region deployment (design only)
 - No chaos engineering tests
 - Security hardening incomplete (rate limiting, circuit breakers planned)
-- UI minimal by user request (not production-polished)
+- The native app uses a light palette and a schematic network. The interactive vector map and dark theme run on web.
 
 **All limitations documented** in `docs/handoff.md` §Known limitations.
 
@@ -204,7 +224,7 @@ PowerPoint deck: `submission/Sentinel.pptx` (2.6MB)
 **Moderate** (6-7 points expected):
 - Code review & security (basic rules, automated workflow)
 - Observability (metrics exposed, alerting not configured)
-- Frontend excellence (functional but minimal by request)
+- Frontend evidence includes the recorded workflow and responsive captures in both web themes.
 - Deployment strategy (theoretical design, not live)
 - Legacy integration (design only, no implementation)
 
