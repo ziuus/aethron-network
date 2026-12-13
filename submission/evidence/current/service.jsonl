@@ -1,0 +1,4 @@
+{"time": 1797147311037, "reqId": "req-g", "msg": "incoming request", "method": "POST", "url": "/api/v1/plans/plan:inc:stock:ORD-5:reallocate:ad03d01b2e/reserve"}
+{"time": 1797147311056, "reqId": "req-g", "msg": "request completed", "res": {"statusCode": 200}, "responseTime": 19.514200000001438}
+{"time": 1797147311884, "reqId": "req-m", "msg": "incoming request", "method": "POST", "url": "/api/v1/plans/plan:inc:stock:ORD-5:reallocate:ad03d01b2e/authorize"}
+{"time": 1797147311899, "reqId": "req-m", "msg": "request completed", "res": {"statusCode": 200}, "responseTime": 15.505145999999513}

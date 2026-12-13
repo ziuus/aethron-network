@@ -1,0 +1,12 @@
+npm notice run npm run typecheck && npm run lint && npm test
+npm notice run aethron-network@1.0.0 typecheck
+npm notice run aethron-network@1.0.0 lint
+npm notice run eslint .
+ Test Files  9 passed (9)
+      Tests  68 passed (68)
+   Duration  5.59s (tests 70%, import 28%, transform 2%, worker 1%)
+Web Bundled 933ms apps/native/index.js (221 modules)
+iOS Bundled 4956ms apps/native/index.js (619 modules)
+Android Bundled 8525ms apps/native/index.js (617 modules)
+Exported: dist
+12:48PM INF no leaks found

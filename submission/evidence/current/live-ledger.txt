@@ -1,0 +1,26 @@
+  id   | qty_requested | served_qty |  status
+-------+---------------+------------+-----------
+ ORD-4 |        30.000 |     30.000 | fulfilled
+ ORD-5 |        12.000 |      0.000 | open
+(2 rows)
+
+  id   | status  | vehicle_id | temperature_c
+-------+---------+------------+---------------
+ TRP-8 | arrived | KA12       |             5
+(1 row)
+
+ batch_id | on_hand | reserved
+----------+---------+----------
+ LOT-1    |  54.000 |   12.000
+(1 row)
+
+                     id                     |   status
+--------------------------------------------+------------
+ plan:inc:stock:ORD-5:reallocate:ad03d01b2e | authorized
+(1 row)
+
+ revision | requirement_id |                                      draft
+----------+----------------+---------------------------------------------------------------------------------
+       15 | ORD-5          | {"km": 20, "qty": 12, "source": "ALP", "skipped": [], "requirementId": "ORD-5"}
+       14 | ORD-5          | {"km": 20, "qty": 12, "source": "ALP", "skipped": [], "requirementId": "ORD-5"}
+(2 rows)

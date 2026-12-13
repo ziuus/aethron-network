@@ -1,0 +1,17 @@
+Simulation ready: {"mode":"simulation","ready":true,"checks":{"api":true,"cache":true,"consumer":true,"connector":true,"archive":true},"processingFailures":0}
+Live ready: {"mode":"live","ready":true,"checks":{"api":true,"cache":true,"consumer":true,"connector":true,"archive":true},"processingFailures":0}
+Simulation Redis cache: HIT
+Captured: live-login
+Captured: live-empty
+Captured: live-manifest-form
+Captured: live-mode-popover
+Captured: sim-overview-light
+CDC WebSocket push verified: simulation.changed 421
+Captured: sim-demo-controls
+Captured: sim-recovery-executed
+Captured: sim-overview-dark
+Captured: sim-assurance
+Captured: sim-mobile
+Post-reset cache header: HIT
+MongoDB archive counts -> history_simulation: 434, history_live: 0
+Saved recording: submission/evidence/environments/environments-walkthrough.webm
