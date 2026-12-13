@@ -20,17 +20,17 @@ node_modules/@expo/fingerprint/node_modules/minimatch
 
 To address all issues (including breaking changes), run:
   npm audit fix --force
-5:35PM INF scanned ~6118226 bytes (6.12 MB) in 545ms
-5:35PM INF no leaks found
-5:35PM INF scanned ~190325 bytes (190.32 KB) in 101ms
-5:35PM INF no leaks found
-5:35PM INF scanned ~5812 bytes (5.81 KB) in 13.6ms
-5:35PM INF no leaks found
-5:35PM INF scanned ~8296 bytes (8.30 KB) in 19.6ms
-5:35PM INF no leaks found
-5:35PM INF scanned ~35383 bytes (35.38 KB) in 26.6ms
-5:35PM INF no leaks found
-5:35PM INF scanned ~79134 bytes (79.13 KB) in 71.1ms
-5:35PM INF no leaks found
-5:35PM INF scanned ~490 bytes (490 bytes) in 6.63ms
-5:35PM INF no leaks found
+[90m9:23AM[0m [32mINF[0m [1mscanned ~15494235 bytes (15.49 MB) in 4.38s[0m
+[90m9:23AM[0m [32mINF[0m [1mno leaks found[0m
+[90m9:23AM[0m [32mINF[0m [1mscanned ~291509 bytes (291.51 KB) in 82.8ms[0m
+[90m9:23AM[0m [32mINF[0m [1mno leaks found[0m
+[90m9:23AM[0m [32mINF[0m [1mscanned ~53684 bytes (53.68 KB) in 21.6ms[0m
+[90m9:23AM[0m [32mINF[0m [1mno leaks found[0m
+[90m9:23AM[0m [32mINF[0m [1mscanned ~16447 bytes (16.45 KB) in 12.9ms[0m
+[90m9:23AM[0m [32mINF[0m [1mno leaks found[0m
+[90m9:23AM[0m [32mINF[0m [1mscanned ~70424 bytes (70.42 KB) in 30ms[0m
+[90m9:23AM[0m [32mINF[0m [1mno leaks found[0m
+[90m9:23AM[0m [32mINF[0m [1mscanned ~110224 bytes (110.22 KB) in 88.6ms[0m
+[90m9:23AM[0m [32mINF[0m [1mno leaks found[0m
+[90m9:23AM[0m [32mINF[0m [1mscanned ~490 bytes (490 bytes) in 3.31ms[0m
+[90m9:23AM[0m [32mINF[0m [1mno leaks found[0m

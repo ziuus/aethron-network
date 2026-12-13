@@ -1,0 +1,18 @@
+=== 1-3. Live Operations Readiness & Empty Operational State ===
+Live /ready: {"mode":"live","ready":true,"checks":{"api":true,"cache":true,"consumer":true,"connector":true,"archive":true},"processingFailures":0}
+Live empty dashboard confirmed; integrations: {"telemetryGateway":"configured","dispatchAdapter":"unavailable","receiptAdapter":"unavailable"}
+=== 4. Switch Live -> Simulation ===
+Switch target: {"mode":"simulation","origin":"http://127.0.0.1:4601"}
+=== 5-6. Initialize Simulation & Verify 4 Roles ===
+All 4 operational roles authenticated and server permissions enforced
+Dashboard cache sequence: MISS -> HIT
+=== 7-12. Delay, Cold Excursion, Critical Escalation, Quality Hold & Reorder Drafts ===
+Incidents detected: cold_excursion(critical), delay(critical), evidence_gap(critical), stockout_risk(critical), stockout_risk(warning), stockout_risk(warning), stockout_risk(critical)
+Restock drafts: [{"requirementId":"R-INS","source":"HUB-C","km":13,"qty":24,"skipped":[]},{"requirementId":"R-MILK-E","source":"HUB-C","km":20,"qty":288,"skipped":[]},{"requirementId":"R-MILK-W","source":"HUB-C","km":13,"qty":150,"skipped":[]},{"requirementId":"R-VAX","source":"HUB-C","km":13,"qty":48,"skipped":[]}]
+=== 13-21. Recovery Gates, Execution, Secondary Transport Failure & Adaptive Replan ===
+R-VAX verified: 48/120 (gap 72)
+Compound scenario: [{"stage":"initial","verified":100,"outstanding":400},{"stage":"backup","verified":500,"outstanding":0},{"stage":"short","verified":400,"outstanding":100}]
+=== 22-25. CDC, MongoDB Archive, Metrics, Reset & Live Isolation ===
+WebSocket CDC events received: hello@v105, command.completed@v106, simulation.changed@v57, simulation.changed@v58, plan.proposed@v59, command.completed@v110, command.completed@v111, telemetry.ingested@v60, plan.proposed@v61, command.completed@v114, command.completed@v115, command.completed@v116, command.completed@v117, command.completed@v118, plan.dispatched@v62, requirement.updated@v63, plan.verified@v64, command.completed@v122, command.completed@v123, command.completed@v124, simulation.changed@v65, plan.proposed@v66, plan.proposed@v67
+MongoDB archive -> history_simulation: 67, history_live: 0
+REHEARSAL PASSED (25/25 steps verified)

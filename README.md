@@ -34,6 +34,19 @@ npm run dev
 
 Seed once on a fresh database. Existing data is preserved and a repeat seed exits with an error. In a second terminal run `npm run verify:stack` once before other mutations. It actually dispatches and completes a synthetic transfer. Watch for a dashboard HIT, plan.proposed, an archived offset, a cache MISS and 48 verified doses. Use [Connect status](http://127.0.0.1:38083/connectors/sentinel/status) if startup fails. Ctrl+C then `npm run infra:down` preserves volumes. Move .env aside and restart for the disposable sandbox. Source only trusted shell configuration in .env.
 
+## Run paired Live Operations & Simulation (full stack)
+
+Requires Docker Compose v2 and curl:
+
+```sh
+npm run infra:up
+bash scripts/environments.sh
+cat .sentinel/live-password
+```
+
+- **Simulation Sandbox**: [http://127.0.0.1:4601](http://127.0.0.1:4601) (API `:4600`, demo roles enabled)
+- **Live Operations**: [http://127.0.0.1:4611](http://127.0.0.1:4611) (API `:4610`, login `supervisor@localhost`)
+
 ## Mobile
 
 Use the same BFF as web. With a compatible Expo Go client and Android emulator, run `adb reverse tcp:4401 tcp:4401`, then `cd apps/native` and `EXPO_PUBLIC_API_URL=http://127.0.0.1:4401 npx expo start --android`. Reverse Metro's port too if using localhost. For iOS use a Mac with Xcode and the simulator, set the same URL and run `npx expo start --ios`. Linux verification covers iOS export only. Expo consumes shared screens at build time.
@@ -48,10 +61,10 @@ Use the same BFF as web. With a compatible Expo Go client and Android emulator, 
 
 ## Engineering and submission
 
-[Architecture](docs/architecture.md) · [Decision specification](docs/decision-specification.md) · [Operations and Java integration](docs/operations.md) · [Audit and limitations](docs/handoff.md) · [Progress](docs/implementation-progress.md) · [Demo script](submission/demo.md) · [PowerPoint](submission/Sentinel.pptx) · [**Submission summary**](SUBMISSION.md)
+[Architecture](docs/architecture.md) · [Decision specification](docs/decision-specification.md) · [Operations and Java integration](docs/operations.md) · [Progress](docs/implementation-progress.md) · [Demo script](submission/demo.md) · [PowerPoint](submission/Sentinel.pptx) · [Final Acceptance Report](submission/FINAL-ACCEPTANCE-REPORT.md) · [**Submission summary**](SUBMISSION.md)
 
-This is a local simulation. Synthetic GPS, modeled travel, role shortcuts, a frozen clock, simulated receipts and purchase drafts do not control real vehicles, suppliers or warehouse systems. Keep the original compatibility fixtures in proofs separate from the current application evidence.
+This platform separates **Live Operations** (real clock, empty baseline, authenticated manifest/telemetry, adapters blocked at HTTP `409` until configured) from **Simulation** (synthetic GPS, modeled travel, demo roles, simulated receipts, and reorder drafts). Keep the original compatibility fixtures in `proofs/` separate from the current application evidence.
 
 ---
 
-**52 tests passing** · **3 databases integrated** · **CDC pipeline verified** · **React Native web + Android + iOS** · **Deterministic decision engine** · **Zero LLM dependencies** · **Complete documentation** · **Ready for video recording and GitHub submission**
+**64 tests passing** · **PostgreSQL + MongoDB + Redis + Debezium CDC** · **4 Role Workspaces** · **Live + Simulation Isolated** · **Web + Android + iOS Exports** · **Prometheus Alerting Verified**

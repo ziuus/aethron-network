@@ -1,252 +1,83 @@
-# SupplyChain Sentinel — Demo script
+# SupplyChain Sentinel — Presentation & Live Demonstration Script
 
-**Duration**: 8-10 minutes  
-**Mode**: Sandbox (npm run dev) or full stack (with Docker Compose)  
-**Narration**: Follow this script for consistent, evidence-backed demonstration
+**Format required by Participant Handbook**: One continuous screen-and-voice recording starting with `submission/Sentinel.pptx` slide-by-slide, followed by the live application walkthrough.  
+**Target duration**: 8–10 minutes (`~3 min` PPT walkthrough + `~6 min` live application demo).  
+**Mode**: Paired Live + Simulation Compose stack (`bash scripts/environments.sh`) or single-mode sandbox (`npm run dev`).
 
 ---
 
-## Setup (before recording)
+## 0. Setup & Repeatable Reset (Before Recording)
 
 ```bash
-# Sandbox mode (fastest)
-npm ci
-npm run dev
-
-# OR full stack mode (shows CDC)
-test -f .env || cp .env.example .env
+# 1. Start infrastructure (PostgreSQL, Redpanda, Debezium Connect, MongoDB, Redis)
 npm run infra:up
-npm run seed
-npm run dev
+
+# 2. Start paired Live Operations (:4611) & Simulation (:4601)
+bash scripts/environments.sh
 ```
 
-Wait for "API ready on :4400" and "BFF ready on :4401" messages.
+Read the generated live supervisor password before recording:
 
-Open browser: http://127.0.0.1:4401
-
----
-
-## Act 1: Baseline state (90 seconds)
-
-**Screen**: Login page
-
-**Narrate**:
-> "SupplyChain Sentinel protects requirement fulfilment under disruption. I'll sign in as a supervisor to see the network baseline."
-
-**Action**: Select **Supervisor** role, click **Open demo**
-
-**Screen**: Overview dashboard
-
-**Narrate**:
-> "The dashboard shows delivery deadlines and cold-chain status. All shipments are currently within temperature limits."
-
-**Action**: Click **Inventory** tab
-
-**Screen**: Inventory list
-
-**Narrate**:
-> "Inventory tracks stock levels, automatic reorder thresholds, and donor commitments that cannot be preempted."
-
-**Action**: Click **Shipments** tab, scroll to SH-1
-
-**Screen**: Shipment list showing SH-1 temperature 4.5°C
-
-**Narrate**:
-> "Shipment SH-1 is carrying 120 vaccine doses at 4.5 degrees Celsius, within the required 2-8 degree cold chain."
-
----
-
-## Act 2: Temperature breach incident (90 seconds)
-
-**Action**: Click **Demo** menu → **Temperature rise**
-
-**Screen**: Shipment SH-1 now shows 9.2°C with red warning
-
-**Narrate**:
-> "A temperature sensor reports 9.2 degrees, exceeding the safe threshold. The system immediately places a quality hold on this cargo."
-
-**Action**: Click **Alerts** tab
-
-**Screen**: Alert queue showing "Cargo quality hold"
-
-**Narrate**:
-> "The supervisor alert queue now shows the incident. The affected requirement is at risk — 120 doses cannot be delivered from this shipment."
-
-**Action**: Click **Recovery** tab
-
-**Screen**: Recovery plan list
-
-**Narrate**:
-> "The recovery engine has generated alternative options. Let's inspect the top-ranked plan."
-
----
-
-## Act 3: Recovery decision (120 seconds)
-
-**Action**: Click on first plan in list (48-unit transfer)
-
-**Screen**: Plan detail modal
-
-**Narrate**:
-> "This plan proposes transferring 48 doses from a nearby warehouse hub. The decision details show the feasibility projection: source availability, vehicle capacity, travel time, and service window."
-
-**Action**: Scroll to show Expected service: 48 units, Cost breakdown
-
-**Narrate**:
-> "The objective function prioritizes deadline adherence over cost. This meets the immediate critical tranche of 48 doses, leaving 72 still short. Notice the independent validator status is pending — no dispatch happens without it."
-
-**Action**: Click **Reserve**
-
-**Screen**: Toast notification "Resources reserved"
-
-**Narrate**:
-> "Reservation is a transactional gate. The warehouse quantity and vehicle are now held exclusively for this plan. Concurrent attempts on the same resources would be rejected."
-
-**Action**: Click **Authorize** (may need to scroll or reopen plan)
-
-**Screen**: Toast notification about authorization decision
-
-**Narrate**:
-> "Authorization checks the supervisor's spend limit and required permissions. This passes. Next, the independent validator runs the same feasibility check to prevent execution of invalid plans."
-
-**Action**: Click **Validate** (if button visible, otherwise continue)
-
-**Screen**: Validation result
-
-**Narrate**:
-> "Independent validation passed. All gates are now green."
-
-**Action**: Click **Dispatch**
-
-**Screen**: Toast "1 simulated dispatch"
-
-**Narrate**:
-> "Dispatch generates execution intents. In a production system, these would trigger fleet management APIs. Here, they're simulated immediately for demonstration."
-
-**Action**: Click **Execute**
-
-**Screen**: Toast "1 simulated receipt"
-
-**Narrate**:
-> "Execution simulates the transfer completing. Let's verify the demand was credited."
-
----
-
-## Act 4: Verification (60 seconds)
-
-**Action**: Click **Demand** tab
-
-**Screen**: Requirement detail showing 48 verified, 72 short
-
-**Narrate**:
-> "The requirement now shows 48 doses verified — usable service credit. 72 remain short. Importantly, the held shipment earned zero credit. Physical arrival without quality does not count as service."
-
-**Action**: Click on the requirement, then **Show history** (if available)
-
-**Screen**: History log showing receipt event
-
-**Narrate**:
-> "The audit trail preserves the receipt event with timestamp. This evidence chain is immutable — a later data correction would be recorded as new evidence, not by editing history."
-
-**Action**: Return to **Recovery** tab
-
-**Screen**: Plan list now shows executed plan as completed
-
-**Narrate**:
-> "The executed plan is marked complete. The system would continue monitoring for further disruptions and re-plan if needed."
-
----
-
-## Act 5: Alternative scenario comparison (60 seconds)
-
-**Action**: Click **Demo** menu → **Reset demo** → **Confirm**
-
-**Screen**: Dashboard resets
-
-**Narrate**:
-> "Let me demonstrate scenario comparison. I'll reset the demo to baseline."
-
-**Action**: Click **Demo** menu → **Stationary GPS**
-
-**Screen**: Shipment list shows vehicle stopped
-
-**Narrate**:
-> "This scenario simulates a vehicle breakdown — GPS coordinates haven't changed for 60 seconds."
-
-**Action**: Click **Alerts** tab
-
-**Screen**: Alert showing "Telemetry stale" or similar
-
-**Narrate**:
-> "The system flags stale telemetry as a distinct incident class. Missing evidence is different from observed breach."
-
-**Action**: Click **Demo** menu → **Show compound scenario**
-
-**Screen** (if implemented): Separate hospital scenario results
-
-**Narrate**:
-> "The compound facility test runs two parallel scenarios: with and without emergency stock. One achieves 500 doses, the other reports a 100-dose shortage. Both preserve donor commitments — higher-tier objectives never sacrifice protected requirements for general demand."
-
----
-
-## Act 6: Technical verification (optional, 60 seconds)
-
-**If time allows and running full stack**:
-
-**Action**: Open second terminal, run:
 ```bash
-npm run monitor -- --once
+cat .sentinel/live-password
 ```
 
-**Screen**: Terminal output showing metrics
+**Repeatable Reset**: To restore Simulation to its clean baseline between takes without touching Live data:
 
-**Narrate**:
-> "The monitoring script queries Prometheus metrics: request rate, cycle duration, reservation conflicts. The API exposes detailed telemetry for observability."
-
-**Action**: Open http://127.0.0.1:38083/connectors/sentinel/status in browser
-
-**Screen**: Debezium connector status
-
-**Narrate**:
-> "This shows the Debezium CDC connector status — it's consuming from the PostgreSQL outbox and publishing events to Kafka. The BFF receives these events and pushes to connected clients via WebSocket."
+- In UI: **Demo** → **Reset demo** → **Confirm reset** (or `POST http://127.0.0.1:4601/api/simulator/reset`).
 
 ---
 
-## Closing (30 seconds)
+## Part A: PowerPoint Narration (`submission/Sentinel.pptx`, Slides 1–17)
 
-**Screen**: Back to Overview dashboard
-
-**Narrate**:
-> "SupplyChain Sentinel demonstrates requirement-centric recovery: quantity conservation, independent validation, objective hierarchy, and audit trails. The deterministic engine needs no LLM or paid API — correctness is proven in tests with hand-checkable oracle values. Simulation boundaries are explicit: no real vehicles, no actual suppliers, synthetic GPS. Production deployment would replace these boundaries with live integrations while preserving the correctness properties. Thank you."
-
-**Action**: Stop recording
+1. **Slide 1 (Title)**: "SupplyChain Sentinel is a requirement-centric cold-chain and supply-recovery platform built for Hackathon Brief #15. It protects clinical and grocery deliveries under delay, temperature breach, stock shortage, and vehicle loss."
+2. **Slide 2 (Problem Statement)**: "Physical arrival does not guarantee usable supply. A truck can arrive on time with spoiled 10 °C vaccines. Sentinel tracks shipment delays, GPS, cold-chain excursions, supervisor escalations, and nearest-hub reorder drafts."
+3. **Slide 3 (Challenges & Guarantees)**: "Ordinary trackers count arrival, risk stripping donor clinics, and allow concurrent double-booking. Sentinel enforces zero phantom credit, donor reserve floors, PostgreSQL exclusion locks, and four execution gates."
+4. **Slide 4 (Closed-Loop Solution)**: "Our pure TypeScript engine runs deterministically with zero LLM dependencies, turning telemetry and ledger state into validated recovery actions."
+5. **Slide 5 (Four Role Workspaces)**: "Four operational roles — Supervisor Command Center, Dispatcher Fleet Control, Warehouse Manager Inventory Operations, and Driver My Delivery — each with server-enforced access."
+6. **Slide 6 (8 Recovery Skills & Objectives)**: "Eight typed skills — reallocate, reroute, reschedule, acquire, split/combine, protect/restrict, reconcile, investigate — ranked lexicographically from life-safety harm down to churn."
+7. **Slide 7 (System Architecture)**: "Web microfrontends and Expo mobile share `packages/ui`, talking through a Fastify BFF to an authoritative Fastify API backed by PostgreSQL, Debezium, Redpanda, MongoDB, and Redis."
+8. **Slide 8 (Cross-Platform, MFE & BFF)**: "React Native shared screens power web, Android, and iOS exports. `control-room` and `assurance` build as independent Vite remotes behind the REST/WebSocket BFF."
+9. **Slide 9 (Polyglot Persistence & Caching)**: "PostgreSQL holds the ACID ledger and outbox; MongoDB archives CDC events idempotently; Redis caches environment-scoped snapshots (`MISS → HIT → CDC bust`)."
+10. **Slide 10 (CDC Event Streaming)**: "Committed database changes flow through the outbox → Debezium WAL capture → Redpanda → BFF Kafka consumer → MongoDB + Redis invalidation + WebSocket push."
+11. **Slide 11 (Security & Alerting)**: "64/64 automated tests pass, Gitleaks finds zero secrets, 0 high npm advisories, 2.72 ms cycle p95, and Prometheus alert rules transition `inactive → pending → firing → inactive`."
+12. **Slide 12 (Live vs Simulation Isolation)**: "Live Operations uses real UTC time, empty initial state, and authenticated inputs with physical adapters cleanly blocked at 409; Simulation isolates all sandbox state in dedicated DB, cache keys, topic, and Mongo collection."
+13. **Slides 13–14 (Theoretical Deployment & Multi-Region HA — PPT Only)**: "Stateless BFF/API pods scale via HPA; inventory pools stay pinned to a single primary writer per region with fenced failover to prevent split-brain double allocation."
+14. **Slide 15 (Theoretical Legacy Java/EDI Integration — PPT Only)**: "An on-premise DMZ Spring Boot adapter bridges SOAP and EDI 856/861/940 over outbound-only mTLS into Kafka without exposing internal Java ports."
+15. **Slides 16–17 (Verified Results & Boundaries)**: "Recovered 48/120 vaccine doses on time with 72 explicitly short, 500/400 compound comparison, and honest boundaries for carrier dispatch, IoT sensors, OSRM routing, and iOS device runtime."
 
 ---
 
-## Evidence checklist
+## Part B: Live Application Walkthrough (~6 minutes)
 
-After demo recording, verify these artifacts exist in `submission/evidence/`:
+### Act 1 — Live Operations & Mode Switch (60 s)
+1. Open **http://127.0.0.1:4611**. Show that demo role shortcuts are disabled in Live Operations.
+2. Sign in as `supervisor@localhost` with `.sentinel/live-password`.
+3. Point out the empty operational state (`No operational records yet`), `Telemetry API enabled`, `Physical dispatch (unavailable)`, and the optional `Import operational manifest` form.
+4. Click **Live Operations** pill in the header → **Open simulation** (switches cleanly to **http://127.0.0.1:4601**).
 
-- [ ] `login.png` — Initial dashboard
-- [ ] `demo.png` — Temperature breach alert
-- [ ] `demand.png` — Verified doses after recovery
-- [ ] `integration.txt` — CDC verification log (if full stack)
-- [ ] `checks.txt` — `npm run check` output (52 tests passing)
-- [ ] `scan.txt` — Security scan results
-- [ ] `compose.txt` — Docker stack startup log (if full stack)
-- [ ] `android.png` — Mobile app screenshot
-- [ ] `benchmark.json` — Performance metrics
+### Act 2 — Four Operational Roles (90 s)
+1. Sign in as **Driver** (`Open demo`) → show mobile-first **My delivery** (`VEH-1 · SH-1`, temperature, **Report an issue** → **Delay** → **Send report**). Sign out.
+2. Sign in as **Warehouse Manager** (`Open demo`) → show **Inventory Operations**, stock lines per site, **Open movements**, and **Reorder drafts** (nearest eligible hub). Sign out.
+3. Sign in as **Dispatcher** (`Open demo`) → show map-first **Fleet Control**, vector/schematic map, routes, temperature overlay, and vehicle details. Sign out.
+4. Sign in as **Supervisor** (`Open demo`) → show **Command Center** bento dashboard and **Notifications** drawer containing the driver's Delay report.
 
-## Troubleshooting
+### Act 3 — Disruption Injection & Recovery Gates (120 s)
+1. Open **Demo** (`Scenario lab`). Click **+15 min** to show simulated clock control, then click **Shipment delay** and **Temperature rise**.
+2. Open **Shipments** → show `SH-1` at `10 °C`, **Quality hold**, and temperature trace.
+3. Open **Alerts** → show critical `Cold Excursion` and `Delay` incidents, evidence trail, and supervisor acknowledgement.
+4. Open **Recovery** → select the recommended `48 doses` transfer plan. Expand **Decision details** (objective vector + donor floor), then click **Reserve** → **Authorize** → **Dispatch** → **Execute**.
 
-**Services won't start**: Check ports 4400/4401 not in use, Node 22 installed, npm ci completed
+### Act 4 — Verified Receipts, Compound Recovery & CDC/Observability (90 s)
+1. Open **Overview** / **Demand** → confirm **48 / 120 doses** verified on time and **72 short** (compromised cargo earned zero credit). Click **Run recovery** to replan residual demand.
+2. Open **Demo** → inject **Fleet outage** or run **Compound recovery** (`Original plan`: 100/400, `With backup`: 500/0, `Without reserve`: 400/100).
+3. Open **Assurance** → inspect **Service path** (`API → postgres → Debezium → Redpanda → BFF`, `redis`, `MongoDB`, `WebSocket`, `Telemetry`, `Dispatch`, `Receipts`) and recent CDC events.
+4. In a terminal (optional quick proof): run `node scripts/rehearse-e2e.mjs` or `PATH="/tmp/sentinel-prom/usr/bin:$PATH" bash scripts/alert-proof.sh`, then reset Simulation and refresh **http://127.0.0.1:4611** to prove Live Operations remained untouched (`0` records).
 
-**Temperature rise doesn't trigger alert**: Ensure fresh demo (no previous mutations), wait 2 seconds for detection cycle
+---
 
-**Reservation fails**: Likely concurrent access — reset demo and retry immediately
+## Service Failure Recovery During Recording
 
-**CDC not working**: Check Docker containers running (`docker compose ps`), connector status at port 38083, Kafka topics created
-
-**WebSocket not pushing**: Check browser console for connection, BFF health endpoint at :4401/health
-
-**Video recording tips**: Use OBS Studio or similar, 1920×1080 minimum, include audio narration, show face in corner (optional but adds credibility), keep under 10 minutes total
+- **Port conflict or stale session**: Stop stack (`Ctrl+C`), ensure Docker containers are healthy (`docker compose ps`), restart `bash scripts/environments.sh`.
+- **Simulation state already mutated**: Go to **Demo → Reset demo → Confirm reset**.
+- **Verify all services ready**: `curl -s http://127.0.0.1:4601/ready && curl -s http://127.0.0.1:4611/ready`.

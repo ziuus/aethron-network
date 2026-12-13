@@ -50,7 +50,7 @@ SupplyChain Sentinel is a **requirement-centric supply recovery platform** that 
 - **Idempotent replay**: Same event sequence produces same hash, suppresses external sends
 - **Reservation mutual exclusion**: PostgreSQL transactions serialize concurrent attempts (150-100=50 in race test)
 
-**57 tests pass** covering feasibility projection, validator mutations, reservation conflicts, replay determinism, objective fixtures, API/BFF smoke tests, safety constraints.
+**64 tests pass** across 9 suites covering feasibility projection, validator mutations, reservation conflicts, replay determinism, objective fixtures, role authorization, environment isolation, and safety constraints.
 
 ### Real-time integration
 
@@ -138,14 +138,26 @@ npm run dev
 
 Verify CDC pipeline: `npm run verify:stack`
 
+### Paired Live Operations + Simulation (with CDC)
+
+```bash
+npm run infra:up
+bash scripts/environments.sh
+cat .sentinel/live-password
+```
+
+- **Live Operations:** <http://127.0.0.1:4611> (`supervisor@localhost`)
+- **Simulation Sandbox:** <http://127.0.0.1:4601> (demo roles enabled)
+
 ### Verification commands
 
 ```bash
-npm run check        # 57 tests, typecheck, lint
-npm run build:web    # Build shell + remotes
-npm run scan         # Security audit + Gitleaks
-npm run benchmark    # Performance metrics (23ms median cycle)
-npm run monitor      # API metrics (Prometheus)
+npm run check                                           # 64 tests, typecheck, lint
+npm run build:web                                       # Build shell + remotes
+npm run scan                                            # Security audit + Gitleaks
+npm run benchmark                                       # Cycle latency (1.87 ms median / 2.72 ms p95)
+PATH="/tmp/sentinel-prom/usr/bin:$PATH" bash scripts/alert-proof.sh  # Prometheus alert proof
+node scripts/rehearse-e2e.mjs                           # 25-step paired stack rehearsal
 ```
 
 ---
@@ -181,13 +193,17 @@ All in `submission/evidence/`:
 | `demand.png` | 48 verified doses, 72 short (after recovery) |
 | `android.png` | Mobile app screenshot |
 | `integration.txt` | End-to-end CDC verification log |
-| `pass2/checks.txt` | 57 tests passing output |
+| `pass2/checks.txt` | Earlier 57-test check output (superseded by current 64/64 suite) |
+| `e2e-rehearsal.txt` | 25-step paired Live + Simulation rehearsal log |
+| `environments/` | Live Operations, Simulation, mode-switch captures + `environments-walkthrough.webm` |
+| `roles/` | Desktop & mobile captures for all 4 roles |
 | `scan.txt` | Security scan results (0 high findings, 3 moderate Expo deps) |
 | `compose.txt` | Docker stack startup log |
-| `benchmark.json` | Performance metrics (23ms p50 cycle time) |
+| `benchmark.json` | Performance metrics (1.87ms median, 2.72ms p95 cycle time) |
 | `monitor.jsonl` | API metrics sample |
 
-PowerPoint deck: `submission/Sentinel.pptx` (2.6MB)
+PowerPoint deck: `submission/Sentinel.pptx` (17 slides)  
+Final Acceptance Report: `submission/FINAL-ACCEPTANCE-REPORT.md`
 
 ---
 
@@ -202,43 +218,21 @@ PowerPoint deck: `submission/Sentinel.pptx` (2.6MB)
 - Demo credentials (not OAuth/SAML)
 
 ### Technical gaps
-- No load testing beyond synthetic benchmarks
-- No multi-region deployment (design only)
-- No chaos engineering tests
-- Security hardening incomplete (rate limiting, circuit breakers planned)
-- The native app uses a light palette and a schematic network. The interactive vector map and dark theme run on web.
+- Physical fleet dispatch, receipt PoD, IoT sensor SDK, and commercial OSRM road proxy are unconfigured in Live mode (blocked explicitly at HTTP `409`)
+- Enterprise OAuth/OIDC IdP and automated SQL migrations (Flyway/Liquibase) not yet added
+- No multi-region deployment or live Java/EDI adapter (theoretical PPT architecture only)
+- Native iOS runtime and post-redesign Android device runtime remain unverified (bundles exported cleanly; earlier Android emulator captures recorded)
 
-**All limitations documented** in `docs/handoff.md` §Known limitations.
-
----
-
-## Rubric self-assessment
-
-**Strong** (8-10 points expected):
-- Modular microservices with clear boundaries
-- Polyglot persistence (3 databases, different purposes)
-- Event streaming & CDC pipeline verified end-to-end
-- React Native composition across web/Android/iOS
-- AI/ML decision-making (deterministic engine with proven correctness)
-
-**Moderate** (6-7 points expected):
-- Code review & security (basic rules, automated workflow)
-- Observability (metrics exposed, alerting not configured)
-- Frontend evidence includes the recorded workflow and responsive captures in both web themes.
-- Deployment strategy (theoretical design, not live)
-- Legacy integration (design only, no implementation)
-
-**Overall estimate**: 75-85/100 points (strong technical foundation, honest about simulation boundaries)
+**Authoritative acceptance assessment**: [submission/FINAL-ACCEPTANCE-REPORT.md](submission/FINAL-ACCEPTANCE-REPORT.md)
 
 ---
 
 ## Human-only release tasks
 
-- [ ] **Record video**: 8-10 minute screen recording with voice narration following `submission/demo.md` script
-- [ ] **Verify deadline**: Confirm November 13, 2026 5:00 PM cutoff (handbook page 169)
-- [ ] **Publish repository**: Push to GitHub, make public, verify all files committed
-- [ ] **Share links**: Submit repository URL + video URL via event portal
-- [ ] **Final check**: No commits after 5:00 PM cutoff (modifications after deadline = disqualification)
+- [ ] **Record video**: Continuous 8–10 minute screen recording with voice narration (PPT slides first, then live demo) following `submission/demo.md`
+- [ ] **Verify deadline**: Confirm official event cutoff before uploading or pushing
+- [ ] **Publish repository**: Configure GitHub remote, push `feat/premium-ui` (or intended default branch), verify clean remote state
+- [ ] **Share links**: Upload submission materials + video to the required cloud storage location and share link via event portal
 
 ---
 
