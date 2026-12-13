@@ -1,36 +1,36 @@
 import { Platform } from 'react-native';
 /**
- * Design System Tokens — SupplyChain Sentinel Premium
+ * Design System Tokens — Aethron Network
  *
- * Orange-themed supply chain intelligence platform
- * Professional data visualization aesthetic
+ * Premium Industrial Minimalism
+ * Warm-white surfaces, charcoal depth, restrained orange accents
  */
 
-// Core Brand Colors — Orange Primary + Neutral Base
+// Core Brand Colors — Premium Industrial Palette
 export const colors = {
-  // Primary Orange Palette
+  // Primary Orange Palette — Restrained Accent
   orange50: Platform.OS === 'web' ? 'var(--orange50, #FFF7ED)' : '#FFF7ED',
-  orange100: Platform.OS === 'web' ? 'var(--orange50)' : '#fff0e6',
-  orange200: '#FED7AA',
-  orange300: '#FDBA74',
-  orange400: '#e98242',
-  orange500: '#CC5015', // Primary brand
-  orange600: Platform.OS === 'web' ? 'var(--accent)' : '#b84610', // Primary dark
-  orange700: Platform.OS === 'web' ? 'var(--accent)' : '#b84610',
-  orange800: '#9A3412',
-  orange900: '#7C2D12',
+  orange100: Platform.OS === 'web' ? 'var(--orange50)' : '#FFF4E6',
+  orange200: '#FFE4CC',
+  orange300: '#FFD1A3',
+  orange400: '#FFB366',
+  orange500: '#EA580C', // Primary brand accent
+  orange600: Platform.OS === 'web' ? 'var(--accent)' : '#C74A0A', // Primary dark
+  orange700: Platform.OS === 'web' ? 'var(--accent)' : '#A33D08',
+  orange800: '#7C2D12',
+  orange900: '#5A1F0A',
 
-  // Neutral Palette
-  slate50: '#F8FAFC',
-  slate100: Platform.OS === 'web' ? 'var(--slate100, #F1F5F9)' : '#F1F5F9',
-  slate200: Platform.OS === 'web' ? 'var(--borderSoft)' : '#e9e9e5',
-  slate300: Platform.OS === 'web' ? 'var(--border)' : '#dfdfda',
-  slate400: '#94A3B8',
-  slate500: '#64748B',
-  slate600: '#475569',
-  slate700: '#334155',
-  slate800: '#1E293B',
-  slate900: '#0F172A',
+  // Neutral Palette — Warm White to Charcoal
+  slate50: '#FAFAF9', // Warm white
+  slate100: Platform.OS === 'web' ? 'var(--slate100, #F5F5F4)' : '#F5F5F4', // Warm light
+  slate200: Platform.OS === 'web' ? 'var(--borderSoft)' : '#E7E5E4', // Soft border
+  slate300: Platform.OS === 'web' ? 'var(--border)' : '#D6D3D1', // Border
+  slate400: '#A8A29E', // Muted
+  slate500: '#78716C', // Mid gray
+  slate600: '#57534E', // Charcoal light
+  slate700: '#44403C', // Charcoal
+  slate800: '#292524', // Charcoal dark
+  slate900: '#1C1917', // Deep charcoal
 
   successBg: Platform.OS === 'web' ? 'var(--positive-bg)' : '#e9f5ee',
   errorBg: Platform.OS === 'web' ? 'var(--negative-bg)' : '#fcefeb',
@@ -45,31 +45,31 @@ export const colors = {
   info: Platform.OS === 'web' ? 'var(--muted)' : '#686862',
   infoDim: Platform.OS === 'web' ? 'var(--muted)' : '#686862',
 
-  // Surface & Background
-  bg: Platform.OS === 'web' ? 'var(--bg, #FAFBFC)' : '#FAFBFC',
-  bgDark: '#F8FAFC',
-  panel: Platform.OS === 'web' ? 'var(--panel, #FFFFFF)' : '#FFFFFF',
-  panelAlt: Platform.OS === 'web' ? 'var(--panelAlt, #F9FAFB)' : '#F9FAFB',
+  // Surface & Background — Warm White Base
+  bg: Platform.OS === 'web' ? 'var(--bg, #FAFAF9)' : '#FAFAF9', // Warm white
+  bgDark: '#F5F5F4', // Slightly darker warm
+  panel: Platform.OS === 'web' ? 'var(--panel, #FFFFFF)' : '#FFFFFF', // Pure white panels
+  panelAlt: Platform.OS === 'web' ? 'var(--panelAlt, #FAFAF9)' : '#FAFAF9', // Warm white alt
   raised: Platform.OS === 'web' ? 'var(--raised, #FFFFFF)' : '#FFFFFF',
-  overlay: 'rgba(15, 23, 42, 0.7)',
+  overlay: 'rgba(28, 25, 23, 0.7)', // Charcoal overlay
 
-  // Borders
-  border: Platform.OS === 'web' ? 'var(--border, #E2E8F0)' : '#E2E8F0',
-  borderSoft: Platform.OS === 'web' ? 'var(--borderSoft, #F1F5F9)' : '#F1F5F9',
-  borderEmphasis: '#CBD5E1',
-  borderOrange: '#FED7AA',
+  // Borders — Minimal & Clean
+  border: Platform.OS === 'web' ? 'var(--border, #E7E5E4)' : '#E7E5E4', // Soft warm border
+  borderSoft: Platform.OS === 'web' ? 'var(--borderSoft, #F5F5F4)' : '#F5F5F4', // Barely there
+  borderEmphasis: '#D6D3D1', // Stronger when needed
+  borderOrange: '#FFE4CC', // Soft orange border
 
-  // Text
-  text: Platform.OS === 'web' ? 'var(--text, #0F172A)' : '#0F172A',
-  textMuted: Platform.OS === 'web' ? 'var(--textMuted, #475569)' : '#475569',
-  textFaint: Platform.OS === 'web' ? 'var(--textFaint, #64748B)' : '#64748B',
-  textInverse: '#FFFFFF',
-  textOrange: '#EA580C',
+  // Text — Charcoal Primary
+  text: Platform.OS === 'web' ? 'var(--text, #1C1917)' : '#1C1917', // Deep charcoal
+  textMuted: Platform.OS === 'web' ? 'var(--textMuted, #57534E)' : '#57534E', // Charcoal light
+  textFaint: Platform.OS === 'web' ? 'var(--textFaint, #78716C)' : '#78716C', // Mid gray
+  textInverse: '#FAFAF9', // Warm white on dark
+  textOrange: '#EA580C', // Accent text
 
-  // Interactive
-  link: '#CC5015',
-  linkHover: '#EA580C',
-  focus: '#e98242',
+  // Interactive — Restrained Orange
+  link: '#EA580C', // Primary orange
+  linkHover: '#C74A0A', // Darker on hover
+  focus: '#EA580C', // Orange focus ring
 };
 
 // Typography Scale — Inter + JetBrains Mono
@@ -145,15 +145,15 @@ export const radius = {
   full: 9999,
 };
 
-// Shadows — Elevation system
+// Shadows — Subtle Elevation (Minimal)
 export const shadows = {
-  sm: '0 1px 2px rgba(0, 0, 0, 0.05)',
-  md: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
-  lg: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
-  xl: '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
-  '2xl': '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-  orange: '0 4px 14px rgba(249, 115, 22, 0.25)',
-  inner: 'inset 0 2px 4px rgba(0, 0, 0, 0.06)',
+  sm: '0 1px 2px rgba(0, 0, 0, 0.04)', // Barely visible
+  md: '0 2px 8px rgba(0, 0, 0, 0.06)', // Soft lift
+  lg: '0 4px 16px rgba(0, 0, 0, 0.08)', // Moderate depth
+  xl: '0 8px 24px rgba(0, 0, 0, 0.1)', // Strong elevation
+  '2xl': '0 16px 48px rgba(0, 0, 0, 0.12)', // Maximum depth
+  orange: '0 4px 16px rgba(234, 88, 12, 0.15)', // Soft orange glow
+  inner: 'inset 0 1px 2px rgba(0, 0, 0, 0.04)', // Subtle inner
 };
 
 // Z-Index Layers
@@ -229,70 +229,70 @@ export const statusColors = {
   default: colors.textMuted,
 };
 
-// Supply Chain Specific Colors
+// Supply Chain Specific Colors — Industrial Palette
 export const supplyChainColors = {
   // Temperature Zones
-  tempCritical: '#DC2626',
-  tempWarning: '#F59E0B',
-  tempNormal: '#10B981',
+  tempCritical: '#DC2626', // Warm red
+  tempWarning: '#EA580C', // Orange
+  tempNormal: '#059669', // Emerald green
 
   // Priority Levels
   priorityCritical: '#DC2626',
-  priorityHigh: '#CC5015',
+  priorityHigh: '#EA580C',
   priorityMedium: '#F59E0B',
   priorityLow: '#3B82F6',
 
   // Resource Types
-  vaccine: '#8B5CF6',
-  medicine: '#EC4899',
-  equipment: '#14B8A6',
-  supply: '#6366F1',
+  vaccine: '#7C3AED', // Violet
+  medicine: '#EC4899', // Pink
+  equipment: '#0D9488', // Teal
+  supply: '#6366F1', // Indigo
 
   // Vehicle Status
-  vehicleActive: '#10B981',
-  vehicleIdle: '#94A3B8',
-  vehicleMaintenance: '#F59E0B',
-  vehicleOffline: '#64748B',
+  vehicleActive: '#059669', // Emerald
+  vehicleIdle: '#78716C', // Gray
+  vehicleMaintenance: '#EA580C', // Orange
+  vehicleOffline: '#57534E', // Muted charcoal
 
   // Facility Types
-  warehouse: '#3B82F6',
-  hospital: '#EF4444',
-  clinic: '#CC5015',
-  lab: '#8B5CF6',
+  warehouse: '#3B82F6', // Blue
+  hospital: '#DC2626', // Red
+  clinic: '#EA580C', // Orange
+  lab: '#7C3AED', // Violet
 };
 
-// Map & Visualization Colors
+// Map & Visualization Colors — Monochromatic with Selective Orange
 export const visualizationColors = {
-  // Heatmap Scale (Blue to Orange to Red)
+  // Heatmap Scale (Warm Monochrome to Orange)
   heatmap: [
-    '#DBEAFE',
-    '#93C5FD',
-    '#60A5FA',
-    '#3B82F6',
-    '#FED7AA',
-    '#FDBA74',
-    '#e98242',
-    '#CC5015',
-    '#EF4444',
-    '#DC2626',
+    '#F5F5F4', // Lightest warm
+    '#E7E5E4',
+    '#D6D3D1',
+    '#A8A29E',
+    '#FFE4CC', // Soft orange
+    '#FFD1A3',
+    '#FFB366',
+    '#EA580C', // Primary orange
+    '#C74A0A',
+    '#A33D08', // Deepest orange
   ],
 
-  // Route Colors
-  routePrimary: '#CC5015',
-  routeSecondary: '#3B82F6',
-  routeAlternate: '#8B5CF6',
-  routeBackup: '#10B981',
+  // Route Colors — Minimal Palette
+  routePrimary: '#EA580C', // Orange primary
+  routeSecondary: '#78716C', // Charcoal muted
+  routeAlternate: '#7C3AED', // Violet accent
+  routeBackup: '#059669', // Emerald accent
 
-  // Chart Palette
+  // Chart Palette — Restrained Industrial
   chart: [
-    '#CC5015', // Orange
-    '#3B82F6', // Blue
-    '#10B981', // Green
-    '#8B5CF6', // Purple
+    '#EA580C', // Orange (primary)
+    '#78716C', // Charcoal
+    '#059669', // Emerald
+    '#7C3AED', // Violet
     '#F59E0B', // Amber
-    '#EC4899', // Pink
-    '#14B8A6', // Teal
-    '#EF4444', // Red
+    '#3B82F6', // Blue
+    '#0D9488', // Teal
+    '#DC2626', // Red (critical)
   ],
 };
 

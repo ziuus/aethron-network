@@ -12,6 +12,8 @@ export class UpstreamError extends Error {
 }
 
 export interface ApiClient {
+  team?(actor:Actor,input?:unknown):Promise<unknown>;
+  verifyAccount?(input:unknown):Promise<{user:import('@sc/contracts').User|null}>;
   manifest?(actor:Actor,input:unknown):Promise<unknown>;
   record?(actor: Actor, input: unknown): Promise<unknown>;
   delivery?(actor: Actor, report?: unknown): Promise<unknown>;
@@ -38,6 +40,12 @@ export class HttpApiClient implements ApiClient {
     private readonly mode: 'live' | 'simulation' = (process.env.OPERATING_MODE as 'live' | 'simulation') ?? 'simulation',
   ) {}
 
+  team(actor:Actor,input?:unknown){
+    return this.call('/api/v1/team',input===undefined?{method:'GET'}:{method:'POST',body:JSON.stringify(input)},actor)
+  }
+  verifyAccount(input:unknown){
+    return this.call<{user:import('@sc/contracts').User|null}>('/api/v1/team/verify',{method:'POST',body:JSON.stringify(input)})
+  }
   async observations() {
     const [health, response] = await Promise.all([
       this.call<{ store: string }>('/health', { method: 'GET' }),

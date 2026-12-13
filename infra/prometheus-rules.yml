@@ -196,4 +196,4 @@ groups:
         labels:
           severity: critical
         annotations:
-          summary: "Sentinel API scrape failed on {{ $labels.instance }}"
+          summary: "Aethron API scrape failed on {{ $labels.instance }}"

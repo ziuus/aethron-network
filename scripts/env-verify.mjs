@@ -91,14 +91,14 @@ try {
 
   // 1. Live Operations: verify no demo button, login with credentials, empty state & manifest drawer, then switch to Simulation
   await page.goto(LIVE_BFF, { waitUntil: 'networkidle' });
-  assert.equal(await page.getByText('Open demo', { exact: true }).count(), 0, 'Demo roles must not appear in Live');
+  assert.equal(await page.getByRole('button', { name: /Supervisor/ }).count(), 0, 'Demo roles must not appear in Live');
   await page.getByText('Live Operations · Sign in').waitFor();
   await shot('live-login');
 
   await page.getByPlaceholder('email@organization.com').fill('supervisor@localhost');
   await page.getByPlaceholder('Enter your password').fill(livePass);
   await page.getByText('Sign In', { exact: true }).click();
-  await page.getByText('No operational records yet').waitFor();
+  await page.getByText('Set up your network').waitFor();
   await page.getByText(/Telemetry API enabled/).waitFor();
   await page.getByText(/Physical dispatch \(unavailable\)/).waitFor();
   await shot('live-empty');
@@ -122,7 +122,6 @@ try {
 
   // 2. Simulation Mode: sign in as Supervisor, inspect Demo controls, inject faults, execute recovery, check Assurance & mobile
   await page.getByText('Supervisor', { exact: true }).click();
-  await page.getByText('Open demo', { exact: true }).click();
   await page.getByText('Command Center', { exact: true }).first().waitFor();
   await shot('sim-overview-light');
 

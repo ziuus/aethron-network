@@ -1,9 +1,8 @@
 :root {
   color-scheme: light;
-  background: #f8fafc;
+  background: #FAFAF9; /* Warm white */
   font-family:
-    ui-sans-serif,
-    system-ui,
+    'Inter',
     -apple-system,
     'Segoe UI',
     sans-serif;
@@ -23,8 +22,8 @@ body,
   margin: 0;
   min-height: 100%;
   height: 100%;
-  background: #f8fafc;
-  color: #edf3f8;
+  background: #FAFAF9; /* Warm white */
+  color: #1C1917; /* Deep charcoal */
 }
 
 #root {
@@ -67,45 +66,45 @@ body,
 }
 
 :root {
-  --bg: #f7f7f5;
-  --panel: #fff;
-  --raised: #fff;
-  --panelAlt: #f1f1ee;
-  --text: #21211f;
-  --muted: #6a6965;
-  --border: #dfdfda;
-  --borderSoft: #e9e9e5;
-  --accent: #b84610;
-  --orange50: #fff0e6;
-  --success: #247154;
-  --danger: #b33e35;
-  --warning: #956016;
-  --positive-bg: #e9f5ee;
-  --negative-bg: #fcefeb;
-  --warning-bg: #fcf2de;
+  --bg: #FAFAF9; /* Warm white */
+  --panel: #FFFFFF; /* Pure white */
+  --raised: #FFFFFF;
+  --panelAlt: #F5F5F4; /* Warm light */
+  --text: #1C1917; /* Deep charcoal */
+  --muted: #57534E; /* Charcoal light */
+  --border: #D6D3D1; /* Border */
+  --borderSoft: #E7E5E4; /* Soft warm border */
+  --accent: #EA580C; /* Primary orange */
+  --orange50: #FFF4E6; /* Soft orange */
+  --success: #059669; /* Emerald */
+  --danger: #DC2626; /* Warm red */
+  --warning: #F59E0B; /* Amber */
+  --positive-bg: #ECFDF5; /* Emerald soft */
+  --negative-bg: #FEF2F2; /* Red soft */
+  --warning-bg: #FFF7ED; /* Orange soft */
   --textMuted: var(--muted);
-  --textFaint: var(--muted);
-  --faint: var(--muted);
+  --textFaint: #78716C; /* Mid gray */
+  --faint: #78716C;
   --slate100: var(--panelAlt);
 }
 :root[data-mode='dark'] {
   color-scheme: dark;
-  --bg: #111110;
-  --panel: #1b1b1a;
-  --raised: #20201f;
-  --panelAlt: #262624;
-  --text: #f3f2ee;
-  --muted: #aaa9a3;
-  --border: #3b3b38;
-  --borderSoft: #2c2c29;
-  --accent: #ffa36a;
-  --orange50: #39271c;
-  --success: #82cba9;
-  --danger: #ff998a;
-  --warning: #eac07a;
-  --positive-bg: #20342b;
-  --negative-bg: #392321;
-  --warning-bg: #372f20;
+  --bg: #1C1917; /* Deep charcoal */
+  --panel: #292524; /* Charcoal dark */
+  --raised: #44403C; /* Charcoal */
+  --panelAlt: #44403C; /* Charcoal */
+  --text: #FAFAF9; /* Warm white */
+  --muted: #A8A29E; /* Mid gray */
+  --border: #57534E; /* Charcoal light */
+  --borderSoft: #44403C; /* Charcoal */
+  --accent: #F97316; /* Bright orange */
+  --orange50: #44220C; /* Dark orange bg */
+  --success: #34D399; /* Bright emerald */
+  --danger: #F87171; /* Bright red */
+  --warning: #FCD34D; /* Bright amber */
+  --positive-bg: #1E3A2C; /* Dark emerald bg */
+  --negative-bg: #3A1E1E; /* Dark red bg */
+  --warning-bg: #3A2817; /* Dark orange bg */
 }
 body,
 #root {
@@ -433,39 +432,42 @@ button {
   }
 }
 
-/* Sentinel workspace */
+/* Aethron Network — Premium Industrial Minimalism */
 :root {
-  --bg: #f1f2f0;
-  --panelAlt: #f6f7f5;
-  --borderSoft: #ebecea;
-  --text: #20211f;
-  --muted: #636762;
-  --orange: #f46a35;
-  --orangeSoft: #fdece3;
-  --teal: #3f7d57;
-  --amber: #b17a22;
-  --red: #b84b3f;
-  --goodSoft: #e4eee2;
-  --warnSoft: #f7eeda;
-  --badSoft: #f8e4df;
-  --infoSoft: #e3edf2;
-  --lift: 0 2px 3px #161c1410, 0 9px 25px -17px #22292226;
-  --font: 'Manrope Variable', sans-serif;
+  --bg: #FAFAF9; /* Warm white */
+  --panel: #FFFFFF; /* Pure white panels */
+  --panelAlt: #F5F5F4; /* Warm light */
+  --borderSoft: #E7E5E4; /* Soft warm border */
+  --text: #1C1917; /* Deep charcoal */
+  --muted: #57534E; /* Charcoal light */
+  --orange: #EA580C; /* Primary brand accent */
+  --orangeSoft: #FFF4E6; /* Soft orange bg */
+  --teal: #059669; /* Emerald */
+  --amber: #F59E0B; /* Warm amber */
+  --red: #DC2626; /* Warm red */
+  --goodSoft: #ECFDF5; /* Emerald soft */
+  --warnSoft: #FFF7ED; /* Orange soft */
+  --badSoft: #FEF2F2; /* Red soft */
+  --infoSoft: #F0FDFA; /* Teal soft */
+  --lift: 0 2px 8px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04); /* Subtle elevation */
+  --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 :root[data-mode='dark'] {
-  --bg: #131514;
-  --panel: #1e211f;
-  --panelAlt: #282c29;
-  --borderSoft: #333734;
-  --orangeSoft: #3c281d;
-  --teal: #86c79c;
-  --amber: #e3b874;
-  --red: #ee9a8d;
-  --goodSoft: #1e3226;
-  --warnSoft: #3a2d17;
-  --badSoft: #3c211e;
-  --infoSoft: #1f2f36;
-  --lift: 0 3px 16px #0002;
+  --bg: #1C1917; /* Deep charcoal */
+  --panel: #292524; /* Charcoal dark */
+  --panelAlt: #44403C; /* Charcoal */
+  --borderSoft: #57534E; /* Charcoal light */
+  --text: #FAFAF9; /* Warm white text */
+  --muted: #A8A29E; /* Mid gray */
+  --orangeSoft: #44220C; /* Dark orange bg */
+  --teal: #34D399; /* Bright emerald */
+  --amber: #FCD34D; /* Bright amber */
+  --red: #F87171; /* Bright red */
+  --goodSoft: #1E3A2C; /* Dark emerald bg */
+  --warnSoft: #3A2817; /* Dark orange bg */
+  --badSoft: #3A1E1E; /* Dark red bg */
+  --infoSoft: #1E332E; /* Dark teal bg */
+  --lift: 0 4px 16px rgba(0, 0, 0, 0.3), 0 2px 4px rgba(0, 0, 0, 0.2); /* Strong dark elevation */
 }
 body,
 .controls,
@@ -2600,3 +2602,29 @@ body:has(.assurance-shell),
 .role-switch-list small{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
 .role-switch-list .mini-button.on{background:var(--orange50);color:var(--orange);border-color:var(--orange)}
 .drv-role-select{min-height:40px;padding:0 10px;border-radius:12px;border:1px solid var(--borderSoft);background:var(--panelAlt);color:var(--text);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+
+.ops-intake {display:grid;gap:18px;padding:4px 0 30px}
+.ops-picker {display:flex;flex-wrap:wrap;gap:6px}
+.ops-intake button,.ops-intake input,.ops-intake select {font:inherit;color:var(--text);background:var(--panelAlt);border:1px solid transparent;border-radius:12px;min-width:0;padding:11px 12px}
+.ops-picker button{font-size:13px;font-weight:550;padding:9px 12px}
+.ops-picker button[aria-pressed=true]{background:var(--text);color:var(--bg)}
+.ops-intake form{display:grid;gap:13px}
+.ops-intake label{display:grid;gap:6px;font-size:13px;color:var(--muted)}
+.ops-intake label:has([type=checkbox]){display:flex;align-items:center}
+.ops-intake input,.ops-intake select{font-size:15px;width:100%;min-height:44px}
+.ops-intake input[type=checkbox]{accent-color:#ea580c;width:18px;min-height:20px}
+.ops-intake :focus-visible{outline:2px solid #ea580c;outline-offset:2px}
+.ops-intake button.ops-save{background:#bd4306;color:#fff;font-weight:600;display:flex;align-items:center;justify-content:space-between;padding:14px 17px}
+.ops-intake p,.ops-intake small{font-size:13px;color:var(--muted);line-height:1.5}
+.ops-person,.ops-secret{display:flex;gap:8px;align-items:center;font-size:14px}
+.ops-person small{margin-left:auto}
+.ops-secret{flex-wrap:wrap}
+.desk header .orb[aria-label="Operations"]{display:flex;align-items:center;justify-content:center;gap:6px;width:auto;border-radius:30px;padding:0 15px;background:var(--text);color:var(--panel);font-size:13px;font-weight:600}
+.desk .empty-network{align-items:flex-start;text-align:left;min-height:0;padding:clamp(24px,5vw,72px);gap:12px}
+.empty-network h2{font-size:clamp(26px,3vw,40px);font-weight:550;letter-spacing:-.045em}
+.empty-network .empty-actions{display:flex;gap:8px;flex-wrap:wrap}
+.empty-network .empty-actions button{background:var(--panelAlt);color:var(--text);box-shadow:none}
+.empty-network .empty-actions button:has(.lucide-plus){order:-1;background:#bd4306;color:white}
+.drawer:has(.ops-intake){width:min(480px,100vw);padding:26px;overflow:auto;overscroll-behavior:contain}
+.ops-intake .ops-secret{border-radius:14px;background:var(--panelAlt);padding:10px;overflow-wrap:anywhere}
+@media(max-width:1150px){.ops-label{display:none}.desk header .orb[aria-label="Operations"]{width:38px;padding:0}}

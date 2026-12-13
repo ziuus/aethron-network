@@ -382,7 +382,7 @@ function DriverMap({
       <div className="drv-map-top">
         <span className="drv-map-pill">
           <Compass size={13} />
-          {mapMode === 'Vector' ? 'Live Map · Kerala Corridor' : 'Schematic Corridor Fallback'}
+          {mapMode === 'Vector' ? 'Trip map' : 'Schematic Corridor Fallback'}
         </span>
         <span className="drv-map-pill">{freshnessLabel(now, delivery.lastPingAt ?? delivery.position?.observedAt)}</span>
       </div>

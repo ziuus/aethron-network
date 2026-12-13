@@ -1,3 +1,4 @@
+import {Intake} from './Intake';
 import { Clock3,ChevronDown } from 'lucide-react';
 import { recommended } from '@sc/ui';
 import { Selection, type Target } from './selection';
@@ -69,7 +70,7 @@ function Drawer({
 }) {
   return (
     <Sheet.Root open={open} onOpenChange={onOpenChange}>
-      <Sheet.Trigger className="orb" aria-label={name}>
+      <Sheet.Trigger className="orb" aria-label={name} title={name}>
         {trigger}
       </Sheet.Trigger>
       <Sheet.Portal>
@@ -174,17 +175,6 @@ export function Desktop(w: Workspace) {
   const [importError, setImportError] = useState('');
   const [importBusy, setImportBusy] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
-  const [quickKind, setQuickKind] = useState<'location' | 'batch' | 'requirement' | 'shipment' | 'telemetry'>('location');
-  const [quickId, setQuickId] = useState('');
-  const [quickName, setQuickName] = useState('');
-  const [quickLoc, setQuickLoc] = useState('');
-  const [quickDest, setQuickDest] = useState('');
-  const [quickProduct, setQuickProduct] = useState('vaccine');
-  const [quickQty, setQuickQty] = useState('60');
-  const [quickTemp, setQuickTemp] = useState('4.2');
-  const [quickDriver, setQuickDriver] = useState('Asha');
-  const [quickBusy, setQuickBusy] = useState(false);
-  const [quickMsg, setQuickMsg] = useState('');
   const [notifications, setNotifications] = useState(false);
   const [target, setTarget] = useState<Target>();
 
@@ -215,103 +205,6 @@ export function Desktop(w: Workspace) {
     URL.revokeObjectURL(url);
   };
 
-  const submitQuickRecord = async () => {
-    setQuickBusy(true);
-    setQuickMsg('');
-    try {
-      const nowIso = new Date().toISOString();
-      if (quickKind === 'telemetry') {
-        const sid = quickId.trim() || s?.shipments[0]?.id;
-        if (!sid) throw new Error('Select or enter a valid shipment ID first.');
-        const loc = s?.locations.find((l) => l.id === s?.shipments.find((x) => x.id === sid)?.originLocationId);
-        await w.client.ingestTelemetry([
-          {
-            eventId: `manual-${sid}-${Date.now()}`,
-            shipmentId: sid,
-            observedAt: nowIso,
-            recordedAt: nowIso,
-            tempC: Number(quickTemp),
-            lat: loc?.lat ?? 10.0159,
-            lon: loc?.lon ?? 76.3419,
-            seq: Math.floor(Date.now() / 1000),
-            source: 'manual',
-          },
-        ]);
-        setQuickMsg(`Telemetry logged for ${sid}.`);
-      } else if (quickKind === 'location') {
-        const id = quickId.trim() || `LOC-${Date.now().toString().slice(-4)}`;
-        await w.client.record('location', {
-          id,
-          name: quickName.trim() || id,
-          kind: 'hub',
-          lat: 10.0159,
-          lon: 76.3419,
-          region: 'Kerala',
-          capacityKg: Number(quickQty) || 2500,
-          docks: 2,
-        });
-        setQuickMsg(`Location ${id} saved.`);
-      } else if (quickKind === 'batch') {
-        const id = quickId.trim() || `BATCH-${Date.now().toString().slice(-4)}`;
-        const locationId = quickLoc.trim() || s?.locations[0]?.id;
-        if (!locationId) throw new Error('Add a location first before adding stock batches.');
-        await w.client.record('batch', {
-          id,
-          productId: quickProduct.trim() || 'vaccine',
-          lot: id,
-          qty: Math.max(1, Number(quickQty) || 50),
-          locationId,
-          producedAt: nowIso,
-          expiresAt: new Date(Date.now() + 72 * 3_600_000).toISOString(),
-          state: 'available',
-          unitCost: 1500,
-        });
-        setQuickMsg(`Batch ${id} added at ${locationId}.`);
-      } else if (quickKind === 'shipment') {
-        const id = quickId.trim() || `SH-${Date.now().toString().slice(-4)}`;
-        const originLocationId = quickLoc.trim() || s?.locations[0]?.id;
-        const destinationLocationId = quickDest.trim() || s?.locations[1]?.id;
-        if (!originLocationId || !destinationLocationId) throw new Error('Origin and destination locations required.');
-        const batchId = s?.batches.find((b) => b.locationId === originLocationId)?.id ?? `BATCH-${originLocationId}`;
-        await w.client.record('shipment', {
-          id,
-          vehicleId: `VEH-${id}`,
-          originLocationId,
-          destinationLocationId,
-          departAt: nowIso,
-          etaAt: new Date(Date.now() + 3 * 3_600_000).toISOString(),
-          status: 'planned',
-          reefer: true,
-          distanceKm: 95,
-          driver: quickDriver.trim() || 'Asha',
-          cargo: [{ batchId, productId: quickProduct.trim() || 'vaccine', qty: Math.max(1, Number(quickQty) || 40), verifiedQty: 0 }],
-        });
-        setQuickMsg(`Shipment ${id} scheduled (${originLocationId} → ${destinationLocationId}).`);
-      } else {
-        const id = quickId.trim() || `REQ-${Date.now().toString().slice(-4)}`;
-        const locationId = quickLoc.trim() || s?.locations[0]?.id;
-        if (!locationId) throw new Error('Add a location first before creating requirements.');
-        await w.client.record('requirement', {
-          id,
-          demandOwner: role,
-          customer: quickName.trim() || locationId,
-          locationId,
-          productId: quickProduct.trim() || 'vaccine',
-          qtyRequested: Math.max(1, Number(quickQty) || 40),
-          earliestAt: nowIso,
-          latestAt: new Date(Date.now() + 8 * 3_600_000).toISOString(),
-          priority: 'critical',
-          protected: false,
-        });
-        setQuickMsg(`Requirement ${id} registered.`);
-      }
-      await w.refresh();
-    } catch (error) {
-      setQuickMsg(error instanceof Error ? error.message : 'Failed to save record');
-    } finally {
-      setQuickBusy(false);
-    }
-  };
   useEffect(() => {
     const large = matchMedia('(min-width:746px)');
     function leaveCompact() {
@@ -407,7 +300,7 @@ export function Desktop(w: Workspace) {
         {menu && <button className="veil" aria-label="Close navigation" onClick={() => toggle(false)} />}
         <nav aria-label="Workspaces" data-fold={fold}>
           <div className="wordmark">
-            <b>///</b> Aethron
+            <img alt="" width="32" height="32" src="/aethron.svg"/> Aethron
           </div>
           {nav.map(({ label, key, open }) => {
             const Icon = icons[key];
@@ -458,100 +351,9 @@ export function Desktop(w: Workspace) {
               <small title={connected?'WebSocket connected':'Polling'}><i data-live={connected}/>{s?utc(s.now):'—'} UTC</small>
             </div>
             <Tools tabs={commands} />
-            {s?.mode === 'live' && ['supervisor', 'admin', 'dispatcher'].includes(role) && (
-              <Drawer
-                name="Live Intake"
-                open={quickOpen}
-                onOpenChange={setQuickOpen}
-                trigger={
-                  <button type="button" className="orb" title="Add operational record or telemetry">
-                    <Plus />
-                  </button>
-                }
-              >
-                <div className="quick-intake">
-                  <div className="stage-tabs">
-                    {(['location', 'batch', 'requirement', 'shipment', 'telemetry'] as const)
-                      .filter((k) => supervisor || k === 'telemetry')
-                      .map((k) => (
-                        <button
-                          key={k}
-                          type="button"
-                          className={quickKind === k ? 'on' : ''}
-                          onClick={() => { setQuickKind(k); setQuickMsg(''); }}
-                        >
-                          {titleCase(k)}
-                        </button>
-                      ))}
-                  </div>
-                  <input
-                    type="text"
-                    placeholder={quickKind === 'telemetry' ? 'Shipment ID (e.g. SH-1)' : `${titleCase(quickKind)} ID`}
-                    value={quickId}
-                    onChange={(e) => setQuickId(e.target.value)}
-                  />
-                  {(quickKind === 'location' || quickKind === 'requirement') && (
-                    <input
-                      type="text"
-                      placeholder={quickKind === 'location' ? 'Facility name' : 'Customer / facility'}
-                      value={quickName}
-                      onChange={(e) => setQuickName(e.target.value)}
-                    />
-                  )}
-                  {(quickKind === 'batch' || quickKind === 'requirement' || quickKind === 'shipment') && (
-                    <>
-                      <input
-                        type="text"
-                        placeholder={quickKind === 'shipment' ? `Origin Location (${s?.locations[0]?.id ?? 'HUB-LIVE'})` : `Location ID (${s?.locations[0]?.id ?? 'HUB-LIVE'})`}
-                        value={quickLoc}
-                        onChange={(e) => setQuickLoc(e.target.value)}
-                      />
-                      {quickKind === 'shipment' && (
-                        <>
-                          <input
-                            type="text"
-                            placeholder={`Destination Location (${s?.locations[1]?.id ?? 'HOSP-LIVE'})`}
-                            value={quickDest}
-                            onChange={(e) => setQuickDest(e.target.value)}
-                          />
-                          <input
-                            type="text"
-                            placeholder="Driver name (e.g. Asha)"
-                            value={quickDriver}
-                            onChange={(e) => setQuickDriver(e.target.value)}
-                          />
-                        </>
-                      )}
-                      <input
-                        type="text"
-                        placeholder="Product ID (vaccine / insulin / milk / ors)"
-                        value={quickProduct}
-                        onChange={(e) => setQuickProduct(e.target.value)}
-                      />
-                    </>
-                  )}
-                  {quickKind === 'telemetry' ? (
-                    <input
-                      type="number"
-                      step="0.1"
-                      placeholder="Temperature °C"
-                      value={quickTemp}
-                      onChange={(e) => setQuickTemp(e.target.value)}
-                    />
-                  ) : (
-                    <input
-                      type="number"
-                      min="1"
-                      placeholder={quickKind === 'location' ? 'Capacity kg' : 'Quantity'}
-                      value={quickQty}
-                      onChange={(e) => setQuickQty(e.target.value)}
-                    />
-                  )}
-                  {quickMsg && <p className="intake-msg">{quickMsg}</p>}
-                  <button type="button" className="action" disabled={quickBusy} onClick={() => void submitQuickRecord()}>
-                    {quickBusy ? 'Saving…' : quickKind === 'telemetry' ? 'Ingest reading' : 'Save operational record'}
-                  </button>
-                </div>
+            {s && ['supervisor','admin','dispatcher','buyer'].includes(role)&&(
+              <Drawer name="Operations" open={quickOpen} onOpenChange={setQuickOpen} trigger={<><Plus/><span className="ops-label">{supervisor?'Operations':warehouse?'Add stock':'Assign trip'}</span></>}>
+                <Intake w={w}/>
               </Drawer>
             )}
             <Drawer
@@ -632,8 +434,8 @@ export function Desktop(w: Workspace) {
                   Synchronising ledger
                 </div>
               ) : s.mode==='live'&&!s.locations.length&&(tab==='overview'||tab==='studio')?(
-                <section className="empty-network"><Boxes size={34}/><h2>No operational records yet</h2>
-                <p>Import a manifest JSON or create records to begin live cold-chain monitoring.</p>
+                <section className="empty-network"><Boxes size={34}/><h2>Set up your network</h2>
+                <p>{supervisor?'Add locations, create team accounts and assign a trip.':'Your workspace will populate when your team adds records.'}</p>
                 <small>Telemetry API {s.integrations?.telemetryGateway === 'configured' ? 'enabled' : 'unconfigured'} · No readings received</small>
                 <small>Physical dispatch ({s.integrations?.dispatchAdapter ?? 'unavailable'}) · Receipt ({s.integrations?.receiptAdapter ?? 'unavailable'})</small>
                 <div className="empty-actions">
@@ -642,8 +444,8 @@ export function Desktop(w: Workspace) {
                       {importing ? 'Hide manifest import' : 'Import operational manifest'}
                     </button>
                   )}
-                  <button type="button" onClick={downloadTemplate}><Download size={15}/> Download JSON template</button>
-                  {supervisor && <button type="button" onClick={() => setQuickOpen(true)}><Plus size={15}/> Add single record</button>}
+                  {importing && <button type="button" onClick={downloadTemplate}><Download size={15}/> Download JSON template</button>}
+                  {supervisor && <button type="button" onClick={() => setQuickOpen(true)}><Plus size={15}/> Set up operations</button>}
                   {w.switchMode && <button type="button" onClick={w.switchMode}>Open simulation <ArrowUpRight size={16}/></button>}
                 </div>
                 {importing && w.importManifest && (

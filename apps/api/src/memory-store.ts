@@ -1,3 +1,4 @@
+import {applyRecord} from './onboard.js';
 import type {
   AuthorizationResult,
   DeliveryStatusAction,
@@ -181,15 +182,11 @@ export class MemoryStore implements ApiStore {
     return { ok: true, verifiedQty, requirementUpdates };
   }
 
-  async addLiveRecord(kind: 'location' | 'batch' | 'requirement' | 'shipment', data: Record<string, unknown>, actor: Actor) {
-    if (kind === 'location') this.snapshot.locations.push(clone(data) as never);
-    if (kind === 'batch') {
-      const b = clone(data) as unknown as NetworkSnapshot['batches'][number];
-      this.snapshot.batches.push(b);
-      this.snapshot.holdings.push({ batchId: b.id, locationId: b.locationId, onHand: b.qty, encumbered: 0, reserved: 0, unavailable: 0 });
-    }
-    if (kind === 'requirement') this.snapshot.requirements.push(clone(data) as never);
-    if (kind === 'shipment') this.snapshot.shipments.push(clone(data) as never);
+  async addLiveRecord(kind: import('./onboard.js').RecordKind, data: Record<string, unknown>, actor: Actor) {
+    const next=clone(this.snapshot);
+    applyRecord(next,kind,data,actor.id);
+    this.snapshot=next;
+    this.releaseUnsent();
     this.snapshot.version++;
     await this.audit(actor, `record.${kind}`, String(data.id ?? kind), { kind });
   }

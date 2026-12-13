@@ -1,3 +1,4 @@
+import {canRecord} from '@sc/contracts';
 import {operationalSnapshot} from './onboard.js';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { DELIVERY_ISSUES, type Delivery, type DeliveryStatusAction } from '@sc/contracts';
@@ -165,7 +166,7 @@ export function buildServer(options: ServerOptions): FastifyInstance {
       dispatchAdapter: live ? 'unavailable' : 'simulated',
       receiptAdapter: live ? 'unavailable' : 'simulated',
     };
-    snapshot.restocks = replenishmentDrafts(snapshot);
+    snapshot.restocks ??= replenishmentDrafts(snapshot);
     snapshot.outlook = Object.fromEntries(
       projectNetwork(snapshot).requirements.map(({ requirementId, onTimeQty, gapAtDeadline }) => [
         requirementId,
@@ -196,6 +197,26 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     return plan;
   });
 
+  if(live&&store.team){
+    const team=store.team;
+    app.post('/api/v1/team/verify',async(request,reply)=>{
+      if(!serviceKey&&process.env.NODE_ENV!=='test')return reply.code(503).send({error:'Service authentication required'});
+      return {user:await team.verify(request.body)};
+    });
+    app.get('/api/v1/team',async(request,reply)=>{
+      const actor=actorFrom(request);
+      if(!['dispatcher','supervisor','admin'].includes(actor.role))return reply.code(403).send({error:'Team access denied'});
+      return team.list(actor.role==='dispatcher');
+    });
+    app.post('/api/v1/team',{preHandler:requirePermission('audit:read')},async(request,reply)=>{
+      const actor=actorFrom(request);
+      reply.header('Cache-Control','no-store');
+      if(actor.role!=='supervisor')return reply.code(403).send({error:'Supervisor required'});
+      const result=await team.create(request.body,actor.id);
+      await store.audit(actor,'account.created',result.id,{role:result.role});
+      return result;
+    });
+  }
   if(live)app.post('/api/v1/manifest',{preHandler:requirePermission('audit:read')},async(request,reply)=>{
     const actor=actorFrom(request);
     if(!store.initialize||!['supervisor','admin'].includes(actor.role))return reply.code(403).send({error:'Supervisor required'});
@@ -207,13 +228,13 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     return {locations:data.locations.length,shipments:data.shipments.length,requirements:data.requirements.length};
   });
 
-  app.post('/api/v1/records', { preHandler: requirePermission('audit:read') }, async (request, reply) => {
+  app.post('/api/v1/records', { preHandler: requirePermission('read') }, async (request, reply) => {
     const actor = actorFrom(request);
-    if (!store.addLiveRecord || !['supervisor', 'admin'].includes(actor.role))
+    if (!store.addLiveRecord || !canRecord(actor.role,(request.body as {kind?:string})?.kind))
       return reply.code(403).send({ error: 'Supervisor required' });
     const parsed = z
       .object({
-        kind: z.enum(['location', 'batch', 'requirement', 'shipment']),
+        kind: z.enum(['location','product','vehicle', 'batch', 'requirement', 'shipment']),
         record: z.record(z.string(), z.unknown()),
       })
       .strict()
@@ -224,7 +245,7 @@ export function buildServer(options: ServerOptions): FastifyInstance {
       await planCycle(actor);
       return { recorded: true, kind: parsed.data.kind };
     } catch (error) {
-      return reply.code(400).send({ error: (error as Error).message });
+      return reply.code((error as {statusCode?:number}).statusCode===403?403:400).send({ error: 'Check ID, assignment, availability, quantity and dates.' });
     }
   });
 
@@ -236,7 +257,7 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     const result = runCycle(snapshot, history);
     planningMs = performance.now() - start;
     for (const plan of result.selected) plan.recommended = true;
-    await store.saveCycle(result);
+    await store.saveCycle(result,snapshot);
     metrics.cycles += 1;
     await store.audit(actor, 'cycle.run', `snapshot:${snapshot.version}`, {
       incidents: result.incidents.length,
@@ -324,6 +345,8 @@ export function buildServer(options: ServerOptions): FastifyInstance {
           .send({ error: 'execution blocked: gates not satisfied or replay duplicate', duplicates: result.duplicates });
       }
       metrics.executions += 1;
+      // Execution already committed. A planner outage must not invite a duplicate send.
+      await planCycle(actorFrom(request)).catch(error=>app.log.error(error,'Post-execution reassessment failed'));
       await store.audit(actorFrom(request), 'plan.executed', id, { reports: result.reports.length });
       return { planId: id, ...result };
     } catch (error) {
@@ -435,7 +458,8 @@ export function buildServer(options: ServerOptions): FastifyInstance {
         const originLoc = loc(x.originLocationId);
         const destLoc = loc(x.destinationLocationId);
         const rawTrail = (history.get(x.id) ?? []).slice(-20);
-        const latest = rawTrail.at(-1) ?? (x.position ? { lat: x.position.lat, lon: x.position.lon, observedAt: x.position.observedAt, tempC: x.temperatureC ?? 4 } : undefined);
+        const authorized=s.plans.filter(p=>p.snapshotVersion===s.version&&p.authorization?.decision==='authorized'&&['authorized','dispatched'].includes(p.status)).flatMap(p=>p.actions).find(a=>'shipmentId' in a&&a.shipmentId===x.id);
+        const latest = rawTrail.at(-1) ?? (x.position ? { lat: x.position.lat, lon: x.position.lon, observedAt: x.position.observedAt, tempC: x.temperatureC } : undefined);
         return {
           id: x.id,
           vehicle: x.vehicleId,
@@ -451,13 +475,15 @@ export function buildServer(options: ServerOptions): FastifyInstance {
           held: Boolean(x.qualityHold),
           instructions: x.qualityHold
             ? 'Quality hold active — do not hand over cargo until supervisor clearance.'
-            : x.status === 'planned'
-              ? 'Pre-trip cold check complete. Tap Start trip upon departure.'
+            : authorized?.kind==='reroute'?'Reroute authorized to '+(loc(authorized.toLocationId)?.name??authorized.toLocationId)+'. Confirm with dispatch before changing route.':
+              authorized?.kind==='reschedule'?'Schedule change authorized. Confirm the new delivery window with dispatch.':
+              x.status === 'planned'
+              ? 'Check cargo temperature before departure. Start the trip when ready.'
               : x.status === 'arrived'
                 ? 'Arrived at destination dock. Receiving inspection controls official receipt verification.'
                 : x.status === 'delayed'
                   ? 'Delay flagged on route. Maintain reefer set-point and update Dispatch if blocked.'
-                  : 'Maintain target temperature range along assigned Kerala corridor.',
+                  : 'Keep cargo within its required range. Report any delay.',
           originCoords: originLoc ? { lat: originLoc.lat, lon: originLoc.lon } : undefined,
           destinationCoords: destLoc ? { lat: destLoc.lat, lon: destLoc.lon } : undefined,
           position: latest ? { lat: latest.lat, lon: latest.lon, observedAt: latest.observedAt } : undefined,
@@ -496,6 +522,7 @@ export function buildServer(options: ServerOptions): FastifyInstance {
       parsed.data.note,
     );
     if (!result.ok) return reply.code(result.status).send({ error: result.error });
+    await planCycle(actor);
     return result;
   });
 
@@ -534,6 +561,36 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     return { entries: await store.auditEntries() };
   });
 
+  // A quiet device must not silence deadline or evidence warnings.
+  if (live) {
+    let lastBoundary = '';
+    app.addHook('onReady',async()=>{
+      timer=setInterval(async()=>{
+        if(ticking)return;
+        ticking=true;
+        try{
+          const s=await store.loadSnapshot();
+          const active=s.shipments.filter(x=>!['arrived','cancelled','diverted'].includes(x.status));
+          const open=s.requirements.filter(r=>r.status==='open');
+          if(!active.length&&!open.length){lastBoundary='';return}
+          const now=Date.parse(s.now);
+          const timeBand=(at:string)=>Math.sign(Date.parse(at)-now)>0?
+            Number(Date.parse(at)-now<=s.policy.decisionLeadMinutes*60000):2;
+          const key=JSON.stringify([
+            active.map(x=>[x.id,timeBand(x.etaAt),x.lastPingAt?now-Date.parse(x.lastPingAt)>5400000:null]),
+            open.map(r=>[r.id,timeBand(r.latestAt)]),
+            s.resources.map(r=>[r.id,r.availableFrom<=s.now,r.availableTo<=s.now]),
+            s.batches.map(b=>[b.id,b.expiresAt<=s.now])
+          ]);
+          if(key===lastBoundary)return;
+          await planCycle({id:'deadline-watch',role:'operator',permissions:['plan:replan']});
+          lastBoundary=key;
+        }catch(error){app.log.error(error,'Live reassessment failed')}
+        finally{ticking=false}
+      },60000);
+      timer.unref();
+    });
+  }
   app.addHook('onClose',async()=>pause());
   if (!live) {
     async function emitSimulationMovement(nextNow: string) {

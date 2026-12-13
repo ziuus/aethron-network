@@ -35,7 +35,6 @@ try {
   };
   await p.goto('http://127.0.0.1:' + (process.env.BFF_PORT ?? 4401), { waitUntil: 'networkidle' });
   await p.getByText('Supervisor', { exact: true }).click();
-  await p.getByText('Open demo', { exact: true }).click();
   await p.locator('.bento').waitFor();
   await wait(900);
   const execute = process.argv.includes('--execute');

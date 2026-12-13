@@ -35,9 +35,10 @@ export interface IngestResult {
 }
 
 export interface ApiStore {
+ readonly team?:import('./team.js').Team;
   readonly kind: 'memory' | 'postgres';
   loadSnapshot(): Promise<NetworkSnapshot>;
-  saveCycle(result: CycleResult): Promise<void>;
+  saveCycle(result: CycleResult, source?: NetworkSnapshot): Promise<void>;
   getPlan(id: string): Promise<RecoveryPlan | undefined>;
   savePlan(plan: RecoveryPlan): Promise<void>;
   reserve(planId: string, actor: Actor): Promise<ReservationResult>;
@@ -68,7 +69,7 @@ export interface ApiStore {
     | { ok: true; verifiedQty: number; requirementUpdates: number }
     | { ok: false; status: number; error: string }
   >;
-  addLiveRecord?(kind: 'location' | 'batch' | 'requirement' | 'shipment', data: Record<string, unknown>, actor: Actor): Promise<void>;
+  addLiveRecord?(kind: import('./onboard.js').RecordKind, data: Record<string, unknown>, actor: Actor): Promise<void>;
   resetDemo?(): void;
   close(): Promise<void>;
 }

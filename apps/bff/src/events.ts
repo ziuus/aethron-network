@@ -63,7 +63,7 @@ export class KafkaCdcPublisher implements EventPublisher {
 
   constructor(
     private readonly brokers: string[] = (process.env.KAFKA_BROKERS ?? 'localhost:9092').split(','),
-    private readonly topic = process.env.OPERATING_MODE ? 'sentinel_'+process.env.OPERATING_MODE+'.public.outbox':process.env.CDC_TOPIC ?? 'supplychain.public.outbox',
+    private readonly topic = process.env.OPERATING_MODE ? (process.env.AETHRON_REHEARSAL==='1'?'qa_':'sentinel_')+process.env.OPERATING_MODE+'.public.outbox':process.env.CDC_TOPIC ?? 'supplychain.public.outbox',
     private readonly groupId = (process.env.CDC_GROUP ?? 'sc-bff-cdc')+':'+(process.env.OPERATING_MODE??'simulation'),
   ) {}
 

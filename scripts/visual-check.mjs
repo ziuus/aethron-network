@@ -23,7 +23,6 @@ try {
   await p.goto('http://127.0.0.1:' + (process.env.BFF_PORT ?? 4401), { waitUntil: 'networkidle' });
   await capture('login');
   await click('Supervisor');
-  await click('Open demo');
   await p.getByText('Deliveries', { exact: true }).waitFor();
   assert.equal(
     await p.evaluate(() =>

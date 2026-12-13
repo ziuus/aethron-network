@@ -1,3 +1,4 @@
+import {canRecord} from '@sc/contracts';
 import { readings } from '../../simulator/src/readings.js';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import cors from '@fastify/cors';
@@ -194,9 +195,14 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
     return command(reply, () => options.api.receiveShipment!(id, actorOf(user), request.body ?? {}));
   });
   app.post('/api/records', async (request, reply) => {
-    const user = requirePermission(request, reply, 'audit:read');
+    const user = requirePermission(request, reply, 'read');
     if (!user) return;
-    if (!['supervisor', 'admin'].includes(user.role)) return reply.code(403).send({ error: 'Supervisor required' });
+    const input=request.body as {kind?:string;record?:{driver?:string}};
+    if(!canRecord(user.role,input?.kind))return reply.code(403).send({error:'Not permitted for this workspace'});
+    if(input.kind==='shipment'){
+      const drivers=live&&options.api.team?await options.api.team(actorOf(user)) as {role:string;id:string}[]:[];
+      if(![...drivers,...users].some(u=>u.role==='driver'&&u.id===input.record?.driver))return reply.code(400).send({error:'Select an active driver account'});
+    }
     if (!options.api.record) return reply.code(503).send({ error: 'Record intake unavailable' });
     return command(reply, () => options.api.record!(actorOf(user), request.body ?? {}));
   });
@@ -226,13 +232,32 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
     if(!health?.ok||(await health.json() as {mode?:string}).mode!==expected)return reply.code(503).send({error:'Destination unavailable'});
     return {mode:expected,origin:target.origin};
   });
+  if(live&&options.api.team){
+    app.get('/api/team',async(request,reply)=>{
+      const actor=authenticate(request,reply);if(!actor)return;
+      if(!['dispatcher','supervisor','admin'].includes(actor.role))return reply.code(403).send({error:'Team access denied'});
+      const list=await options.api.team!(actorOf(actor)) as {id:string;name:string;role:string}[];
+      return [...list,...users.filter(u=>actor.role!=='dispatcher'||u.role==='driver').map(({id,name,role})=>({id,name,role}))];
+    });
+    app.post('/api/team',async(request,reply)=>{
+      const actor=authenticate(request,reply);if(!actor)return; if(actor.role!=='supervisor')return reply.code(403).send({error:'Supervisor required'});
+      const email=(request.body as {email?:unknown})?.email;
+      if(typeof email!=='string'||users.some(u=>u.email.toLowerCase()===email.trim().toLowerCase()))return reply.code(409).send({error:'Choose a different email'});
+      reply.header('Cache-Control','no-store');
+      return command(reply,()=>options.api.team!(actorOf(actor),request.body));
+    });
+  }
   app.post('/api/auth/login', async (request, reply) => {
     const now = Date.now();
     for (const [ip, value] of attempts) if (value.until <= now) attempts.delete(ip);
     const bucket = attempts.get(request.ip) ?? { until: now + 60_000, count: 0 };
     attempts.set(request.ip, bucket);
     if (++bucket.count > 30) return reply.code(429).send({ error: 'Try again in one minute' });
-    const result = login(users, request.body as LoginRequest, secret);
+    let result = login(users, request.body as LoginRequest, secret);
+    if(!result&&live&&options.api.verifyAccount){
+      const {user}=await options.api.verifyAccount(request.body);
+      if(user) result={token:signToken(user,secret),user};
+    }
     if (!result) return reply.code(401).send({ error: 'invalid credentials' });
     if(live)result.user.permissions=result.user.permissions.filter(p=>!['plan:execute','simulator:run'].includes(p));
     return result;

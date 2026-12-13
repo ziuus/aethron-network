@@ -26,7 +26,9 @@ export interface DemoResult {
 }
 export interface UiClient {
   manifest(input: unknown): Promise<{ locations: number; shipments: number; requirements: number }>;
-  record(kind: 'location' | 'batch' | 'requirement' | 'shipment', record: Record<string, unknown>): Promise<{ recorded: true; kind: string }>;
+  team():Promise<{id:string;role:string;name:string}[]>;
+  createAccount(data:unknown):Promise<{password:string}>;
+  record(kind: 'product'|'vehicle'|'location' | 'batch' | 'requirement' | 'shipment', record: Record<string, unknown>): Promise<{ recorded: true; kind: string }>;
   ingestTelemetry(events: Record<string, unknown>[]): Promise<{ accepted: number; duplicates: number; incidentIds: string[] }>;
   switchEnvironment():Promise<{mode:'live'|'simulation';origin:string}>;
   authOptions(): Promise<{ demo: boolean; mode: 'live' | 'simulation'; paired: boolean; otherOrigin?: string }>;
@@ -71,6 +73,8 @@ export function createHttpClient(baseUrl: string, getToken: () => string | undef
   const post = <T>(path: string, payload?: unknown) =>
     call<T>(path, { method: 'POST', body: JSON.stringify(payload ?? {}) });
   return {
+    team:()=>call('/api/team'),
+    createAccount:data=>post('/api/team',data),
     manifest: (input) => post('/api/manifest', input),
     record: (kind, record) => post('/api/records', { kind, record }),
     ingestTelemetry: (events) => post('/api/telemetry', { events }),

@@ -362,6 +362,28 @@ describe('operating mode isolation and production hardening', () => {
       });
       expect(addReq.statusCode).toBe(200);
 
+      // Database-backed Live identities must never inherit the provisioning actor's role.
+      for(const role of ['driver','buyer','dispatcher']){
+        const payload={role,name:'New '+role,email:role+'@team.test',...(role==='buyer'?{location:'HUB-1'}:{})};
+        const create={method:'POST' as const,url:'/api/team',payload};
+        expect((await liveBff.app.inject({...create,headers:dispHeaders})).statusCode).toBe(403);
+        const created=await liveBff.app.inject({...create,headers:supHeaders});
+        expect(created.statusCode,created.body).toBe(200);
+        expect((await liveBff.app.inject({...create,headers:supHeaders})).statusCode).toBe(409);
+        const auth=await liveBff.app.inject({method:'POST',url:'/api/auth/login',payload:{email:payload.email,password:created.json().password,role:'supervisor'}});
+        expect(auth.json().user.role).toBe(role);
+        const headers={authorization:'Bearer '+auth.json().token};
+        const directory=await liveBff.app.inject({url:'/api/team',headers});
+        expect(directory.statusCode).toBe(role==='dispatcher'?200:403);
+        expect(directory.body).not.toContain('password');
+        if(role==='buyer'){
+          const record={...manifest.batches[0],id:'LOT-NEW',locationId:'CLI-1'};
+          const add=()=>liveBff.app.inject({method:'POST',url:'/api/records',headers,payload:{kind:'batch',record}});
+          expect((await add()).statusCode).toBe(403);
+          record.locationId='HUB-1';
+          expect((await add()).statusCode).toBe(200);
+        }
+      }
       // Simulation DB stays untouched by live operations
       const simDash = (await simBff.app.inject({ url: '/api/dashboard', headers: { authorization: `Bearer ${simLogin.token}` } })).json();
       expect(simDash.shipments.some((s: { id: string }) => s.id === 'SH-LIVE-1')).toBe(false);

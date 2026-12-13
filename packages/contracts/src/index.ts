@@ -855,3 +855,7 @@ export const DEFAULT_POLICY: Policy = {
   loadMinutes: 15,
   inspectionMinutes: 10,
 };
+
+export function canRecord(role:string,kind?:string){
+ return role==='supervisor'||role==='admin'||(role==='dispatcher'&&kind==='shipment')||(role==='buyer'&&kind==='batch');
+}

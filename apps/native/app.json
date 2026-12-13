@@ -1,13 +1,22 @@
 {
   "expo": {
-    "name": "Aethron",
+    "name": "Aethron Network",
     "slug": "aethron-network",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "backgroundColor": "#F8FAFC",
-    "splash": { "backgroundColor": "#F8FAFC" },
-    "ios": { "supportsTablet": true },
-    "android": { "package": "network.aethron.app", "adaptiveIcon": { "backgroundColor": "#F8FAFC" } }
+    "splash": {
+      "image": "./icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#EA580C"
+    },
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "network.aethron.app"
+    },
+    "icon": "./icon.png"
   }
 }

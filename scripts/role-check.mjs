@@ -55,7 +55,6 @@ try {
     await page.goto(base, { waitUntil: 'networkidle' });
     if (file === 'supervisor') await shot('login');
     await click(name);
-    await click('Open demo');
     await page.getByText(heading, { exact: true }).first().waitFor();
     await page
       .locator(
@@ -102,7 +101,7 @@ try {
       await page.setViewportSize({ width: 320, height: 700 });
       await shot('driver-small');
       await click('Sign out');
-      await page.getByText('Open demo').waitFor();
+      await page.getByText('Supervisor',{exact:true}).waitFor();
       assert(
         requests.every((path) => path.startsWith('/api/auth/') || path.startsWith('/api/delivery')),
         requests.join(','),

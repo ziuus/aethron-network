@@ -1,4 +1,4 @@
-name: Sentinel checks
+name: Aethron checks
 on: [push, pull_request]
 permissions:
   contents: read

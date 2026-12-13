@@ -1,5 +1,5 @@
 /**
- * Premium Login Screen — SupplyChain Sentinel
+ * Premium Login Screen — Aethron Network
  *
  * Orange-themed authentication with role selection
  */
@@ -10,7 +10,7 @@ import { H1, Body, Small, Caption } from '../design-system/typography';
 import { Button } from '../design-system/Button';
 import { Input } from '../design-system/Input';
 import { Card } from '../design-system/Card';
-import { colors, spacing, radius, shadows } from '../design-system/tokens';
+import { colors, spacing, radius } from '../design-system/tokens';
 
 type DemoRoleKey = 'supervisor' | 'dispatcher' | 'buyer' | 'driver';
 
@@ -67,38 +67,17 @@ export function LoginScreen({ onLogin, onDemoLogin, onSwitchEnv, busy, error, mo
       >
         <View style={{ width: '100%', maxWidth: 420, gap: spacing.xl }}>
           {/* Logo and Brand */}
-          <View style={{ gap: spacing.sm }}>
-            <View
-              style={{
-                width: 44,
-                height: 44,
-                backgroundColor: colors.orange500,
-                borderRadius: radius.lg,
-                boxShadow: shadows.orange,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Body
-                style={{
-                  fontSize: 24,
-                  lineHeight: 32,
-                  letterSpacing: -2,
-                  color: colors.textInverse,
-                  fontWeight: '900',
-                }}
-              >
-                ///
-              </Body>
-            </View>
+          <View style={{ flexDirection:'row', alignItems:'center',gap:12 }}>
+            {Platform.OS==='web'?<Image source={{uri:'/aethron.svg'}} style={{width:44,height:44}}/>:<Body style={{fontSize:32,color:colors.orange600}}>A</Body>}
             <Caption style={{ color: colors.orange600, fontWeight: '700', fontSize: 15, letterSpacing: -0.3 }}>
-              Aethron Network
+              Intelligence in motion.
             </Caption>
           </View>
 
           {/* Header */}
           <View style={{ gap: spacing.sm }}>
-            <H1 style={{ fontSize: 36, letterSpacing: -1.5 }}>Control Room</H1>
+            <H1 style={{ fontSize: 36, letterSpacing: -1.5 }}>Aethron Network</H1>
+            {credentials&&<View style={{gap:12}}><Small style={{color:colors.textMuted,lineHeight:21}}>Sign in with your team account. Your role opens the right workspace.</Small><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{roles.map(item=><View key={item.id} style={{borderRadius:10,paddingHorizontal:10,paddingVertical:6,backgroundColor:colors.panel}}><Small style={{fontSize:12,color:colors.textMuted}}>{item.label}</Small></View>)}</View></View>}
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
               <Body style={{ color: colors.textMuted, lineHeight: 24 }}>
                 {modeLabel} · {credentials ? 'Sign in' : 'One-click sandbox'}
@@ -147,9 +126,10 @@ export function LoginScreen({ onLogin, onDemoLogin, onSwitchEnv, busy, error, mo
             <View style={{ gap: spacing.md }}>
               {roles.map(({ id, label, desc }) => (
                 <Pressable
-                  accessibilityRole="radio"
-                  accessibilityState={{ checked: role === id }}
-                  onPress={() => setRole(id)}
+                  accessibilityRole={onDemoLogin?"button":"radio"}
+                  accessibilityState={onDemoLogin?{disabled:busy}:{checked:role===id}}
+                  disabled={busy}
+                  onPress={() => {setRole(id);onDemoLogin?.(id)}}
                   key={id}
                 >
                   <Card
@@ -195,11 +175,11 @@ export function LoginScreen({ onLogin, onDemoLogin, onSwitchEnv, busy, error, mo
               </Card>
             )}
 
-            <Button onPress={submit} disabled={busy} loading={busy} fullWidth size="lg">
+            {(credentials || !onDemoLogin) && <Button onPress={submit} disabled={busy} loading={busy} fullWidth size="lg">
               {busy ? 'Authenticating...' : credentials ? 'Sign In' : 'Open demo'}
-            </Button>
+            </Button>}
 
-            {demo && (
+            {demo && !onDemoLogin && (
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setCredentials(!credentials)}

@@ -245,3 +245,11 @@ CREATE TABLE IF NOT EXISTS operating_environment (
  simulated_at timestamptz,
  CHECK(mode='simulation' OR simulated_at IS NULL)
 );
+
+CREATE TABLE IF NOT EXISTS purchase_drafts (
+  revision bigint NOT NULL,
+  requirement_id text NOT NULL,
+  proposed_at timestamptz NOT NULL,
+  draft jsonb NOT NULL,
+  PRIMARY KEY (revision, requirement_id)
+);

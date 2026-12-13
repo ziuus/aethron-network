@@ -1,4 +1,6 @@
+import {applyRecord} from './onboard.js';
 import pg from 'pg';
+import {Team} from './team.js';
 import type {
   AuthorizationResult,
   Batch,
@@ -30,6 +32,7 @@ import {
   executePlan,
   simulateCompletion,
   simulateReservation,
+  replenishmentDrafts,
   stableHash,
 } from '@sc/domain';
 import type { Actor, ApiStore, ExecuteResult, IngestResult } from './store.js';
@@ -49,6 +52,13 @@ export async function createPgStore(connectionString: string, clock?: () => stri
   try{
     const binding=await pool.query('SELECT mode FROM operating_environment');
     if(binding.rows[0]?.mode!==mode)throw new Error('Database environment mismatch. Provision an explicitly bound database.');
+    await pool.query(`CREATE TABLE IF NOT EXISTS purchase_drafts (
+  revision bigint NOT NULL,
+  requirement_id text NOT NULL,
+  proposed_at timestamptz NOT NULL,
+  draft jsonb NOT NULL,
+  PRIMARY KEY (revision, requirement_id)
+)`);
     return new PgStore(pool,clock,mode);
   }catch(error){await pool.end();throw error}
 }
@@ -56,11 +66,12 @@ export async function createPgStore(connectionString: string, clock?: () => stri
 export class PgStore implements ApiStore {
   readonly kind = 'postgres' as const;
 
+  readonly team?:Team;
   constructor(
     private readonly pool: pg.Pool,
     private readonly clock: () => string = () => new Date().toISOString(),
     private readonly mode:'live'|'simulation'='simulation',
-  ) {}
+  ) { if(mode==='live')this.team=new Team(pool) }
 
   private async q<T extends Row = Row>(client: Client, text: string, values: unknown[] = []): Promise<T[]> {
     const result = await client.query(text, values);
@@ -100,6 +111,7 @@ export class PgStore implements ApiStore {
     return {
       now,
       version: Math.max(1, num(meta[0]?.version)),
+      restocks: (await this.q(client,'SELECT draft FROM purchase_drafts WHERE revision=$1 ORDER BY requirement_id',[meta[0]?.version])).map(row=>row.draft),
       locations: locations.map(mapLocation),
       products: products.map(mapProduct),
       batches: batches.map(mapBatch),
@@ -152,7 +164,7 @@ export class PgStore implements ApiStore {
       if((await this.q(client,'SELECT mode FROM operating_environment FOR UPDATE'))[0]?.mode!=='simulation')throw new Error('Not a sandbox');
       if(action==='reset'){
         const target = baseline ?? keralaSimulationSnapshot();
-        await client.query('DELETE FROM resource_claims; DELETE FROM telemetry; DELETE FROM shipment_cargo; DELETE FROM plans; DELETE FROM incidents; DELETE FROM evidence; DELETE FROM holdings; DELETE FROM requirements; DELETE FROM shipments; DELETE FROM batches; DELETE FROM resources; DELETE FROM products; DELETE FROM locations; DELETE FROM processed_events; DELETE FROM cycle_runs');
+        await client.query('DELETE FROM purchase_drafts; DELETE FROM resource_claims; DELETE FROM telemetry; DELETE FROM shipment_cargo; DELETE FROM plans; DELETE FROM incidents; DELETE FROM evidence; DELETE FROM holdings; DELETE FROM requirements; DELETE FROM shipments; DELETE FROM batches; DELETE FROM resources; DELETE FROM products; DELETE FROM locations; DELETE FROM processed_events; DELETE FROM cycle_runs');
         await this.persistSnapshot(client,target);
         await client.query('UPDATE operating_environment SET simulated_at=$1',[target.now]);
       }
@@ -167,6 +179,10 @@ export class PgStore implements ApiStore {
     }catch(e){await client.query('ROLLBACK');throw e}finally{client.release()}
   }
 
+  private async allowedSite(client:Client,id:string,site:string){
+    const [account]=await this.q(client,'SELECT scopes FROM users WHERE id=$1',[id]);
+    return account?account.scopes.includes(site):!id.startsWith('op-');
+  }
   async receiveShipment(
     shipmentId: string,
     actor: Actor,
@@ -186,6 +202,9 @@ export class PgStore implements ApiStore {
         await client.query('ROLLBACK');
         return { ok: false, status: 404, error: 'Shipment not found' };
       }
+      if(actor.role==='buyer'&&!await this.allowedSite(client,actor.id,row.destination_location_id)){
+        await client.query('ROLLBACK');return {ok:false,status:403,error:'Outside warehouse assignment'};
+      }
       if (row.quality_hold) {
         await client.query('ROLLBACK');
         return { ok: false, status: 409, error: 'Cargo is on quality hold — supervisor clearance required' };
@@ -199,12 +218,11 @@ export class PgStore implements ApiStore {
         'SELECT batch_id, product_id, qty, verified_qty FROM shipment_cargo WHERE shipment_id=$1 ORDER BY batch_id FOR UPDATE',
         [shipmentId],
       );
-      const now =
-        row.arrived_at
-          ? iso(row.arrived_at)
-          : this.mode === 'live'
+      const now = this.mode === 'live'
             ? this.clock()
             : iso((await this.q(client, 'SELECT simulated_at FROM operating_environment'))[0]?.simulated_at ?? keralaSimulationSnapshot().now);
+      const blocked=await this.q(client,"SELECT b.id FROM shipment_cargo c JOIN batches b ON c.batch_id=b.id WHERE c.shipment_id=$1 AND (b.state<>'available' OR b.expires_at<=$2)",[shipmentId,now]);
+      if(blocked.length){await client.query('ROLLBACK');return {ok:false,status:409,error:'Expired or restricted cargo'};}
       let verifiedQty = 0;
       let requirementUpdates = 0;
       for (const line of cargo) {
@@ -226,6 +244,7 @@ export class PgStore implements ApiStore {
         for (const rr of reqRows) {
           if (left <= 0) break;
           const req = mapRequirement(rr);
+          if(Date.parse(now)<Date.parse(req.earliestAt))continue;
           const needed = Math.max(0, req.qtyRequested - req.servedQty - req.lateServedQty);
           const take = Math.min(left, needed);
           if (take > 0) {
@@ -363,76 +382,18 @@ export class PgStore implements ApiStore {
     }
   }
 
-  async addLiveRecord(kind: 'location' | 'batch' | 'requirement' | 'shipment', data: Record<string, unknown>, actor: Actor) {
+  async addLiveRecord(kind: import('./onboard.js').RecordKind, data: Record<string, unknown>, actor: Actor) {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
       await client.query('SELECT version FROM network_revision FOR UPDATE');
-      if (kind === 'location') {
-        const l = data as unknown as Location;
-        await client.query(
-          `INSERT INTO locations (id,name,kind,lat,lon,region,capacity_kg,docks) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-           ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, lat=EXCLUDED.lat, lon=EXCLUDED.lon, region=EXCLUDED.region, capacity_kg=EXCLUDED.capacity_kg, docks=EXCLUDED.docks`,
-          [l.id, l.name, l.kind, l.lat, l.lon, l.region, l.capacityKg, l.docks],
-        );
-      } else if (kind === 'batch') {
-        const b = data as unknown as Batch;
-        await client.query(
-          `INSERT INTO products (id,name,unit,category,temp_min_c,temp_max_c,shelf_life_hours,unit_value,substitute_for)
-           VALUES ($1,$2,$3,'pharma',2,8,72,1000,'[]'::jsonb) ON CONFLICT (id) DO NOTHING`,
-          [b.productId, String((data as { productName?: string }).productName ?? b.productId), String((data as { unit?: string }).unit ?? 'units')],
-        );
-        await client.query(
-          `INSERT INTO batches (id,product_id,lot,qty,location_id,produced_at,expires_at,state,unit_cost,latest_temp_c,last_temp_at)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-           ON CONFLICT (id) DO UPDATE SET qty=EXCLUDED.qty, state=EXCLUDED.state, location_id=EXCLUDED.location_id`,
-          [b.id, b.productId, b.lot, b.qty, b.locationId, b.producedAt, b.expiresAt, b.state, b.unitCost ?? 1000, b.latestTempC ?? null, b.lastTempAt ?? null],
-        );
-        await client.query(
-          `INSERT INTO holdings (batch_id, location_id, on_hand, encumbered, reserved, unavailable)
-           VALUES ($1,$2,$3,0,0,0) ON CONFLICT (batch_id, location_id) DO UPDATE SET on_hand=EXCLUDED.on_hand`,
-          [b.id, b.locationId, b.qty],
-        );
-      } else if (kind === 'requirement') {
-        const r = data as unknown as Requirement;
-        await client.query(
-          `INSERT INTO requirements (id,demand_owner,customer,location_id,product_id,qty_requested,earliest_at,latest_at,priority,protected,served_qty,late_served_qty,historical_miss_qty,backlog_qty,status,allowed_substitute_product_ids,source,unit_value,notes)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,0,0,0,$6,'open','[]'::jsonb,'order',1000,$11)
-           ON CONFLICT (id) DO UPDATE SET qty_requested=EXCLUDED.qty_requested, latest_at=EXCLUDED.latest_at, priority=EXCLUDED.priority`,
-          [r.id, r.demandOwner ?? actor.id, r.customer, r.locationId, r.productId, r.qtyRequested, r.earliestAt ?? new Date().toISOString(), r.latestAt, r.priority, Boolean(r.protected), r.notes ?? null],
-        );
-      } else if (kind === 'shipment') {
-        const sh = data as unknown as Shipment;
-        await client.query(
-          `INSERT INTO resources (id,kind,name,location_id,capacity_kg,reefer,cost_per_km,available_from,available_to)
-           VALUES ($1,'vehicle',$1,$2,1500,$3,90,$4,$5) ON CONFLICT (id) DO NOTHING`,
-          [sh.vehicleId, sh.originLocationId, Boolean(sh.reefer), sh.departAt, sh.etaAt],
-        );
-        await client.query(
-          `INSERT INTO shipments (id,vehicle_id,origin_location_id,destination_location_id,depart_at,eta_at,arrived_at,status,reefer,quality_hold,temperature_c,last_ping_at,distance_km,driver,source,notes)
-           VALUES ($1,$2,$3,$4,$5,$6,NULL,$7,$8,false,NULL,NULL,$9,$10,'own',$11)
-           ON CONFLICT (id) DO UPDATE SET eta_at=EXCLUDED.eta_at, status=EXCLUDED.status`,
-          [sh.id, sh.vehicleId, sh.originLocationId, sh.destinationLocationId, sh.departAt, sh.etaAt, sh.status, Boolean(sh.reefer), sh.distanceKm, sh.driver, sh.notes ?? null],
-        );
-        for (const c of sh.cargo) {
-          await client.query(
-            `INSERT INTO products (id,name,unit,category,temp_min_c,temp_max_c,shelf_life_hours,unit_value,substitute_for)
-             VALUES ($1,$1,'units','pharma',2,8,72,1000,'[]'::jsonb) ON CONFLICT (id) DO NOTHING`,
-            [c.productId],
-          );
-          await client.query(
-            `INSERT INTO shipment_cargo (shipment_id,batch_id,product_id,qty,verified_qty) VALUES ($1,$2,$3,$4,0)
-             ON CONFLICT (shipment_id,batch_id) DO UPDATE SET qty=EXCLUDED.qty, product_id=EXCLUDED.product_id`,
-            [sh.id, c.batchId, c.productId, c.qty],
-          );
-        }
-      }
+      const s=await this.loadSnapshotWith(client);
+      if(actor.role==='buyer'&&!(await this.allowedSite(client,actor.id,String(data.locationId))))throw Object.assign(new Error('Outside warehouse assignment'),{statusCode:403});
+      applyRecord(s,kind,data,actor.id);
+      await this.persistSnapshot(client,s);
       await this.advanceRevision(client);
-      const at = new Date().toISOString();
-      await client.query(
-        'INSERT INTO audit_log (at, actor, role, action, subject, detail, prev_hash, hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
-        [at, actor.id, actor.role, `record.${kind}`, String(data.id ?? kind), JSON.stringify({ kind }), '0', stableHash({ kind, data, at })],
-      );
+      const at=s.now;
+      await this.auditWith(client,actor,'record.'+kind,String(data.id),{kind});
       await this.appendEvent(client, {
         id: `evt:record:${kind}:${String(data.id ?? Date.now())}:${Date.now()}`,
         type: 'record.created',
@@ -472,14 +433,20 @@ export class PgStore implements ApiStore {
     }
   }
 
-  async saveCycle(result: CycleResult): Promise<void> {
+  async saveCycle(result: CycleResult, source?: NetworkSnapshot): Promise<void> {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
       await client.query('SELECT version FROM network_revision FOR UPDATE');
       const revision = num((await this.q(client, 'SELECT version FROM network_revision'))[0].version);
-      if (result.plans.some((plan) => plan.snapshotVersion !== revision))
+      if ((source && source.version !== revision) || result.plans.some((plan) => plan.snapshotVersion !== revision))
         throw Object.assign(new Error('Stale cycle. Retry.'), { statusCode: 409 });
+      if (source) {
+        await client.query('DELETE FROM purchase_drafts WHERE revision=$1',[revision]);
+        for (const draft of replenishmentDrafts(source)) {
+          await client.query('INSERT INTO purchase_drafts VALUES ($1,$2,$3,$4)',[revision,draft.requirementId,source.now,json(draft)]);
+        }
+      }
       for (const incident of result.incidents) await this.upsertIncident(client, incident);
       for (const plan of result.plans) {
         const existing = await this.q(client, 'SELECT id FROM plans WHERE id=$1', [plan.id]);
@@ -579,6 +546,10 @@ export class PgStore implements ApiStore {
         'INSERT INTO processed_events (event_id, kind, result) VALUES ($1,$2,$3) ON CONFLICT (event_id) DO NOTHING',
         [`reserve:${planId}`, 'plan.reserved', json(candidate)],
       );
+      await this.appendEvent(client, {
+        id: 'evt:reserved:'+planId, type:'plan.reserved', aggregate:{type:'plan',id:planId},
+        version:1, occurredAt:snapshot.now, payload:{planId}
+      } as DomainEvent);
       await this.auditWith(client, actor, 'plan.reserved', planId, { stock: candidate.stock, spend: candidate.spend });
       await client.query('COMMIT');
       return candidate;
@@ -610,10 +581,18 @@ export class PgStore implements ApiStore {
       if (!rows[0]) throw new Error(`unknown plan ${planId}`);
       const plan = rows[0].plan as RecoveryPlan;
       const snapshot = await this.loadSnapshotWith(client);
+      if(plan.authorization?.decision==='authorized'&&plan.status==='authorized'&&plan.snapshotVersion===snapshot.version){
+        await client.query('COMMIT');
+        return plan.authorization;
+      }
       const result = authorizePlan(snapshot, plan, actor);
       plan.authorization = result;
       if (result.decision === 'authorized') plan.status = 'authorized';
       await this.upsertPlan(client, plan);
+      if(result.decision==='authorized') await this.appendEvent(client, {
+        id: 'evt:authorized:'+planId, type:'plan.authorized', aggregate:{type:'plan',id:planId},
+        version:1, occurredAt:snapshot.now, payload:{planId}
+      } as DomainEvent);
       await this.auditWith(client, actor, `plan.${result.decision}`, planId, { reason: result.reason });
       await client.query('COMMIT');
       return result;
