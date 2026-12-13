@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ArrowRight, FlaskConical, Radar, ShieldCheck, Truck, Warehouse } from 'lucide-react';
 import type { DemoRoleKey, LoginScreenProps } from '@sc/ui';
 
@@ -57,81 +57,110 @@ export function WebLogin({ onLogin, onDemoLogin, onSwitchEnv, busy, error, modeL
             </p>
           </div>
 
-          {demo ? (
-            <div className="wlogin-roles">
-              {ROLES.map(({ id, label, desc, Icon }) => {
-                const active = role === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    className={`wlogin-role${active ? ' is-active' : ''}`}
-                    disabled={busy}
-                    onClick={() => {
-                      setRole(id);
-                      onDemoLogin?.(id);
-                    }}
-                  >
-                    <span className="wlogin-role-ico">
-                      <Icon size={17} strokeWidth={1.9} />
-                    </span>
-                    <span className="wlogin-role-copy">
-                      <span className="wlogin-role-title">{label}</span>
-                      <span className="wlogin-role-desc">{desc}</span>
-                    </span>
-                    <ArrowRight size={15} className="wlogin-role-arrow" />
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <form className="wlogin-fields" onSubmit={submit}>
-              <div className="wlogin-role-chips" role="group" aria-label="Operational roles">
-                {ROLES.map(({ id, label, Icon }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className={`wlogin-role-chip${role === id ? ' is-active' : ''}`}
-                    onClick={() => setRole(id)}
-                    title="Role is enforced by your Live account credentials; use Try Simulation for 1-click role switching"
-                  >
-                    <Icon size={13} />
-                    <span>{label}</span>
-                  </button>
-                ))}
-              </div>
-              <label className="wlogin-field">
-                <span>Email Address</span>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="email@organization.com"
-                  autoComplete="email"
-                  required
-                />
-              </label>
-              <label className="wlogin-field">
-                <span>Password</span>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  autoComplete="current-password"
-                  required
-                />
-              </label>
-              {error && (
-                <div className="wlogin-err" role="alert">
-                  {error}
+          <AnimatePresence mode="wait" initial={false}>
+            {demo ? (
+              <motion.div
+                key="demo-roles"
+                className="wlogin-roles"
+                initial={reduced ? false : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduced ? undefined : { opacity: 0, y: -6 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              >
+                {ROLES.map(({ id, label, desc, Icon }, idx) => {
+                  const active = role === id;
+                  return (
+                    <motion.button
+                      key={id}
+                      type="button"
+                      className={`wlogin-role${active ? ' is-active' : ''}`}
+                      disabled={busy}
+                      initial={reduced ? false : { opacity: 0, x: -8 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: idx * 0.035, type: 'spring', stiffness: 420, damping: 32 }}
+                      whileHover={reduced ? undefined : { y: -2, scale: 1.006 }}
+                      whileTap={reduced ? undefined : { scale: 0.99 }}
+                      onClick={() => {
+                        setRole(id);
+                        onDemoLogin?.(id);
+                      }}
+                    >
+                      <span className="wlogin-role-ico">
+                        <Icon size={17} strokeWidth={1.9} />
+                      </span>
+                      <span className="wlogin-role-copy">
+                        <span className="wlogin-role-title">{label}</span>
+                        <span className="wlogin-role-desc">{desc}</span>
+                      </span>
+                      <ArrowRight size={15} className="wlogin-role-arrow" />
+                    </motion.button>
+                  );
+                })}
+              </motion.div>
+            ) : (
+              <motion.form
+                key="live-form"
+                className="wlogin-fields"
+                onSubmit={submit}
+                initial={reduced ? false : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduced ? undefined : { opacity: 0, y: -6 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              >
+                <div className="wlogin-role-chips" role="group" aria-label="Operational roles">
+                  {ROLES.map(({ id, label, Icon }) => (
+                    <motion.button
+                      key={id}
+                      type="button"
+                      whileTap={reduced ? undefined : { scale: 0.96 }}
+                      className={`wlogin-role-chip${role === id ? ' is-active' : ''}`}
+                      onClick={() => setRole(id)}
+                      title="Role is enforced by your Live account credentials; use Try Simulation for 1-click role switching"
+                    >
+                      <Icon size={13} />
+                      <span>{label}</span>
+                    </motion.button>
+                  ))}
                 </div>
-              )}
-              <button type="submit" className="wlogin-submit" disabled={busy}>
-                {busy ? 'Authenticating…' : 'Sign In'}
-              </button>
-            </form>
-          )}
+                <label className="wlogin-field">
+                  <span>Email Address</span>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="email@organization.com"
+                    autoComplete="email"
+                    required
+                  />
+                </label>
+                <label className="wlogin-field">
+                  <span>Password</span>
+                  <input
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter your password"
+                    autoComplete="current-password"
+                    required
+                  />
+                </label>
+                {error && (
+                  <div className="wlogin-err" role="alert">
+                    {error}
+                  </div>
+                )}
+                <motion.button
+                  type="submit"
+                  className="wlogin-submit"
+                  disabled={busy}
+                  whileHover={reduced ? undefined : { y: -1 }}
+                  whileTap={reduced ? undefined : { scale: 0.99 }}
+                >
+                  {busy ? 'Authenticating…' : 'Sign In'}
+                </motion.button>
+              </motion.form>
+            )}
+          </AnimatePresence>
 
           {demo && error && (
             <div className="wlogin-err" role="alert">

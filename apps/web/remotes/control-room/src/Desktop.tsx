@@ -3,7 +3,7 @@ import { Clock3,ChevronDown } from 'lucide-react';
 import { recommended } from '@sc/ui';
 import { Selection, type Target } from './selection';
 import { useState, useEffect, type ReactNode } from 'react';
-import { motion, MotionConfig, useSpring, useReducedMotion, useTransform } from 'motion/react';
+import { AnimatePresence, motion, MotionConfig, useSpring, useReducedMotion, useTransform } from 'motion/react';
 import * as Sheet from '@radix-ui/react-dialog';
 import {
   LayoutDashboard,
@@ -344,10 +344,34 @@ export function Desktop(w: Workspace) {
                 {s?.mode==='live'?<ShieldCheck size={16}/>:<FlaskConical size={16}/>} {w.modeLabel}
                 {w.switchMode&&<ChevronDown size={14}/>}
               </button>
-              {choosing&&<><button className="mode-dismiss" aria-label="Close environment menu" onClick={()=>chooseMode(false)}/><div className="mode-pop" onKeyDown={e=>{if(e.key==='Escape')chooseMode(false)}}>
-              <strong>Switch environment</strong>
-              <p>Sign in again. Work stays in {w.modeLabel}.</p>
-              <button onClick={()=>{chooseMode(false);void w.switchMode?.()}}>{s?.mode==='live'?'Open simulation':'Open Live Operations'} <ArrowUpRight size={16}/></button></div></>}
+              <AnimatePresence>
+                {choosing && (
+                  <>
+                    <button className="mode-dismiss" aria-label="Close environment menu" onClick={() => chooseMode(false)} />
+                    <motion.div
+                      className="mode-pop"
+                      initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: -4, scale: 0.96 }}
+                      transition={{ duration: 0.15, ease: [0.22, 1, 0.36, 1] }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') chooseMode(false);
+                      }}
+                    >
+                      <strong>Switch environment</strong>
+                      <p>Sign in again. Work stays in {w.modeLabel}.</p>
+                      <button
+                        onClick={() => {
+                          chooseMode(false);
+                          void w.switchMode?.();
+                        }}
+                      >
+                        {s?.mode === 'live' ? 'Open simulation' : 'Open Live Operations'} <ArrowUpRight size={16} />
+                      </button>
+                    </motion.div>
+                  </>
+                )}
+              </AnimatePresence>
               <small title={connected?'WebSocket connected':'Polling'}><i data-live={connected}/>{s?utc(s.now):'—'} UTC</small>
             </div>
             <Tools tabs={commands} />
@@ -428,7 +452,16 @@ export function Desktop(w: Workspace) {
             </Drawer>
           </header>
           <Selection.Provider value={target}>
-            <div key={tab} className="work" data-tab={tab}>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={tab}
+                className="work"
+                data-tab={tab}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+              >
               {!s ? (
                 <div className="skeleton" role="status">
                   Synchronising ledger
@@ -532,7 +565,8 @@ export function Desktop(w: Workspace) {
                   {w.children}
                 </>
               )}
-            </div>
+              </motion.div>
+            </AnimatePresence>
           </Selection.Provider>
         </main>
       </div>

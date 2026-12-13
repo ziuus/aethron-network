@@ -19,6 +19,7 @@ import {
   Truck,
 } from 'lucide-react';
 import { fetchCachedRoad, type Road } from './routing';
+import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DELIVERY_ISSUES, type Delivery, type DeliveryIssue, type DeliveryStatusAction } from '@sc/contracts';
 import type { DemoRoleKey, UiClient } from '@sc/ui';
@@ -725,6 +726,15 @@ export function DriverView({
           </section>
 
           <section className="drv-panel-col">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={job.id}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                style={{ display: 'grid', gap: 14 }}
+              >
             {(job.held || tempBreach) && (
               <div className="drv-alert" role="alert">
                 <ShieldAlert size={20} />
@@ -918,6 +928,8 @@ export function DriverView({
                 </div>
               )}
             </div>
+              </motion.div>
+            </AnimatePresence>
           </section>
         </div>
       )}

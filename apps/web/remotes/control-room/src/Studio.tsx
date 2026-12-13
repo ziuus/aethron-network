@@ -98,7 +98,16 @@ export default function Studio({ snapshot, open }: { snapshot: NetworkSnapshot; 
       </div>
       <div className="split">
         <section className="surface">
-          {panel === 'Incidents' && (
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={panel}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -5 }}
+              transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+              style={{ display: 'contents' }}
+            >
+              {panel === 'Incidents' && (
             <>
               <h3>Incident queue</h3>
               {!s.incidents.length && <p>No recorded incidents</p>}
@@ -161,7 +170,9 @@ export default function Studio({ snapshot, open }: { snapshot: NetworkSnapshot; 
               />
             </Suspense>
           )}
-          {panel === 'Network' && <Geo s={s} sh={sh} plan={plan} selected={selected} select={focus} dark={dark} />}
+              {panel === 'Network' && <Geo s={s} sh={sh} plan={plan} selected={selected} select={focus} dark={dark} />}
+            </motion.div>
+          </AnimatePresence>
         </section>
         <aside className="surface">
           {site && (
