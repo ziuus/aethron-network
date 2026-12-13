@@ -1,8 +1,11 @@
 # Aethron Network — Final Acceptance Report
 
 **Date**: 2026-12-13  
-**Branch / Commit**: `feat/premium-ui` (latest verification prior to final doc commit; see `git log -1`)  
+**Repository**: `https://github.com/ziuus/aethron-network`  
+**Branch / Commit**: `feat/premium-ui` / `54cbc07f965fe924808566390c12357b927228a8`  
 **Scope**: Complete technical audit and verification of Aethron Network (Brief #15 — Shipment Delay, Cold-Storage Temperature, and Restock Alert).
+
+**Trademark Disclosure**: The name "Aethron Network" is used for hackathon demonstration purposes. Commercial trademark clearance has not been obtained. Potential naming conflicts exist with aethron.ai (cybersecurity) and aethron.co (design agency). This disclosure does not imply trademark ownership, affiliation with existing companies, or commercial clearance.
 
 ---
 
@@ -66,7 +69,7 @@ Aethron Network is a requirement-centric, closed-loop cold-chain and supply-reco
 
 ## 6. Submission Deliverables & Participant Actions
 
-- **Presentation**: [submission/Sentinel.pptx](file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/submission/Sentinel.pptx) (17 slides with real role, UI, and Assurance screenshots + theoretical architecture slides).
+- **Presentation**: [submission/Aethron-Network.pptx](file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/submission/Aethron-Network.pptx) (17 slides with real role, UI, and Assurance screenshots + theoretical architecture slides).
 - **Scripts & Guides**: [submission/DEMONSTRATION-GUIDE.md](file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/submission/DEMONSTRATION-GUIDE.md) (complete participant & presenter guide), [submission/demo.md](file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/submission/demo.md) (compact recording checklist).
 - **Evidence**: [submission/evidence/e2e-rehearsal.txt](file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/submission/evidence/e2e-rehearsal.txt), [submission/evidence/benchmark.json](file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/submission/evidence/benchmark.json), [submission/evidence/environments/](file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/submission/evidence/environments/), [submission/evidence/roles/](file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/submission/evidence/roles/), [submission/evidence/pass2/](file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/submission/evidence/pass2/).
 - **Participant-Only Actions Remaining**:
@@ -111,5 +114,5 @@ Every claim was re-verified against live running infrastructure (`scripts/enviro
 | 11 | Interactive Performance Measurement | 24 tab switches, 5 map controls, 9 resizes on `:4601` | Fast switching without layout thrash | Tab switch `min=44ms`, `p50=58ms`, `p95=91ms`, `max=120ms`; map `47–53ms`; resizes `66–82ms` | Console DOM timing audit | **PASS** | — |
 | 12 | Full Build, Security, CDC, DB & Alerting Verification | `npm run check`, `build:web`, `expo export`, `scan`, `alert-proof.sh` | Clean check, export, CDC `outbox->Mongo->Redis->WS`, Prometheus alert fire+resolve | `67/67` Vitest pass; Expo Android/iOS `1.6MB`; CDC `history_simulation: 304/317` vs `history_live: 0`; alert fired; 3 moderate `minimatch` CLI advisories remain | [scan.txt](file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/submission/evidence/scan.txt) | **PARTIAL** | iOS & current-pass Android native emulator runtime unverified on Linux |
 | 13 | Handbook 10 Official Judging Criteria Parity | Handbook PDF vs Criteria 1–10 matrix | All 10 criteria evidenced accurately without inflated claims | 8 runtime/code criteria verified, 2 PPT-only theoretical criteria complete | Section 2 above | **PASS** | — |
-| 14 | Repository Cleanliness, CI & Remote Verification | `.github/workflows/check.yml`, `gitleaks`, git status | Clean tree, no secrets, authorized remote confirmed before push | `0` Gitleaks hits; `.github/workflows/check.yml` verified; `git remote` unconfigured pending user visibility choice | [scan.txt](file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/submission/evidence/scan.txt) | **PARTIAL** | Awaiting user `public`/`private` confirmation for `ziuus/supplychain-sentinel` |
-| 15 | Synchronized PPTX, Guides, README & Evidence | Cross-check `Sentinel.pptx`, `README.md`, `demo.md`, `DEMONSTRATION-GUIDE.md` | All metrics (`67/67`), slides, commands & evidence files match actual state | All docs and Slide 11 synchronized; `Sentinel.pptx` verified readable via `python-pptx` | [DEMONSTRATION-GUIDE.md](file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/submission/DEMONSTRATION-GUIDE.md) | **PASS** | Updated `66 -> 67` tests across docs and Slide 11 |
+| 14 | Repository Cleanliness, CI & Remote Verification | `.github/workflows/check.yml`, `gitleaks`, git status | Clean tree, no secrets, authorized remote confirmed before push | `0` Gitleaks hits; `.github/workflows/check.yml` verified; pushed to `https://github.com/ziuus/aethron-network` | [scan.txt](file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/submission/evidence/scan.txt) | **PASS** | — |
+| 15 | Synchronized PPTX, Guides, README & Evidence | Cross-check `Aethron-Network.pptx`, `README.md`, `demo.md`, `DEMONSTRATION-GUIDE.md` | All metrics (`67/67`), slides, commands & evidence files match actual state | All docs and presentation synchronized; `Aethron-Network.pptx` verified readable | [DEMONSTRATION-GUIDE.md](file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/submission/DEMONSTRATION-GUIDE.md) | **PASS** | — |
