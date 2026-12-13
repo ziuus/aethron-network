@@ -1,7 +1,10 @@
 import {
   AlertTriangle,
+  ArrowUp,
   CheckCircle2,
   Compass,
+  CornerUpLeft,
+  CornerUpRight,
   LocateFixed,
   LogOut,
   MapPin,
@@ -50,6 +53,7 @@ function DriverMap({
   const mapRef = useRef<GLMap | null>(null);
   const [mapMode, setMapMode] = useState<'Loading' | 'Vector' | 'Schematic'>('Loading');
   const [road, setRoad] = useState<Road>();
+  const [nav3d, setNav3d] = useState(false);
   const [offline, setOffline] = useState(false);
   const [zoomScale, setZoomScale] = useState(1);
 
@@ -229,9 +233,9 @@ function DriverMap({
           type: 'line',
           source: 'remaining-route',
           paint: {
-            'line-color': delivery.held ? '#d9534f' : delivery.status === 'delayed' ? '#d97706' : '#ff6b2b',
-            'line-width': 4,
-            'line-opacity': 0.9,
+            'line-color': delivery.held ? '#d9534f' : delivery.status === 'delayed' ? '#d97706' : '#2563EB',
+            'line-width': 5.5,
+            'line-opacity': 0.94,
           },
         });
 
@@ -407,20 +411,86 @@ function DriverMap({
         </svg>
       )}
 
-      <div className="drv-map-top">
-        <span className="drv-map-pill">
-          <Compass size={13} />
-          {mapMode === 'Vector' ? 'Trip map' : 'Schematic Corridor Fallback'}
-        </span>
-        <span className="drv-map-pill">{freshnessLabel(now, delivery.lastPingAt ?? delivery.position?.observedAt)}</span>
-      </div>
+      {(() => {
+        const nextStep =
+          road?.steps.find((st) => st.distanceM >= 40) ?? road?.steps[0];
+        const distLabel = nextStep
+          ? nextStep.distanceM >= 1000
+            ? `${(nextStep.distanceM / 1000).toFixed(1)} km`
+            : `${Math.max(50, Math.round(nextStep.distanceM / 10) * 10)} m`
+          : road
+            ? `${road.km.toFixed(0)} km`
+            : `${delivery.distanceKm} km`;
+        const TurnIcon =
+          nextStep?.modifier?.includes('left')
+            ? CornerUpLeft
+            : nextStep?.modifier?.includes('right')
+              ? CornerUpRight
+              : ArrowUp;
+        return (
+          <div className="drv-map-top">
+            {mapMode === 'Vector' && (nextStep || nav3d) ? (
+              <div className="drv-nav-banner">
+                <TurnIcon size={22} />
+                <div>
+                  <strong className="mono">{distLabel}</strong>
+                  <span>{nextStep?.name || delivery.destination}</span>
+                </div>
+              </div>
+            ) : (
+              <span className="drv-map-pill">
+                <Compass size={13} />
+                {mapMode === 'Vector' ? 'Trip map' : 'Schematic Corridor Fallback'}
+              </span>
+            )}
+            <span className="drv-map-pill">{freshnessLabel(now, delivery.lastPingAt ?? delivery.position?.observedAt)}</span>
+          </div>
+        );
+      })()}
 
       <div className="drv-map-controls">
+        {mapMode === 'Vector' && pos && (
+          <button
+            type="button"
+            className={`drv-map-btn${nav3d ? ' is-active' : ''}`}
+            title="Toggle 3D turn-by-turn navigation camera"
+            onClick={() => {
+              const next = !nav3d;
+              setNav3d(next);
+              const m = mapRef.current;
+              if (!m) return;
+              if (next) {
+                const target = dest ?? pos;
+                const dLon = ((target.lon - pos.lon) * Math.PI) / 180;
+                const lat1 = (pos.lat * Math.PI) / 180;
+                const lat2 = (target.lat * Math.PI) / 180;
+                const y = Math.sin(dLon) * Math.cos(lat2);
+                const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+                const bearing = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+                m.flyTo({ center: [pos.lon, pos.lat], zoom: 13.8, pitch: 58, bearing, duration: 750 });
+              } else {
+                m.easeTo({ pitch: 0, bearing: 0, duration: 400 });
+                fitMap(450);
+              }
+            }}
+          >
+            <Navigation size={15} />
+            <span>{nav3d ? 'Overview' : 'Navigate 3D'}</span>
+          </button>
+        )}
         <button
           type="button"
           className="drv-map-btn"
           title="Recenter route"
-          onClick={() => (mapMode === 'Vector' ? fitMap() : setZoomScale(1))}
+          onClick={() => {
+            setNav3d(false);
+            if (mapMode === 'Vector') {
+              mapRef.current?.easeTo({ pitch: 0, bearing: 0, duration: 300 });
+              fitMap();
+            } else {
+              setZoomScale(1);
+            }
+          }}
         >
           <LocateFixed size={15} />
           <span>Recenter</span>

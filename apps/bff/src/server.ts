@@ -451,7 +451,7 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
     if (hit && Date.now() - hit.ts < 3_600_000) return hit.body;
     try {
       const upstream = await fetch(
-        `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`,
+        `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=true`,
         { signal: AbortSignal.timeout(4000), redirect: 'error' },
       );
       if (!upstream.ok) return reply.code(502).send({ error: 'Routing service unavailable' });
