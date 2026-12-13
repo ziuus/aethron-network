@@ -1,3 +1,4 @@
+import { DeliveryScreen } from './screens/DeliveryScreen';
 import { NetworkScreen } from './screens/NetworkScreen';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
@@ -24,6 +25,7 @@ export type Tab =
  * DOM screens for the same tab and the same authoritative snapshot.
  */
 export interface ScreenContext {
+  role: LoginResponse['user']['role'];
   permissions: readonly string[];
   snapshot: NetworkSnapshot;
   client: UiClient;
@@ -47,7 +49,9 @@ export interface Workspace {
   tabs: { key: Tab; label: string; open: () => void }[];
   tab: Tab;
   connected: boolean;
-  role: string;
+  role: LoginResponse['user']['role'];
+  canReplan: boolean;
+  reports: { subject: string; at: string; issue: string }[];
   logout: () => void;
   snapshot?: NetworkSnapshot;
   busy: boolean;
@@ -55,6 +59,8 @@ export interface Workspace {
   openPlan: (id: string) => void;
   children: React.ReactNode;
 }
+const landing = (role?: Session['user']['role']): Tab =>
+  role === 'dispatcher' ? 'studio' : role === 'buyer' ? 'inventory' : 'overview';
 interface Session {
   token: string;
   user: LoginResponse['user'];
@@ -97,7 +103,11 @@ export function AppShell({
     }
   });
   const [snapshot, setSnapshot] = useState<NetworkSnapshot | undefined>();
-  const [tab, setTab] = useState<Tab>('overview');
+  const [tab, setTab] = useState<Tab>(() => landing(session?.user.role));
+  const [demo, setDemo] = useState(false);
+  const [reports, setReports] = useState<{ subject: string; issue: string; at: string }[]>([]);
+  const driver = session?.user.role === 'driver';
+  const epoch = useRef(0);
   const [focusPlanId, setFocusPlanId] = useState<string | undefined>();
   const [loginBusy, setLoginBusy] = useState(false);
   const [loginError, setLoginError] = useState<string | undefined>();
@@ -116,11 +126,40 @@ export function AppShell({
 
   const client: UiClient = useMemo(() => createHttpClient(apiBase, () => session?.token), [apiBase, session?.token]);
 
+  useEffect(() => {
+    let live = true;
+    client
+      .authOptions()
+      .then((options) => {
+        if (live) setDemo(options.demo === true);
+      })
+      .catch(() => {
+        if (live) setDemo(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, [client]);
   const refresh = useCallback(async () => {
-    if (!session) return;
+    if (!session || driver) return;
+    const id = epoch.current;
     try {
-      setSnapshot(await client.snapshot());
+      const data = await client.snapshot();
+      if (id !== epoch.current) return;
+      setSnapshot(data);
+      if (session.user.permissions.includes('audit:read') || session.user.permissions.includes('admin')) {
+        const audit = await client.audit().catch(() => undefined);
+        if (id === epoch.current && audit)
+          setReports(
+            audit.entries
+              .filter((e) => e.action === 'driver.issue')
+              .sort((a, b) => b.at.localeCompare(a.at))
+              .slice(0, 5)
+              .map((e) => ({ at: e.at, subject: e.subject, issue: e.detail?.issue ?? 'Driver report' })),
+          );
+      }
     } catch (error) {
+      if (id !== epoch.current) return;
       if (error instanceof Error && error.message === 'authentication required') {
         storage()?.removeItem(STORAGE_KEY);
         setSession(undefined);
@@ -132,13 +171,13 @@ export function AppShell({
 
   useEffect(() => {
     void refresh();
-    if (!session) return;
+    if (!session || driver) return;
     const timer = setInterval(() => void refresh(), 15_000);
     return () => clearInterval(timer);
   }, [refresh, session]);
 
   useEffect(() => {
-    if (!session) {
+    if (!session || driver) {
       setConnected(false);
       return;
     }
@@ -169,6 +208,10 @@ export function AppShell({
     try {
       const response = await client.login(email, password);
       storage()?.setItem(STORAGE_KEY, JSON.stringify(response));
+      epoch.current++;
+      setReports([]);
+      setSnapshot(undefined);
+      setTab(landing(response.user.role));
       setSession({ token: response.token, user: response.user });
     } catch (error) {
       setLoginError(error instanceof Error ? error.message : 'Login failed');
@@ -178,6 +221,9 @@ export function AppShell({
   };
 
   const logout = () => {
+    epoch.current++;
+    setReports([]);
+    setToast(undefined);
     storage()?.removeItem(STORAGE_KEY);
     setTab('overview');
     setFocusPlanId(undefined);
@@ -247,9 +293,11 @@ export function AppShell({
     }
   };
 
-  if (!session) return <LoginScreen onLogin={login} busy={loginBusy} error={loginError} />;
+  if (driver && session) return <DeliveryScreen client={client} name={session.user.name} logout={logout} />;
+  if (!session)
+    return <LoginScreen key={String(demo)} demo={demo} onLogin={login} busy={loginBusy} error={loginError} />;
 
-  const tabs: { key: Tab; label: string }[] = [
+  let tabs: { key: Tab; label: string }[] = [
     { key: 'overview', label: 'Overview' },
     { key: 'requirements', label: 'Demand' },
     { key: 'shipments', label: 'Shipments' },
@@ -259,6 +307,13 @@ export function AppShell({
   ];
   if (studio || Platform.OS !== 'web') tabs.splice(3, 0, { key: 'studio', label: 'Explore' });
   if (session.user.permissions.includes('simulator:run')) tabs.push({ key: 'simulation', label: 'Demo' });
+  const order: Tab[] | undefined =
+    session.user.role === 'dispatcher'
+      ? ['studio', 'shipments', 'alerts', 'plans', 'requirements']
+      : session.user.role === 'buyer'
+        ? ['inventory', 'alerts', 'shipments', 'plans', 'requirements']
+        : undefined;
+  if (order) tabs = order.flatMap((key) => tabs.filter((t) => t.key === key));
   const navigation = (
     <Row style={{ gap: compact ? 3 : 6 }}>
       {tabs.map((item) => (
@@ -273,11 +328,17 @@ export function AppShell({
           style={[styles.tab, item.key === tab && styles.tabActive]}
         >
           <T style={{ fontWeight: '500', fontSize: 13, color: item.key === tab ? colors.lime : colors.muted }}>
-            {item.label}
+            {item.key === 'studio' && session.user.role === 'dispatcher'
+              ? 'Fleet Control'
+              : item.key === 'inventory' && session.user.role === 'buyer'
+                ? 'Inventory Operations'
+                : item.key === 'overview' && session.user.role === 'supervisor'
+                  ? 'Command Center'
+                  : item.label}
           </T>
         </Pressable>
       ))}
-      {Platform.OS === 'web' && (
+      {Platform.OS === 'web' && ['supervisor', 'admin'].includes(session.user.role) && (
         <Pressable
           accessibilityRole="link"
           style={styles.tab}
@@ -300,6 +361,7 @@ export function AppShell({
       ) : screens?.[tab] ? (
         screens[tab]({
           snapshot,
+          role: session.user.role,
           permissions: session.user.permissions,
           client,
           tab,
@@ -340,7 +402,7 @@ export function AppShell({
         <OverviewScreen
           snapshot={snapshot}
           busy={cycleBusy}
-          onReplan={replan}
+          onReplan={session.user.permissions.includes('plan:replan') ? replan : undefined}
           onOpenPlan={(plan: RecoveryPlan) => {
             setFocusPlanId(plan.id);
             setTab('plans');
@@ -382,6 +444,8 @@ export function AppShell({
           tab,
           connected,
           role: session.user.role,
+          reports,
+          canReplan: session.user.permissions.includes('plan:replan'),
           logout,
           snapshot,
           busy: cycleBusy,
@@ -408,7 +472,9 @@ export function AppShell({
                 }}
               />
               {tools?.(tabs.map((t) => ({ label: t.label, open: () => setTab(t.key) })))}
-              {!compact && <T variant="small">{session.user.role}</T>}
+              {!compact && (
+                <T variant="small">{session.user.role === 'buyer' ? 'Warehouse Manager' : session.user.role}</T>
+              )}
               <Button label="Sign out" variant="quiet" compact onPress={logout} />
             </Row>
           </View>

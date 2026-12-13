@@ -1,3 +1,4 @@
+import { Clock3 } from 'lucide-react';
 import { recommended } from '@sc/ui';
 import { Selection, type Target } from './selection';
 import { useState, useEffect, type ReactNode } from 'react';
@@ -100,6 +101,17 @@ export function Desktop(w: Workspace) {
     setTarget({ id, panel });
     tabs.find((t) => t.key === 'studio')?.open();
   }
+  const fleet = role === 'dispatcher',
+    warehouse = role === 'buyer',
+    supervisor = ['supervisor', 'admin'].includes(role);
+  const title =
+    tab === 'overview' && supervisor
+      ? 'Command Center'
+      : tab === 'studio' && fleet
+        ? 'Fleet Control'
+        : tab === 'inventory' && warehouse
+          ? 'Inventory Operations'
+          : tabs.find((t) => t.key === tab)?.label;
   const nav = [
     ...tabs.map((t) => ({
       ...t,
@@ -108,16 +120,31 @@ export function Desktop(w: Workspace) {
         t.open();
       },
     })),
-    { key: 'assurance' as const, label: 'Assurance', open: () => (location.search = '?remote=assurance') },
+    ...(supervisor
+      ? [{ key: 'assurance' as const, label: 'Assurance', open: () => (location.search = '?remote=assurance') }]
+      : []),
   ];
   const alerts =
     s?.incidents
+      .filter((i) =>
+        warehouse
+          ? ['stockout_risk', 'quality', 'invariant', 'cold_excursion'].includes(i.kind)
+          : fleet
+            ? Boolean(i.shipmentId) || i.kind === 'delay'
+            : true,
+      )
       .filter((i) => !['resolved', 'closed_unverified'].includes(i.status))
       .sort((a, b) => b.detectedAt.localeCompare(a.detectedAt)) ?? [];
   const commands = [
     ...nav,
-    ...(s?.locations ?? []).map((l) => ({ label: l.name + ' · ' + l.id, open: () => explore(l.id) })),
-    ...(s?.shipments ?? []).map((x) => ({ label: x.vehicleId + ' · ' + x.id, open: () => explore(x.id) })),
+    ...(s?.locations ?? []).map((l) => ({
+      label: l.name + ' · ' + l.id,
+      open: () => (warehouse ? go('inventory')() : explore(l.id)),
+    })),
+    ...(s?.shipments ?? []).map((x) => ({
+      label: x.vehicleId + ' · ' + x.id,
+      open: () => (warehouse ? go('shipments')() : explore(x.id)),
+    })),
   ];
   const go = (key: Workspace['tab']) => () => nav.find((t) => t.key === key)?.open();
   const activity = alerts.map((i) => (
@@ -195,7 +222,7 @@ export function Desktop(w: Workspace) {
             <button className="hamb" aria-label="Navigation" onClick={() => toggle(true)}>
               <Menu />
             </button>
-            <h1>{nav.find((t) => t.key === tab)?.label}</h1>
+            <h1>{title}</h1>
             <span className="context" title={connected ? 'Connected' : 'Polling'}>
               <i data-live={connected} />
               Simulation · {s ? utc(s.now) : '—'} UTC
@@ -209,14 +236,40 @@ export function Desktop(w: Workspace) {
               trigger={
                 <>
                   <Bell />
-                  {alerts.length > 0 && <em />}
+                  {(alerts.length > 0 || w.reports.length > 0) && <em />}
                 </>
               }
             >
+              {w.reports.length > 0 && (
+                <>
+                  <h3>Driver reports</h3>
+                  {w.reports.map((r, i) => (
+                    <button
+                      key={i}
+                      className="notice"
+                      onClick={() => {
+                        setNotifications(false);
+                        explore(r.subject);
+                      }}
+                    >
+                      <i>
+                        <Truck size={17} />
+                      </i>
+                      <span>
+                        {r.issue}
+                        <small>
+                          {r.subject} · {utc(r.at)} UTC
+                        </small>
+                      </span>
+                    </button>
+                  ))}
+                  <h3>Incidents</h3>
+                </>
+              )}
               {activity.length ? activity : 'No open alerts'}
             </Drawer>
-            <Drawer name="Profile" trigger={<b>{role.slice(0, 2).toUpperCase()}</b>}>
-              <p>{titleCase(role)}</p>
+            <Drawer name="Profile" trigger={<b>{warehouse ? 'WM' : role.slice(0, 2).toUpperCase()}</b>}>
+              <p>{warehouse ? 'Warehouse Manager' : titleCase(role)}</p>
               <button className="action" onClick={w.logout}>
                 <LogOut />
                 Sign out
@@ -238,7 +291,34 @@ export function Desktop(w: Workspace) {
               ) : tab === 'overview' ? (
                 <Overview {...w} snapshot={s} activity={activity} go={go} explore={explore} />
               ) : (
-                w.children
+                <>
+                  {fleet && tab === 'studio' && (
+                    <div className="fleet-summary">
+                      <button onClick={go('shipments')}>
+                        <Truck size={17} />
+                        <b>{s.shipments.filter((x) => ['in_transit', 'delayed'].includes(x.status)).length}</b> Active
+                      </button>
+                      <button onClick={go('alerts')}>
+                        <Clock3 size={17} />
+                        <b>{s.shipments.filter((x) => x.status === 'delayed').length}</b> Delayed
+                      </button>
+                      <button
+                        onClick={() => {
+                          const held = s.shipments.find((x) => x.qualityHold);
+                          if (held) explore(held.id, 'Temperature');
+                          else go('shipments')();
+                        }}
+                      >
+                        <Thermometer size={17} />
+                        <b>{s.shipments.filter((x) => x.qualityHold).length}</b> On hold
+                      </button>
+                      <button onClick={go('plans')}>
+                        Recovery <ArrowUpRight size={17} />
+                      </button>
+                    </div>
+                  )}
+                  {w.children}
+                </>
               )}
             </motion.div>
           </Selection.Provider>
@@ -253,6 +333,7 @@ function Overview({
   go,
   busy,
   replan,
+  canReplan,
   openPlan,
   activity,
   explore,
@@ -470,10 +551,12 @@ function Overview({
           <Workflow />
           Recovery
         </h2>
-        <button disabled={busy} className="action" onClick={replan}>
-          <RefreshCw />
-          {busy ? 'Checking…' : 'Run recovery'}
-        </button>
+        {canReplan && (
+          <button disabled={busy} className="action" onClick={replan}>
+            <RefreshCw />
+            {busy ? 'Checking…' : 'Run recovery'}
+          </button>
+        )}
         <button onClick={plan ? () => openPlan(plan.id) : go('plans')}>
           {plan ? 'Review recommendation' : 'Review plans'}
           <ArrowRight />

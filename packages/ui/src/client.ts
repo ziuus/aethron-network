@@ -1,4 +1,11 @@
-import type { AuthorizationResult, LoginResponse, NetworkSnapshot, ReservationResult } from '@sc/contracts';
+import type {
+  Delivery,
+  DeliveryIssue,
+  AuthorizationResult,
+  LoginResponse,
+  NetworkSnapshot,
+  ReservationResult,
+} from '@sc/contracts';
 
 export interface DemoResult {
   results?: {
@@ -13,8 +20,13 @@ export interface DemoResult {
   reset?: boolean;
 }
 export interface UiClient {
+  authOptions(): Promise<{ demo: boolean }>;
+  delivery(): Promise<{ deliveries: Delivery[]; now: string }>;
+  report(shipmentId: string, issue: DeliveryIssue): Promise<{ recorded: true }>;
   scenario(name: string): Promise<DemoResult>;
-  audit(): Promise<{ entries: { at: string; actor: string; subject: string; action: string }[] }>;
+  audit(): Promise<{
+    entries: { at: string; actor: string; subject: string; action: string; detail?: { issue?: string } }[];
+  }>;
   login(email: string, password: string): Promise<LoginResponse>;
   snapshot(): Promise<NetworkSnapshot>;
   cycle(): Promise<unknown>;
@@ -47,6 +59,9 @@ export function createHttpClient(baseUrl: string, getToken: () => string | undef
   const post = <T>(path: string, payload?: unknown) =>
     call<T>(path, { method: 'POST', body: JSON.stringify(payload ?? {}) });
   return {
+    authOptions: () => call('/api/auth/options'),
+    delivery: () => call('/api/delivery'),
+    report: (shipmentId, issue) => post('/api/delivery/issues', { shipmentId, issue }),
     scenario: (name) => post<DemoResult>('/api/simulator/' + name),
     audit: () => call('/api/audit'),
     login: (email, password) => post<LoginResponse>('/api/auth/login', { email, password }),

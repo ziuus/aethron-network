@@ -65,7 +65,7 @@ export default function Studio({ snapshot, open }: { snapshot: NetworkSnapshot; 
         <h2 style={{ margin: 0 }}>{panel}</h2>
         <div className="tools">
           <small>
-            Updating · {utc(s.now)} UTC · v{s.version}
+            {paused ? 'Paused' : 'Updating'} · {utc(s.now)} UTC · v{s.version}
           </small>
           <button onClick={() => pause(paused ? undefined : snapshot)}>{paused ? 'Resume' : 'Pause updates'}</button>
           {document.fullscreenEnabled && (

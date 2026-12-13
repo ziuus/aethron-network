@@ -5,7 +5,7 @@ import { Boxes, MapPin, PackagePlus, ShoppingCart, ShieldAlert } from 'lucide-re
 import { Card, Chip, Empty, Meter, PageHead, Segmented, Stat, productTone } from './parts';
 import type { ScreenContext } from '@sc/ui';
 
-type View = 'stock' | 'replenishment';
+type View = 'stock' | 'replenishment' | 'transfers';
 
 export function InventoryScreen({ ctx }: { ctx: ScreenContext }) {
   const s = ctx.snapshot;
@@ -33,6 +33,20 @@ export function InventoryScreen({ ctx }: { ctx: ScreenContext }) {
     return [...map.values()];
   }, [s.plans, s.version]);
 
+  const warehouse = ctx.role === 'buyer';
+  const transfers = s.plans
+    .filter(
+      (p) =>
+        p.snapshotVersion === s.version &&
+        p.validation?.passed &&
+        ['reserved', 'authorized', 'dispatched'].includes(p.status),
+    )
+    .flatMap((p) => p.actions.flatMap((a) => (a.kind === 'reallocate' ? [{ plan: p, action: a }] : [])));
+  const moving = s.shipments.filter((x) => ['in_transit', 'planned', 'delayed'].includes(x.status));
+  const shortages = s.incidents.filter(
+    (i) => i.kind === 'stockout_risk' && !['resolved', 'closed_unverified'].includes(i.status),
+  );
+  const siteName = (id: string) => s.locations.find((l) => l.id === id)?.name ?? id;
   return (
     <div className="screen">
       <PageHead
@@ -44,6 +58,7 @@ export function InventoryScreen({ ctx }: { ctx: ScreenContext }) {
             onChange={setView}
             options={[
               { value: 'stock', label: 'Stock', count: rows.length },
+              { value: 'transfers', label: 'Transfers', count: transfers.length + moving.length },
               { value: 'replenishment', label: 'Replenishment', count: (s.restocks?.length ?? 0) + drafts.length },
             ]}
           />
@@ -78,7 +93,52 @@ export function InventoryScreen({ ctx }: { ctx: ScreenContext }) {
         />
       </div>
 
-      {view === 'stock' ? (
+      {warehouse && view === 'stock' && (
+        <div className="warehouse-queue">
+          <button onClick={() => ctx.openTab('alerts')}>
+            <ShieldAlert size={19} />
+            <span>Low-stock alerts</span>
+            <b>{shortages.length}</b>
+          </button>
+          <button onClick={() => setView('transfers')}>
+            <Boxes size={19} />
+            <span>Open movements</span>
+            <b>{moving.length + transfers.length}</b>
+          </button>
+          <button onClick={() => setView('replenishment')}>
+            <PackagePlus size={19} />
+            <span>Reorder drafts</span>
+            <b>{s.restocks?.length ?? 0}</b>
+          </button>
+        </div>
+      )}
+      {view === 'transfers' ? (
+        <Card title="Incoming & outgoing">
+          {!transfers.length && !moving.length && <Empty>No open movements</Empty>}
+          {moving.map((x) => (
+            <button key={x.id} className="move-row" onClick={() => ctx.openTab('shipments')}>
+              <strong>
+                {siteName(x.originLocationId)} → {siteName(x.destinationLocationId)}
+              </strong>
+              <span>
+                {x.id} · {titleCase(x.status)}
+              </span>
+              <span>ETA {clockTime(x.etaAt)} UTC</span>
+            </button>
+          ))}
+          {transfers.map(({ plan, action: a }) => (
+            <button key={plan.id + a.id} className="move-row" onClick={() => ctx.openPlan(plan.id)}>
+              <strong>
+                {siteName(a.fromLocationId)} → {siteName(a.toLocationId)}
+              </strong>
+              <span>
+                {a.batchId} · {titleCase(plan.status)}
+              </span>
+              <span>ETA {clockTime(a.arriveAt)} UTC</span>
+            </button>
+          ))}
+        </Card>
+      ) : view === 'stock' ? (
         <div className="stock-sites">
           {grouped.map(([locationId, list]) => {
             const site = s.locations.find((l) => l.id === locationId);
@@ -109,7 +169,8 @@ export function InventoryScreen({ ctx }: { ctx: ScreenContext }) {
                               {product?.name ?? row.product}
                             </span>
                             <span className="stock-lot">
-                              {batch?.lot} · expires {clockTime(batch?.expiresAt)}
+                              {batch?.lot} · {titleCase(batch?.state ?? 'unknown')} · expires{' '}
+                              {clockTime(batch?.expiresAt)}
                             </span>
                           </div>
                           <div className="stock-qty">

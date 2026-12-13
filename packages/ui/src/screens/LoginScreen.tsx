@@ -14,24 +14,25 @@ import { colors, spacing, radius, shadows } from '../design-system/tokens';
 
 interface Props {
   onLogin: (email: string, password: string) => void;
+  demo?: boolean;
   busy: boolean;
   error?: string;
 }
 
-export function LoginScreen({ onLogin, busy, error }: Props) {
+export function LoginScreen({ onLogin, busy, error, demo = false }: Props) {
   const wide = useWindowDimensions().width > 820 && Platform.OS === 'web';
-  const [credentials, setCredentials] = useState(false);
+  const [credentials, setCredentials] = useState(!demo);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState('dispatch');
+  const [role, setRole] = useState('super');
 
-  const submit = () => (credentials ? onLogin(email.trim(), password) : onLogin(role + '@sc.local', role));
+  const submit = () => (!demo || credentials ? onLogin(email.trim(), password) : onLogin(role + '@sc.local', role));
 
   const roles = [
-    { id: 'dispatch', label: 'Dispatcher', desc: 'Manage shipments and vehicle routing' },
-    { id: 'super', label: 'Supervisor', desc: 'Override decisions and handle escalations' },
-    { id: 'quality', label: 'Quality Assurance', desc: 'Monitor cold-chain and verify compliance' },
-    { id: 'buyer', label: 'Procurement', desc: 'Source alternatives and approve purchases' },
+    { id: 'super', label: 'Supervisor', desc: 'Review risk and approve recovery' },
+    { id: 'dispatch', label: 'Dispatcher', desc: 'Track vehicles and dispatch plans' },
+    { id: 'buyer', label: 'Warehouse Manager', desc: 'Manage stock and replenishment' },
+    { id: 'driver', label: 'Driver', desc: 'View my delivery and report issues' },
   ];
 
   return (
@@ -133,7 +134,7 @@ export function LoginScreen({ onLogin, busy, error }: Props) {
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                       <View style={{ flex: 1, gap: 4 }}>
                         <Body style={{ fontWeight: '600', fontSize: 16 }}>{label}</Body>
-                        {role === id && <Small style={{ color: colors.textMuted, lineHeight: 19 }}>{desc}</Small>}
+                        {<Small style={{ color: colors.textMuted, lineHeight: 19 }}>{desc}</Small>}
                       </View>
                       <View
                         style={{
@@ -168,15 +169,17 @@ export function LoginScreen({ onLogin, busy, error }: Props) {
               {busy ? 'Authenticating...' : credentials ? 'Sign In' : 'Open demo'}
             </Button>
 
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setCredentials(!credentials)}
-              style={{ alignSelf: 'center', padding: spacing.sm }}
-            >
-              <Small style={{ color: colors.orange600, fontWeight: '500' }}>
-                {credentials ? '← Back to demo roles' : 'Sign in with credentials →'}
-              </Small>
-            </Pressable>
+            {demo && (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setCredentials(!credentials)}
+                style={{ alignSelf: 'center', padding: spacing.sm }}
+              >
+                <Small style={{ color: colors.orange600, fontWeight: '500' }}>
+                  {credentials ? '← Back to demo roles' : 'Sign in with credentials →'}
+                </Small>
+              </Pressable>
+            )}
           </View>
         </View>
       </ScrollView>

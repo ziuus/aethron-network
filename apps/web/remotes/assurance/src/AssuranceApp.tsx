@@ -31,7 +31,7 @@ export function AssuranceApp({ apiBase }: { apiBase: string }) {
   const client = useMemo(() => createHttpClient(apiBase, () => session?.token), [apiBase, session?.token]);
 
   const refresh = useCallback(async () => {
-    if (!session) return;
+    if (!session || session.user.role === 'driver') return;
     try {
       setSnapshot(await client.snapshot());
       setMessage(undefined);
@@ -42,7 +42,7 @@ export function AssuranceApp({ apiBase }: { apiBase: string }) {
 
   useEffect(() => {
     void refresh();
-    if (!session) return;
+    if (!session || session.user.role === 'driver') return;
     const timer = setInterval(() => void refresh(), 20_000);
     return () => clearInterval(timer);
   }, [refresh, session]);
@@ -78,6 +78,7 @@ export function AssuranceApp({ apiBase }: { apiBase: string }) {
     }
   };
 
+  if (session?.user.role === 'driver') return <a href="?remote=control-room">My delivery</a>;
   if (!session) {
     return (
       <div className="assurance-auth">

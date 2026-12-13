@@ -10,7 +10,7 @@ import { time, titleCase } from '../format';
 interface Props {
   snapshot: NetworkSnapshot;
   busy: boolean;
-  onReplan: () => void;
+  onReplan?: () => void;
   onOpenPlan: (plan: RecoveryPlan) => void;
   onOpenAlerts: () => void;
 }
@@ -58,9 +58,11 @@ export function OverviewScreen({ snapshot: s, busy, onReplan, onOpenPlan, onOpen
           <H1 style={{ fontSize: wide ? 32 : 25, letterSpacing: -1 }}>Overview</H1>
           <Small color={colors.textMuted}>Simulation · {time(s.now)}</Small>
         </View>
-        <Button onPress={onReplan} disabled={busy} loading={busy} size="md">
-          {busy ? 'Checking…' : 'Run recovery'}
-        </Button>
+        {onReplan && (
+          <Button onPress={onReplan} disabled={busy} loading={busy} size="md">
+            {busy ? 'Checking…' : 'Run recovery'}
+          </Button>
+        )}
       </View>
       <Card padding="md" style={{ flexDirection: 'row', flexWrap: 'wrap', borderColor: colors.borderSoft }}>
         {metrics.map(([name, value], i) => (
