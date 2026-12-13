@@ -433,7 +433,7 @@ export default function Geo({
       </div>
       <small>
         {mode === 'Vector' ? 'OpenFreeMap' : mode === 'Loading' ? 'Basemap loading' : 'Offline schematic'} ·{' '}
-        {road ? 'Road advisory · ' + road.km.toFixed(1) + ' km · ' + road.minutes + ' min' : 'Schematic routes'} ·{' '}
+        {road ? 'Road advisory · ' + road.km.toFixed(1) + ' km · ' + road.minutes + ' min' : 'Schematic routes (no routing service)'} ·{' '}
         {gps ? s.mode==='live'?'Recorded GPS': (samples.length > 1 ? 'Simulated GPS' : 'Simulated position · No trail') : 'No GPS'}
       </small>
       {samples.length > 1 && (

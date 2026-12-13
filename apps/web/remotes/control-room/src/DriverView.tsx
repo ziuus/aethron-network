@@ -425,7 +425,7 @@ function DriverMap({
       <div className="drv-map-attr">
         <span>
           {mapMode === 'Vector'
-            ? '© OpenStreetMap · OpenFreeMap · Schematic straight-leg corridor'
+            ? '© OpenStreetMap · OpenFreeMap · Schematic routes (not actual roads)'
             : 'Schematic GPS corridor · Offline fallback'}
         </span>
       </div>

@@ -77,10 +77,17 @@ export function LoginScreen({ onLogin, onDemoLogin, onSwitchEnv, busy, error, mo
           {/* Header */}
           <View style={{ gap: spacing.sm }}>
             <H1 style={{ fontSize: 36, letterSpacing: -1.5 }}>Aethron Network</H1>
-            {credentials&&<View style={{gap:12}}><Small style={{color:colors.textMuted,lineHeight:21}}>Sign in with your team account. Your role opens the right workspace.</Small><View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{roles.map(item=><View key={item.id} style={{borderRadius:10,paddingHorizontal:10,paddingVertical:6,backgroundColor:colors.panel}}><Small style={{fontSize:12,color:colors.textMuted}}>{item.label}</Small></View>)}</View></View>}
+            <Small style={{color:colors.textMuted,lineHeight:21}}>
+              {credentials 
+                ? 'Sign in with your team account. Your role opens the right workspace.' 
+                : demo 
+                  ? 'Choose your role to explore Aethron Network in simulation mode.'
+                  : 'Available roles: Supervisor, Dispatcher, Warehouse Manager, Driver'}
+            </Small>
+            {credentials&&<View style={{flexDirection:'row',flexWrap:'wrap',gap:8}}>{roles.map(item=><View key={item.id} style={{borderRadius:10,paddingHorizontal:10,paddingVertical:6,backgroundColor:colors.panel}}><Small style={{fontSize:12,color:colors.textMuted}}>{item.label}</Small></View>)}</View>}
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
               <Body style={{ color: colors.textMuted, lineHeight: 24 }}>
-                {modeLabel} · {credentials ? 'Sign in' : 'One-click sandbox'}
+                {modeLabel} · {credentials ? 'Sign in' : demo ? 'One-click sandbox' : 'Sign in'}
               </Body>
               {onSwitchEnv && (
                 <Pressable
@@ -124,13 +131,21 @@ export function LoginScreen({ onLogin, onDemoLogin, onSwitchEnv, busy, error, mo
             </View>
           ) : (
             <View style={{ gap: spacing.md }}>
+              {!demo && (
+                <Card variant="flat" padding="md" style={{ backgroundColor: colors.orange50, borderLeftWidth: 3, borderLeftColor: colors.orange500 }}>
+                  <Small style={{ color: colors.orange900, lineHeight: 19 }}>
+                    Live Operations requires team credentials. Use "Sign in with credentials" below to access your assigned workspace.
+                  </Small>
+                </Card>
+              )}
               {roles.map(({ id, label, desc }) => (
                 <Pressable
                   accessibilityRole={onDemoLogin?"button":"radio"}
                   accessibilityState={onDemoLogin?{disabled:busy}:{checked:role===id}}
-                  disabled={busy}
+                  disabled={busy||!onDemoLogin}
                   onPress={() => {setRole(id);onDemoLogin?.(id)}}
                   key={id}
+                  style={{ opacity: !demo && !onDemoLogin ? 0.6 : 1 }}
                 >
                   <Card
                     variant={role === id ? 'elevated' : 'default'}
@@ -146,7 +161,7 @@ export function LoginScreen({ onLogin, onDemoLogin, onSwitchEnv, busy, error, mo
                         <Body style={{ fontWeight: '600', fontSize: 16 }}>{label}</Body>
                         {<Small style={{ color: colors.textMuted, lineHeight: 19 }}>{desc}</Small>}
                       </View>
-                      <View
+                      {onDemoLogin && <View
                         style={{
                           height: 20,
                           width: 20,
@@ -155,7 +170,7 @@ export function LoginScreen({ onLogin, onDemoLogin, onSwitchEnv, busy, error, mo
                           borderColor: role === id ? colors.orange600 : colors.slate300,
                           backgroundColor: colors.panel,
                         }}
-                      />
+                      />}
                     </View>
                   </Card>
                 </Pressable>
