@@ -1,4 +1,3 @@
-import { Topology } from './Topology';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { NetworkSnapshot, RecoveryPlan } from '@sc/contracts';
 import { recommended, nextPlanAction, clockTime, createHttpClient, titleCase } from '@sc/ui';
@@ -164,7 +163,7 @@ export function AssuranceApp({ apiBase }: { apiBase: string }) {
           </div>
           {snapshot ? (
             <div className="screen-tools">
-              <span className="chip chip-neutral">Snapshot v{snapshot.version}</span>
+              <span className="chip chip-neutral">Revision #{snapshot.version}</span>
               <span className="chip chip-brand">
                 <GitBranch size={12} /> {clockTime(snapshot.now)} UTC
               </span>
@@ -204,7 +203,7 @@ export function AssuranceApp({ apiBase }: { apiBase: string }) {
               <ArrowRight size={14} /> Dispatch intents
             </div>
             <div className="stat-value">{plans.reduce((sum, p) => sum + (p.dispatch?.length ?? 0), 0)}</div>
-            <div className="stat-hint">{snapshot?.mode==='live'?'Physical adapter unavailable':'Simulated external sends'}</div>
+            <div className="stat-hint">{snapshot?.mode==='live'?'External dispatch not connected':'Simulated external sends'}</div>
           </div>
         </div>
 
@@ -292,10 +291,6 @@ export function AssuranceApp({ apiBase }: { apiBase: string }) {
             </section>
           )}
         </div>
-
-        <section className="assurance-topology" aria-label="Distributed service path">
-          <Topology base={apiBase} token={session.token} />
-        </section>
       </main>
     </div>
   );

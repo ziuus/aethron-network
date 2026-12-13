@@ -89,7 +89,7 @@ export function RecoveryScreen({ ctx }: { ctx: ScreenContext }) {
         <Stat
           label="Dispatched"
           value={dispatched.length}
-          hint={s.mode==='live'?'Physical adapter unavailable':'Simulated external sends'}
+          hint={s.mode==='live'?'External dispatch not connected':'Simulated external sends'}
           tone="brand"
           icon={<ShieldCheck size={14} />}
         />
