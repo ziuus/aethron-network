@@ -34,3 +34,24 @@ it('keeps OSRM behind an explicit same-origin proxy and rejects unusable geometr
     minutes: 11,
   });
 });
+
+import { nextPlanAction, recommended } from '../packages/ui/src/visual';
+import { runCycle } from '@sc/domain';
+import { testSnapshot, testRequirement, testHolding, testBatch } from './fixtures';
+it('shows only current validated plans and permitted actions', () => {
+  const s = testSnapshot({
+    requirements: [testRequirement({ id: 'R1', qtyRequested: 60 })],
+    batches: [testBatch({ id: 'b1', qty: 100 })],
+    holdings: [testHolding({ batchId: 'b1', locationId: 'A', onHand: 100 })],
+  });
+  const plan = { ...runCycle(s).selected[0], recommended: true, status: 'validated' as const };
+  expect(recommended(plan, s.version)).toBe(true);
+  expect(recommended(plan, s.version + 1)).toBe(false);
+  expect(nextPlanAction(plan, s.version, ['plan:authorize'])).toBe('reserve');
+  expect(nextPlanAction(plan, s.version, ['read'])).toBeUndefined();
+  expect(nextPlanAction(plan, s.version + 1, ['plan:authorize'])).toBeUndefined();
+  for (const status of ['failed', 'withheld', 'verified', 'superseded'] as const) {
+    expect(recommended({ ...plan, status }, s.version)).toBe(false);
+    expect(nextPlanAction({ ...plan, status }, s.version, ['plan:authorize', 'plan:execute'])).toBeUndefined();
+  }
+});

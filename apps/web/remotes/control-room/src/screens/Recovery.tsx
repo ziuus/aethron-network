@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { NetworkSnapshot, RecoveryAction, RecoveryPlan } from '@sc/contracts';
-import { clockTime, titleCase } from '@sc/ui';
+import { recommended, nextPlanAction, clockTime, titleCase } from '@sc/ui';
 import { ArrowRight, Check, ChevronRight, GitBranch, ShieldCheck, X } from 'lucide-react';
 import { Card, Chip, Empty, PageHead, Segmented, Stat } from './parts';
 import type { ScreenContext } from '@sc/ui';
@@ -15,28 +15,6 @@ const skillTone: Record<string, string> = {
   reconcile: 'neutral',
   investigate_verify: 'neutral',
 };
-
-function recommended(plan: RecoveryPlan, version: number) {
-  return (
-    plan.snapshotVersion === version &&
-    plan.recommended &&
-    plan.validation?.passed &&
-    ['validated', 'reserved', 'authorized', 'dispatched'].includes(plan.status) &&
-    !plan.actions.some((a) => a.kind === 'acquire')
-  );
-}
-function gateAvailability(plan: RecoveryPlan) {
-  const validationPassed = plan.validation?.passed === true && !plan.actions.some((a) => a.kind === 'acquire');
-  const reserved = plan.reservation?.status === 'reserved';
-  const authorized = plan.authorization?.decision === 'authorized';
-  return {
-    validate: plan.status === 'proposed' || plan.status === 'rejected',
-    reserve: validationPassed && !reserved,
-    authorize: validationPassed && reserved && !authorized,
-    dispatch: validationPassed && reserved && authorized && !plan.dispatch?.length,
-    execute: plan.status === 'dispatched',
-  };
-}
 
 export function RecoveryScreen({ ctx }: { ctx: ScreenContext }) {
   const s = ctx.snapshot;
@@ -113,7 +91,12 @@ export function RecoveryScreen({ ctx }: { ctx: ScreenContext }) {
           title="Plan selection"
           meta={`${plans.length} options · recommended first`}
           action={
-            <button className="mini-button" type="button" onClick={() => ctx.replan()} disabled={ctx.busy}>
+            <button
+              className="mini-button"
+              type="button"
+              onClick={() => ctx.replan()}
+              disabled={ctx.busy || !ctx.permissions.includes('plan:replan')}
+            >
               Replan
             </button>
           }
@@ -191,9 +174,9 @@ export function RecoveryScreen({ ctx }: { ctx: ScreenContext }) {
 function PlanDetail({ ctx, plan }: { ctx: ScreenContext; plan: RecoveryPlan }) {
   const s = ctx.snapshot;
   const [details, setDetails] = useState(false);
-  const gate = gateAvailability(plan);
+
   const stale = plan.snapshotVersion !== s.version;
-  const next = (Object.keys(gate) as (keyof typeof gate)[]).find((action) => gate[action]);
+  const next = nextPlanAction(plan, s.version, ctx.permissions);
   const busy = ctx.busyPlanId === plan.id;
   const rejected = plan.validation?.gates.filter((item) => !item.passed) ?? [];
   const requirementById = new Map(s.requirements.map((r) => [r.id, r]));
@@ -245,7 +228,7 @@ function PlanDetail({ ctx, plan }: { ctx: ScreenContext; plan: RecoveryPlan }) {
               {busy ? 'Working…' : titleCase(next)} <ArrowRight size={15} />
             </button>
           ) : (
-            <p className="note">No further gated action is available for this plan.</p>
+            <p className="note">No action available for this role and plan state.</p>
           )}
           <button className="link-button" type="button" onClick={() => setDetails(!details)}>
             {details ? 'Hide decision details' : 'Decision details'}

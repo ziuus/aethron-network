@@ -38,6 +38,8 @@ try {
   await p.getByText('Open demo', { exact: true }).click();
   await p.locator('.bento').waitFor();
   await wait(900);
+  const execute = process.argv.includes('--execute');
+  if (execute) assert(recording && process.argv.includes('--inject-cold'), 'Execution needs --record --inject-cold');
   if (process.argv.includes('--inject-cold')) {
     // Opt-in only. Never mutate a persistent demo just to get a recording.
     const response = await p.request.get(new URL('/health', p.url()).href);
@@ -94,6 +96,35 @@ try {
     if ((await plans.locator('option').count()) > 1) {
       await plans.selectOption({ index: 1 });
       await wait(1200);
+    }
+    if (execute) {
+      await nav('Recovery');
+      const current = p.locator('.plan-hero.recommended');
+      await current.waitFor();
+      for (const gate of ['Reserve', 'Authorize', 'Dispatch', 'Execute']) {
+        const button = current.getByRole('button', { name: gate, exact: true });
+        await button.waitFor();
+        await wait(500);
+        const [response] = await Promise.all([
+          p.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/' + gate.toLowerCase())),
+          button.click(),
+        ]);
+        assert.equal(response.status(), 200, gate);
+        console.log(gate, response.status());
+      }
+      await nav('Overview');
+      await p
+        .locator('.delivery')
+        .filter({ hasText: 'Vaccine' })
+        .filter({ hasText: '48 / 120 doses' })
+        .filter({ hasText: '72 short' })
+        .waitFor();
+      console.log('Receipt confirmed in the UI · 48 / 120 doses on time · 72 short');
+      await wait(900);
+      await p.getByText('Run recovery', { exact: true }).click();
+      await p.getByText('Recovery plans updated.').waitFor();
+      console.log('Replanned after receipt');
+      await wait(800);
     }
     await p.getByLabel('Toggle theme').click();
     await wait();

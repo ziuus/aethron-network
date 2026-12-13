@@ -33,3 +33,39 @@ export function stock(s: NetworkSnapshot) {
     };
   });
 }
+
+// Presentation only. Commands still require the BFF and authoritative transaction checks.
+export function recommended(plan: RecoveryPlan, version: number) {
+  return Boolean(
+    plan.recommended &&
+    plan.snapshotVersion === version &&
+    plan.validation?.passed &&
+    !plan.validation.gates.some((g) => !g.passed) &&
+    !plan.actions.some((a) => a.kind === 'acquire') &&
+    ['validated', 'reserved', 'authorized', 'dispatched'].includes(plan.status),
+  );
+}
+
+export function nextPlanAction(
+  plan: RecoveryPlan,
+  version: number,
+  permissions: readonly string[],
+): import('./client').PlanAction | undefined {
+  if (plan.snapshotVersion !== version || plan.reports?.length) return;
+  if (plan.status === 'proposed' || plan.status === 'rejected')
+    return permissions.includes('plan:replan') ? 'validate' : undefined;
+  if (
+    !plan.validation?.passed ||
+    plan.validation.gates.some((g) => !g.passed) ||
+    plan.actions.some((a) => a.kind === 'acquire')
+  )
+    return;
+  if (plan.status === 'validated' && !plan.dispatch?.length && plan.reservation?.status !== 'reserved')
+    return permissions.includes('plan:authorize') ? 'reserve' : undefined;
+  if (plan.reservation?.status !== 'reserved') return;
+  if (plan.status === 'reserved' && !plan.dispatch?.length)
+    return permissions.includes('plan:authorize') ? 'authorize' : undefined;
+  if (!permissions.includes('plan:execute') || plan.authorization?.decision !== 'authorized') return;
+  if (plan.status === 'authorized' && !plan.dispatch?.length) return 'dispatch';
+  if (plan.status === 'dispatched' && plan.dispatch?.length) return 'execute';
+}

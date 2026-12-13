@@ -1,22 +1,13 @@
 import { Topology } from './Topology';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { NetworkSnapshot, RecoveryPlan } from '@sc/contracts';
-import { clockTime, createHttpClient, titleCase } from '@sc/ui';
+import { recommended, nextPlanAction, clockTime, createHttpClient, titleCase } from '@sc/ui';
 import type { PlanAction } from '@sc/ui';
-import {
-  AlertTriangle,
-  ArrowRight,
-  Check,
-  ChevronRight,
-  FileCheck2,
-  GitBranch,
-  ShieldCheck,
-  X,
-} from 'lucide-react';
+import { AlertTriangle, ArrowRight, Check, ChevronRight, FileCheck2, GitBranch, ShieldCheck, X } from 'lucide-react';
 
 interface Session {
   token: string;
-  user: { name: string; role: string };
+  user: { permissions: readonly string[]; name: string; role: string };
 }
 
 const STORAGE_KEY = 'sentinel.session';
@@ -28,19 +19,6 @@ function readSession(): Session | undefined {
   } catch {
     return undefined;
   }
-}
-
-function gateAvailability(plan: RecoveryPlan) {
-  const validationPassed = plan.validation?.passed === true && !plan.actions.some((a) => a.kind === 'acquire');
-  const reserved = plan.reservation?.status === 'reserved';
-  const authorized = plan.authorization?.decision === 'authorized';
-  return {
-    validate: plan.status === 'proposed' || plan.status === 'rejected',
-    reserve: validationPassed && !reserved,
-    authorize: validationPassed && reserved && !authorized,
-    dispatch: validationPassed && reserved && authorized && !plan.dispatch?.length,
-    execute: plan.status === 'dispatched',
-  };
 }
 
 export function AssuranceApp({ apiBase }: { apiBase: string }) {
@@ -112,7 +90,11 @@ export function AssuranceApp({ apiBase }: { apiBase: string }) {
             This microfrontend verifies plans against the authoritative ledger. Sign in through the control room, then
             reopen assurance — the session token is shared at the shell boundary, never copied into the remote bundle.
           </p>
-          <button className="primary-button" type="button" onClick={() => (window.location.search = '?remote=control-room')}>
+          <button
+            className="primary-button"
+            type="button"
+            onClick={() => (window.location.search = '?remote=control-room')}
+          >
             Open control room <ArrowRight size={15} />
           </button>
         </div>
@@ -121,9 +103,9 @@ export function AssuranceApp({ apiBase }: { apiBase: string }) {
   }
 
   const plans =
-    snapshot?.plans.filter((p) => p.snapshotVersion === snapshot.version).sort(
-      (a, b) => Number(!!b.recommended) - Number(!!a.recommended),
-    ) ?? [];
+    snapshot?.plans
+      .filter((p) => p.snapshotVersion === snapshot.version)
+      .sort((a, b) => Number(!!b.recommended) - Number(!!a.recommended)) ?? [];
   const validated = plans.filter((p) => p.validation);
   const passRate = validated.length ? validated.filter((p) => p.validation?.passed).length / validated.length : 1;
   const gateFailures = plans.reduce((sum, p) => sum + (p.validation?.gates.filter((g) => !g.passed).length ?? 0), 0);
@@ -160,7 +142,11 @@ export function AssuranceApp({ apiBase }: { apiBase: string }) {
           >
             {dark ? 'Light theme' : 'Dark theme'}
           </button>
-          <button className="mini-button" type="button" onClick={() => (window.location.search = '?remote=control-room')}>
+          <button
+            className="mini-button"
+            type="button"
+            onClick={() => (window.location.search = '?remote=control-room')}
+          >
             Control room
           </button>
         </div>
@@ -197,7 +183,10 @@ export function AssuranceApp({ apiBase }: { apiBase: string }) {
             <div className="stat-label">
               <ShieldCheck size={14} /> Validator pass rate
             </div>
-            <div className="stat-value">{validated.length ? Math.round(passRate * 100) : '—'}<small>%</small></div>
+            <div className="stat-value">
+              {validated.length ? Math.round(passRate * 100) : '—'}
+              <small>%</small>
+            </div>
             <div className="stat-hint">
               {validated.filter((p) => p.validation?.passed).length} of {validated.length} passed
             </div>
@@ -244,8 +233,10 @@ export function AssuranceApp({ apiBase }: { apiBase: string }) {
                       className={`plan-row ${selected?.id === plan.id ? 'on' : ''}`}
                       onClick={() => setSelectedId(plan.id)}
                     >
-                      <span className={`plan-icon ${acquisition ? 'brand' : plan.validation?.passed ? 'good' : 'neutral'}`}>
-                        {acquisition ? 'D' : plan.recommended ? 'R' : 'P'}
+                      <span
+                        className={`plan-icon ${acquisition ? 'brand' : plan.validation?.passed ? 'good' : 'neutral'}`}
+                      >
+                        {acquisition ? 'D' : recommended(plan, snapshot?.version ?? -1) ? 'R' : 'P'}
                       </span>
                       <span className="plan-row-main">
                         <span className="plan-row-top">
@@ -288,6 +279,7 @@ export function AssuranceApp({ apiBase }: { apiBase: string }) {
 
           {selected && snapshot ? (
             <AssuranceDetail
+              permissions={session.user.permissions ?? []}
               plan={selected}
               snapshot={snapshot}
               busy={busyPlanId === selected.id}
@@ -309,28 +301,29 @@ export function AssuranceApp({ apiBase }: { apiBase: string }) {
 }
 
 function AssuranceDetail({
+  permissions,
   plan,
   snapshot,
   busy,
   onAct,
 }: {
   plan: RecoveryPlan;
+  permissions: readonly string[];
   snapshot: NetworkSnapshot;
   busy: boolean;
   onAct: (planId: string, action: PlanAction) => void;
 }) {
-  const gate = gateAvailability(plan);
-  const next = (Object.keys(gate) as (keyof typeof gate)[]).find((action) => gate[action]);
+  const next = nextPlanAction(plan, snapshot.version, permissions);
   const stale = plan.snapshotVersion !== snapshot.version;
   const rejected = plan.validation?.gates.filter((item) => !item.passed) ?? [];
 
   return (
     <div className="plan-detail">
-      <section className={`card plan-hero ${plan.recommended ? 'recommended' : ''}`}>
+      <section className={`card plan-hero ${recommended(plan, snapshot?.version ?? -1) ? 'recommended' : ''}`}>
         <header className="card-head">
           <div>
             <h3 className="hero-title">
-              {plan.recommended ? <span className="chip chip-brand">Recommended</span> : null}
+              {recommended(plan, snapshot?.version ?? -1) ? <span className="chip chip-brand">Recommended</span> : null}
               {titleCase(plan.status)}
             </h3>
             <p className="card-meta">
@@ -388,7 +381,7 @@ function AssuranceDetail({
               {busy ? 'Working…' : titleCase(next)} <ArrowRight size={15} />
             </button>
           ) : (
-            <p className="note">No further gated action is available for this plan.</p>
+            <p className="note">No action available for this role and plan state.</p>
           )}
         </div>
         {rejected.length ? (

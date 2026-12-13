@@ -1,3 +1,4 @@
+import { recommended, nextPlanAction } from '../visual';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import type { NetworkSnapshot, RecoveryAction, RecoveryPlan } from '@sc/contracts';
@@ -7,13 +8,14 @@ import { colors, space } from '../theme';
 import { clockTime, kg, titleCase } from '../format';
 
 interface Props {
+  permissions: readonly string[];
   snapshot: NetworkSnapshot;
   busyPlanId?: string;
   focusPlanId?: string;
   onAction: (planId: string, action: PlanAction) => void;
 }
 
-export function PlansScreen({ snapshot, busyPlanId, focusPlanId, onAction }: Props) {
+export function PlansScreen({ permissions, snapshot, busyPlanId, focusPlanId, onAction }: Props) {
   const { width } = useWindowDimensions();
   const wide = width > 1000;
   const [history, setHistory] = useState(false);
@@ -81,7 +83,13 @@ export function PlansScreen({ snapshot, busyPlanId, focusPlanId, onAction }: Pro
 
         {selected ? (
           <View style={[styles.detail, { flex: wide ? 1.5 : undefined }]}>
-            <PlanDetail plan={selected} snapshot={snapshot} busy={busyPlanId === selected.id} onAction={onAction} />
+            <PlanDetail
+              permissions={permissions}
+              plan={selected}
+              snapshot={snapshot}
+              busy={busyPlanId === selected.id}
+              onAction={onAction}
+            />
           </View>
         ) : null}
       </View>
@@ -90,21 +98,23 @@ export function PlansScreen({ snapshot, busyPlanId, focusPlanId, onAction }: Pro
 }
 
 function PlanDetail({
+  permissions,
   plan,
   snapshot,
   busy,
   onAction,
 }: {
   plan: RecoveryPlan;
+  permissions: readonly string[];
   snapshot: NetworkSnapshot;
   busy: boolean;
   onAction: Props['onAction'];
 }) {
   const requirementById = new Map(snapshot.requirements.map((r) => [r.id, r]));
   const [details, setDetails] = useState(false);
-  const gate = gateAvailability(plan);
+
   const stale = plan.snapshotVersion !== snapshot.version;
-  const next = (Object.keys(gate) as PlanAction[]).find((action) => gate[action]);
+  const next = nextPlanAction(plan, snapshot.version, permissions);
   const rejectedGates = plan.validation?.gates.filter((g) => !g.passed) ?? [];
 
   return (
@@ -112,7 +122,7 @@ function PlanDetail({
       <Panel style={{ gap: 16 }}>
         <Row style={{ justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
           <T style={{ fontSize: 21, lineHeight: 29, fontWeight: '600' }}>
-            {plan.recommended ? 'Recommended · ' : ''}
+            {recommended(plan, snapshot.version) ? 'Recommended · ' : ''}
             {titleCase(plan.status)}
           </T>
           {stale ? (
@@ -292,19 +302,6 @@ function ActionRow({
       />
     </View>
   );
-}
-
-function gateAvailability(plan: RecoveryPlan) {
-  const validationPassed = plan.validation?.passed === true && !plan.actions.some((a) => a.kind === 'acquire');
-  const reserved = plan.reservation?.status === 'reserved';
-  const authorized = plan.authorization?.decision === 'authorized';
-  return {
-    validate: plan.status === 'proposed' || plan.status === 'rejected',
-    reserve: validationPassed && !reserved,
-    authorize: validationPassed && reserved && !authorized,
-    dispatch: validationPassed && reserved && authorized && !plan.dispatch?.length,
-    execute: plan.status === 'dispatched',
-  };
 }
 
 const styles = StyleSheet.create({

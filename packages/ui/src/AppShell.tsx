@@ -15,7 +15,8 @@ import { ShipmentsScreen } from './screens/ShipmentsScreen';
 import { AlertsScreen } from './screens/AlertsScreen';
 import { LoginScreen } from './screens/LoginScreen';
 
-export type Tab = 'studio' | 'overview' | 'requirements' | 'plans' | 'shipments' | 'alerts' | 'inventory' | 'simulation';
+export type Tab =
+  'studio' | 'overview' | 'requirements' | 'plans' | 'shipments' | 'alerts' | 'inventory' | 'simulation';
 
 /**
  * Context handed to platform-specific screen implementations. The shared React
@@ -23,6 +24,7 @@ export type Tab = 'studio' | 'overview' | 'requirements' | 'plans' | 'shipments'
  * DOM screens for the same tab and the same authoritative snapshot.
  */
 export interface ScreenContext {
+  permissions: readonly string[];
   snapshot: NetworkSnapshot;
   client: UiClient;
   tab: Tab;
@@ -298,6 +300,7 @@ export function AppShell({
       ) : screens?.[tab] ? (
         screens[tab]({
           snapshot,
+          permissions: session.user.permissions,
           client,
           tab,
           busy: cycleBusy,
@@ -351,7 +354,13 @@ export function AppShell({
       ) : tab === 'requirements' ? (
         <RequirementsScreen snapshot={snapshot} />
       ) : tab === 'plans' ? (
-        <PlansScreen snapshot={snapshot} busyPlanId={busyPlanId} focusPlanId={focusPlanId} onAction={planAction} />
+        <PlansScreen
+          permissions={session.user.permissions}
+          snapshot={snapshot}
+          busyPlanId={busyPlanId}
+          focusPlanId={focusPlanId}
+          onAction={planAction}
+        />
       ) : tab === 'shipments' ? (
         <ShipmentsScreen snapshot={snapshot} />
       ) : (

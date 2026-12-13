@@ -1,3 +1,4 @@
+import { recommended } from '@sc/ui';
 import { Selection, type Target } from './selection';
 import { useState, useEffect, type ReactNode } from 'react';
 import { motion, MotionConfig, useSpring, useReducedMotion, useTransform } from 'motion/react';
@@ -265,14 +266,7 @@ function Overview({
     .filter((r) => !['cancelled', 'fulfilled'].includes(r.status))
     .sort((a, b) => a.latestAt.localeCompare(b.latestAt));
   const risk = demand.filter((r) => (s.outlook?.[r.id]?.gapAtDeadline ?? 0) > 0).length;
-  const plan = s.plans.find(
-    (p) =>
-      p.recommended &&
-      p.validation?.passed &&
-      p.snapshotVersion === s.version &&
-      ['validated', 'reserved', 'authorized', 'dispatched'].includes(p.status) &&
-      !p.actions.some((a) => a.kind === 'acquire'),
-  );
+  const plan = s.plans.find((p) => recommended(p, s.version));
   const cold = s.shipments.find((x) => x.reefer && x.qualityHold) ?? s.shipments.find((x) => x.reefer);
   const readings = (cold ? (s.readings?.[cold.id] ?? []) : []).slice(-16);
   const temps = readings.map((r) => r.tempC),
