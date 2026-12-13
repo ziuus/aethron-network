@@ -67,4 +67,4 @@ This platform separates **Live Operations** (real clock, empty baseline, authent
 
 ---
 
-**64 tests passing** · **PostgreSQL + MongoDB + Redis + Debezium CDC** · **4 Role Workspaces** · **Live + Simulation Isolated** · **Web + Android + iOS Exports** · **Prometheus Alerting Verified**
+**66 tests passing** · **PostgreSQL + MongoDB + Redis + Debezium CDC** · **4 Role Workspaces + Driver Map** · **Live + Kerala Simulation Isolated** · **Web + Android + iOS Exports** · **Prometheus Alerting Verified**

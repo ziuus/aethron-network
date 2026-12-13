@@ -1,10 +1,12 @@
 import type {
   Delivery,
   DeliveryIssue,
+  DeliveryStatusAction,
   AuthorizationResult,
   LoginResponse,
   NetworkSnapshot,
   ReservationResult,
+  ShipmentStatus,
 } from '@sc/contracts';
 
 export interface DemoResult {
@@ -17,13 +19,19 @@ export interface DemoResult {
     donorsProtected: boolean;
   }[];
   accepted?: number;
-  now?:string;running?:boolean;reset?: boolean;
+  now?: string;
+  running?: boolean;
+  speed?: 1 | 2 | 5;
+  reset?: boolean;
 }
 export interface UiClient {
   manifest(input: unknown): Promise<{ locations: number; shipments: number; requirements: number }>;
+  record(kind: 'location' | 'batch' | 'requirement' | 'shipment', record: Record<string, unknown>): Promise<{ recorded: true; kind: string }>;
+  ingestTelemetry(events: Record<string, unknown>[]): Promise<{ accepted: number; duplicates: number; incidentIds: string[] }>;
   switchEnvironment():Promise<{mode:'live'|'simulation';origin:string}>;
   authOptions(): Promise<{ demo: boolean;mode:'live'|'simulation';paired:boolean }>;
   delivery(): Promise<{ deliveries: Delivery[]; now: string }>;
+  deliveryStatus(shipmentId: string, action: DeliveryStatusAction, note?: string): Promise<{ ok: true; status: ShipmentStatus; held: boolean; arrivedAt?: string }>;
   report(shipmentId: string, issue: DeliveryIssue): Promise<{ recorded: true }>;
   scenario(name: string): Promise<DemoResult>;
   audit(): Promise<{
@@ -62,9 +70,12 @@ export function createHttpClient(baseUrl: string, getToken: () => string | undef
     call<T>(path, { method: 'POST', body: JSON.stringify(payload ?? {}) });
   return {
     manifest: (input) => post('/api/manifest', input),
+    record: (kind, record) => post('/api/records', { kind, record }),
+    ingestTelemetry: (events) => post('/api/telemetry', { events }),
     switchEnvironment:()=>post('/api/environment/switch'),
     authOptions: () => call('/api/auth/options'),
     delivery: () => call('/api/delivery'),
+    deliveryStatus: (shipmentId, action, note) => post('/api/delivery/status', { shipmentId, action, note }),
     report: (shipmentId, issue) => post('/api/delivery/issues', { shipmentId, issue }),
     scenario: (name) => post<DemoResult>('/api/simulator/' + name),
     audit: () => call('/api/audit'),

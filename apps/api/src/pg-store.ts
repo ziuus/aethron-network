@@ -2,6 +2,7 @@ import pg from 'pg';
 import type {
   AuthorizationResult,
   Batch,
+  DeliveryStatusAction,
   DispatchIntent,
   DomainEvent,
   Evidence,
@@ -17,10 +18,12 @@ import type {
   Resource,
   ResourceClaim,
   Shipment,
+  ShipmentStatus,
 } from '@sc/contracts';
 import type { CycleResult } from '@sc/domain';
 import {
-  demoSnapshot,authorizePlan,
+  keralaSimulationSnapshot,
+  authorizePlan,
   buildDispatchSequence,
   detectAll,
   executePlan,
@@ -92,7 +95,7 @@ export class PgStore implements ApiStore {
     const incidents = await this.q(client, 'SELECT * FROM incidents ORDER BY id');
     const plans = await this.q(client, 'SELECT * FROM plans ORDER BY id');
     const meta = await this.q(client, 'SELECT version FROM network_revision');
-    const now=this.mode==='live'?this.clock():iso((await this.q(client,'SELECT simulated_at FROM operating_environment'))[0].simulated_at??demoSnapshot().now);
+    const now=this.mode==='live'?this.clock():iso((await this.q(client,'SELECT simulated_at FROM operating_environment'))[0].simulated_at??keralaSimulationSnapshot().now);
     return {
       now,
       version: Math.max(1, num(meta[0]?.version)),
@@ -139,7 +142,7 @@ export class PgStore implements ApiStore {
     };
   }
 
-  async sandbox(action:'reset'|'advance'|'shortage'|'failure'|'delay',baseline?:NetworkSnapshot){
+  async sandbox(action:'reset'|'advance'|'shortage'|'failure'|'delay',baseline?:NetworkSnapshot,advanceMinutes=15){
     if(this.mode!=='simulation')throw new Error('Sandbox only');
     const client=await this.pool.connect();
     try{
@@ -147,18 +150,190 @@ export class PgStore implements ApiStore {
       await client.query('SELECT version FROM network_revision FOR UPDATE');
       if((await this.q(client,'SELECT mode FROM operating_environment FOR UPDATE'))[0]?.mode!=='simulation')throw new Error('Not a sandbox');
       if(action==='reset'){
+        const target = baseline ?? keralaSimulationSnapshot();
         await client.query('DELETE FROM resource_claims; DELETE FROM telemetry; DELETE FROM shipment_cargo; DELETE FROM plans; DELETE FROM incidents; DELETE FROM evidence; DELETE FROM holdings; DELETE FROM requirements; DELETE FROM shipments; DELETE FROM batches; DELETE FROM resources; DELETE FROM products; DELETE FROM locations; DELETE FROM processed_events; DELETE FROM cycle_runs');
-        await this.persistSnapshot(client,baseline??demoSnapshot());
-        await client.query('UPDATE operating_environment SET simulated_at=$1',[(baseline??demoSnapshot()).now]);
+        await this.persistSnapshot(client,target);
+        await client.query('UPDATE operating_environment SET simulated_at=$1',[target.now]);
       }
       await this.advanceRevision(client);
-      await this.appendEvent(client,{id:'sandbox:'+action+':'+Date.now(),type:'simulation.changed',aggregate:{type:'sandbox',id:'simulation'},version:1,occurredAt:new Date().toISOString(),payload:{action}} as DomainEvent);
-      if(action==='advance')await client.query("UPDATE operating_environment SET simulated_at=coalesce(simulated_at,$1::timestamptz)+interval '15 minutes'",[demoSnapshot().now]);
+      await this.appendEvent(client,{id:'sandbox:'+action+':'+Date.now(),type:'simulation.changed',aggregate:{type:'sandbox',id:'simulation'},version:1,occurredAt:new Date().toISOString(),payload:{action}} as unknown as DomainEvent);
+      if(action==='advance')await client.query("UPDATE operating_environment SET simulated_at=coalesce(simulated_at,$1::timestamptz)+make_interval(mins => $2)",[keralaSimulationSnapshot().now,advanceMinutes]);
       if(action==='shortage')await client.query('UPDATE holdings SET unavailable=on_hand-encumbered-reserved');
       if(action==='failure')await client.query("UPDATE resources SET available_from=available_to WHERE kind='vehicle'");
       if(action==='delay')await client.query("UPDATE shipments SET status='delayed', eta_at=eta_at+interval '90 minutes' WHERE id=(SELECT id FROM shipments WHERE status='in_transit' ORDER BY id LIMIT 1)");
       await client.query('COMMIT');
     }catch(e){await client.query('ROLLBACK');throw e}finally{client.release()}
+  }
+
+  async updateShipmentStatus(
+    shipmentId: string,
+    driverId: string,
+    action: DeliveryStatusAction,
+    note?: string,
+  ): Promise<
+    | { ok: true; status: ShipmentStatus; held: boolean; arrivedAt?: string }
+    | { ok: false; status: number; error: string }
+  > {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT version FROM network_revision FOR UPDATE');
+      const rows = await this.q(
+        client,
+        'SELECT id, status, driver, quality_hold, destination_location_id FROM shipments WHERE id=$1 FOR UPDATE',
+        [shipmentId],
+      );
+      const row = rows[0];
+      if (!row || row.driver !== driverId) {
+        await client.query('ROLLBACK');
+        return { ok: false, status: 404, error: 'Delivery not assigned' };
+      }
+      const now =
+        this.mode === 'live'
+          ? this.clock()
+          : new Date(
+              Date.parse(
+                (await this.q(client, 'SELECT simulated_at FROM operating_environment'))[0]?.simulated_at ??
+                  keralaSimulationSnapshot().now,
+              ),
+            ).toISOString();
+      if (action === 'start_trip') {
+        if (row.status !== 'planned') {
+          await client.query('ROLLBACK');
+          return { ok: false, status: 409, error: 'Trip already started or completed' };
+        }
+        await client.query("UPDATE shipments SET status='in_transit', depart_at=$2 WHERE id=$1", [shipmentId, now]);
+        await this.advanceRevision(client);
+        await client.query(
+          'INSERT INTO audit_log (at, actor, role, action, subject, detail, prev_hash, hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+          [now, driverId, 'driver', 'driver.started', shipmentId, JSON.stringify(note ? { note } : {}), '0', stableHash({ shipmentId, action, now })],
+        );
+        await this.appendEvent(client, {
+          id: `evt:driver:${shipmentId}:start:${Date.now()}`,
+          type: 'shipment.started',
+          aggregate: { type: 'shipment', id: shipmentId },
+          version: 1,
+          occurredAt: now,
+          payload: { shipmentId, status: 'in_transit', note },
+        } as unknown as DomainEvent);
+        await client.query('COMMIT');
+        return { ok: true, status: 'in_transit', held: Boolean(row.quality_hold) };
+      }
+      if (row.quality_hold) {
+        await client.query('ROLLBACK');
+        return { ok: false, status: 409, error: 'Cargo is on quality hold — supervisor clearance required' };
+      }
+      if (!['in_transit', 'delayed'].includes(String(row.status))) {
+        await client.query('ROLLBACK');
+        return { ok: false, status: 409, error: 'Delivery is not active in transit' };
+      }
+      await client.query("UPDATE shipments SET status='arrived', arrived_at=$2, last_ping_at=$2 WHERE id=$1", [
+        shipmentId,
+        now,
+      ]);
+      await this.advanceRevision(client);
+      await client.query(
+        'INSERT INTO audit_log (at, actor, role, action, subject, detail, prev_hash, hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+        [now, driverId, 'driver', 'driver.arrived', shipmentId, JSON.stringify(note ? { note } : {}), '0', stableHash({ shipmentId, action, now })],
+      );
+      await this.appendEvent(client, {
+        id: `evt:driver:${shipmentId}:arrived:${Date.now()}`,
+        type: 'shipment.arrived',
+        aggregate: { type: 'shipment', id: shipmentId },
+        version: 1,
+        occurredAt: now,
+        payload: { shipmentId, status: 'arrived', note },
+      } as unknown as DomainEvent);
+      await client.query('COMMIT');
+      return { ok: true, status: 'arrived', held: false, arrivedAt: now };
+    } catch (e) {
+      await client.query('ROLLBACK');
+      throw e;
+    } finally {
+      client.release();
+    }
+  }
+
+  async addLiveRecord(kind: 'location' | 'batch' | 'requirement' | 'shipment', data: Record<string, unknown>, actor: Actor) {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT version FROM network_revision FOR UPDATE');
+      if (kind === 'location') {
+        const l = data as unknown as Location;
+        await client.query(
+          `INSERT INTO locations (id,name,kind,lat,lon,region,capacity_kg,docks) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+           ON CONFLICT (id) DO UPDATE SET name=EXCLUDED.name, lat=EXCLUDED.lat, lon=EXCLUDED.lon, region=EXCLUDED.region, capacity_kg=EXCLUDED.capacity_kg, docks=EXCLUDED.docks`,
+          [l.id, l.name, l.kind, l.lat, l.lon, l.region, l.capacityKg, l.docks],
+        );
+      } else if (kind === 'batch') {
+        const b = data as unknown as Batch;
+        await client.query(
+          `INSERT INTO products (id,name,unit,category,temp_min_c,temp_max_c,shelf_life_hours,unit_value,substitute_for)
+           VALUES ($1,$2,$3,'pharma',2,8,72,1000,'{}') ON CONFLICT (id) DO NOTHING`,
+          [b.productId, String((data as { productName?: string }).productName ?? b.productId), String((data as { unit?: string }).unit ?? 'units')],
+        );
+        await client.query(
+          `INSERT INTO batches (id,product_id,lot,qty,location_id,produced_at,expires_at,state,unit_cost,latest_temp_c,last_temp_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+           ON CONFLICT (id) DO UPDATE SET qty=EXCLUDED.qty, state=EXCLUDED.state, location_id=EXCLUDED.location_id`,
+          [b.id, b.productId, b.lot, b.qty, b.locationId, b.producedAt, b.expiresAt, b.state, b.unitCost ?? 1000, b.latestTempC ?? null, b.lastTempAt ?? null],
+        );
+        await client.query(
+          `INSERT INTO holdings (batch_id, location_id, on_hand, encumbered, reserved, unavailable)
+           VALUES ($1,$2,$3,0,0,0) ON CONFLICT (batch_id, location_id) DO UPDATE SET on_hand=EXCLUDED.on_hand`,
+          [b.id, b.locationId, b.qty],
+        );
+      } else if (kind === 'requirement') {
+        const r = data as unknown as Requirement;
+        await client.query(
+          `INSERT INTO requirements (id,demand_owner,customer,location_id,product_id,qty_requested,earliest_at,latest_at,priority,protected,served_qty,late_served_qty,historical_miss_qty,backlog_qty,status,allowed_substitute_product_ids,source,unit_value,notes)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,0,0,0,$6,'open','{}','order',1000,$11)
+           ON CONFLICT (id) DO UPDATE SET qty_requested=EXCLUDED.qty_requested, latest_at=EXCLUDED.latest_at, priority=EXCLUDED.priority`,
+          [r.id, r.demandOwner ?? actor.id, r.customer, r.locationId, r.productId, r.qtyRequested, r.earliestAt, r.latestAt, r.priority, Boolean(r.protected), r.notes ?? null],
+        );
+      } else if (kind === 'shipment') {
+        const sh = data as unknown as Shipment;
+        await client.query(
+          `INSERT INTO resources (id,kind,name,location_id,capacity_kg,reefer,cost_per_km,available_from,available_to)
+           VALUES ($1,'vehicle',$1,$2,1500,$3,90,$4,$5) ON CONFLICT (id) DO NOTHING`,
+          [sh.vehicleId, sh.originLocationId, Boolean(sh.reefer), sh.departAt, sh.etaAt],
+        );
+        await client.query(
+          `INSERT INTO shipments (id,vehicle_id,origin_location_id,destination_location_id,depart_at,eta_at,arrived_at,status,reefer,quality_hold,temperature_c,last_ping_at,distance_km,driver,source,notes)
+           VALUES ($1,$2,$3,$4,$5,$6,NULL,$7,$8,false,NULL,NULL,$9,$10,'own',$11)
+           ON CONFLICT (id) DO UPDATE SET eta_at=EXCLUDED.eta_at, status=EXCLUDED.status`,
+          [sh.id, sh.vehicleId, sh.originLocationId, sh.destinationLocationId, sh.departAt, sh.etaAt, sh.status, Boolean(sh.reefer), sh.distanceKm, sh.driver, sh.notes ?? null],
+        );
+        for (const c of sh.cargo) {
+          await client.query(
+            `INSERT INTO shipment_cargo (shipment_id,batch_id,product_id,qty,verified_qty) VALUES ($1,$2,$3,$4,0)
+             ON CONFLICT (shipment_id,batch_id) DO UPDATE SET qty=EXCLUDED.qty, product_id=EXCLUDED.product_id`,
+            [sh.id, c.batchId, c.productId, c.qty],
+          );
+        }
+      }
+      await this.advanceRevision(client);
+      const at = new Date().toISOString();
+      await client.query(
+        'INSERT INTO audit_log (at, actor, role, action, subject, detail, prev_hash, hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+        [at, actor.id, actor.role, `record.${kind}`, String(data.id ?? kind), JSON.stringify({ kind }), '0', stableHash({ kind, data, at })],
+      );
+      await this.appendEvent(client, {
+        id: `evt:record:${kind}:${String(data.id ?? Date.now())}:${Date.now()}`,
+        type: 'record.created',
+        aggregate: { type: kind, id: String(data.id ?? kind) },
+        version: 1,
+        occurredAt: at,
+        payload: { kind, id: data.id },
+      } as unknown as DomainEvent);
+      await client.query('COMMIT');
+    } catch (e) {
+      await client.query('ROLLBACK');
+      throw e;
+    } finally {
+      client.release();
+    }
   }
 
   async seed(snapshot: NetworkSnapshot): Promise<void> {
@@ -203,7 +378,7 @@ export class PgStore implements ApiStore {
         version: 1,
         occurredAt: new Date().toISOString(),
         payload: { selected: result.selected.map((p) => p.id), incidents: result.incidents.map((i) => i.id) },
-      } as DomainEvent);
+      } as unknown as DomainEvent);
       await client.query(
         'INSERT INTO cycle_runs (snapshot_version, incident_count, selected_plan_ids, baseline_objective, notes) VALUES ($1,$2,$3,$4,$5)',
         [
@@ -361,7 +536,7 @@ export class PgStore implements ApiStore {
         version: 1,
         occurredAt: new Date().toISOString(),
         payload: { intents: intents.map((i) => i.externalId) },
-      } as DomainEvent);
+      } as unknown as DomainEvent);
       await client.query('COMMIT');
       return intents;
     } catch (error) {
@@ -514,7 +689,7 @@ export class PgStore implements ApiStore {
         version: 1,
         occurredAt: new Date().toISOString(),
         payload: { accepted, duplicates, incidents: detection.incidents.map((i) => i.id) },
-      } as DomainEvent);
+      } as unknown as DomainEvent);
       await client.query('COMMIT');
       return { accepted, duplicates, incidentIds: detection.incidents.map((i) => i.id) };
     } catch (error) {
@@ -807,6 +982,26 @@ export class PgStore implements ApiStore {
       );
     }
     for (const incident of snapshot.incidents) await this.upsertIncident(client, incident);
+    if (snapshot.readings) {
+      let seq = 1;
+      for (const [shipmentId, samples] of Object.entries(snapshot.readings)) {
+        for (const sample of samples) {
+          await client.query(
+            `INSERT INTO telemetry (event_id, shipment_id, observed_at, recorded_at, temp_c, lat, lon, seq, source)
+             VALUES ($1,$2,$3,$3,$4,$5,$6,$7,'device') ON CONFLICT (event_id) DO NOTHING`,
+            [
+              `seed:${shipmentId}:${sample.observedAt}:${seq}`,
+              shipmentId,
+              sample.observedAt,
+              sample.tempC,
+              sample.lat ?? 10.0159,
+              sample.lon ?? 76.3419,
+              seq++,
+            ],
+          );
+        }
+      }
+    }
   }
 
   async close(): Promise<void> {

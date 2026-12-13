@@ -1,5 +1,6 @@
 import type {
   AuthorizationResult,
+  DeliveryStatusAction,
   DispatchIntent,
   DomainEvent,
   ExecutionReport,
@@ -9,6 +10,7 @@ import type {
   RecoveryPlan,
   ReservationResult,
   Role,
+  ShipmentStatus,
 } from '@sc/contracts';
 import type { CycleResult } from '@sc/domain';
 
@@ -48,7 +50,17 @@ export interface ApiStore {
   audit(actor: Actor, action: string, subject: string, detail: Record<string, unknown>): Promise<void>;
   auditEntries(): unknown[] | Promise<unknown[]>;
   initialize?(s:NetworkSnapshot,expected:'live'|'simulation'):Promise<void>;
-  sandbox?(action:'reset'|'advance'|'shortage'|'failure'|'delay',baseline?:NetworkSnapshot):Promise<void>;
+  sandbox?(action:'reset'|'advance'|'shortage'|'failure'|'delay',baseline?:NetworkSnapshot,advanceMinutes?:number):Promise<void>;
+  updateShipmentStatus?(
+    shipmentId: string,
+    driverId: string,
+    action: DeliveryStatusAction,
+    note?: string,
+  ): Promise<
+    | { ok: true; status: ShipmentStatus; held: boolean; arrivedAt?: string }
+    | { ok: false; status: number; error: string }
+  >;
+  addLiveRecord?(kind: 'location' | 'batch' | 'requirement' | 'shipment', data: Record<string, unknown>, actor: Actor): Promise<void>;
   resetDemo?(): void;
   close(): Promise<void>;
 }

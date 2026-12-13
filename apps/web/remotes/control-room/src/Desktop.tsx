@@ -24,6 +24,8 @@ import {
   RefreshCw,
   Activity,
   Menu,
+  Download,
+  Plus,
 } from 'lucide-react';
 import { stock, titleCase, utc, type Workspace } from '@sc/ui';
 import { Tools } from './Tools';
@@ -83,6 +85,81 @@ function Drawer({
     </Sheet.Root>
   );
 }
+const LIVE_TEMPLATE = {
+  locations: [
+    {
+      id: 'HUB-LIVE',
+      name: 'Ernakulam Regional Cold Hub',
+      kind: 'cold_store',
+      lat: 10.0159,
+      lon: 76.3419,
+      region: 'Central Kerala',
+      capacityKg: 4000,
+      docks: 3,
+    },
+    {
+      id: 'HOSP-LIVE',
+      name: 'Kozhikode Medical Center',
+      kind: 'retail',
+      lat: 11.2588,
+      lon: 75.7804,
+      region: 'Malabar',
+      capacityKg: 1500,
+      docks: 2,
+    },
+  ],
+  products: [
+    {
+      id: 'vaccine',
+      name: 'Thermostable Vaccine',
+      unit: 'doses',
+      category: 'pharma',
+      tempMinC: 2,
+      tempMaxC: 8,
+      shelfLifeHours: 72,
+      unitValue: 2200,
+      substituteFor: [],
+    },
+  ],
+  batches: [
+    {
+      id: 'B-LIVE-01',
+      productId: 'vaccine',
+      lot: 'LOT-LIVE-01',
+      qty: 120,
+      locationId: 'HUB-LIVE',
+      producedAt: '2026-11-12T06:00:00.000Z',
+      expiresAt: '2026-11-15T06:00:00.000Z',
+      state: 'available',
+      unitCost: 2200,
+    },
+  ],
+  requirements: [
+    {
+      id: 'R-LIVE-01',
+      demandOwner: 'kerala_dhs',
+      customer: 'Kozhikode Medical Center',
+      locationId: 'HOSP-LIVE',
+      productId: 'vaccine',
+      qtyRequested: 80,
+      earliestAt: '2026-11-12T08:00:00.000Z',
+      latestAt: '2026-11-12T18:00:00.000Z',
+      priority: 'critical',
+      protected: true,
+      servedQty: 0,
+      lateServedQty: 0,
+      historicalMissQty: 0,
+      backlogQty: 80,
+      status: 'open',
+      allowedSubstituteProductIds: [],
+      source: 'contract',
+      unitValue: 2200,
+    },
+  ],
+  resources: [],
+  shipments: [],
+};
+
 export function Desktop(w: Workspace) {
   const { tabs, tab, role, connected, snapshot: s } = w;
   const [fold, set] = useState(localStorage.getItem('rail') === 'closed'),
@@ -92,8 +169,123 @@ export function Desktop(w: Workspace) {
   const [manifestText, setManifestText] = useState('');
   const [importError, setImportError] = useState('');
   const [importBusy, setImportBusy] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [quickKind, setQuickKind] = useState<'location' | 'batch' | 'requirement' | 'telemetry'>('location');
+  const [quickId, setQuickId] = useState('');
+  const [quickName, setQuickName] = useState('');
+  const [quickLoc, setQuickLoc] = useState('');
+  const [quickProduct, setQuickProduct] = useState('vaccine');
+  const [quickQty, setQuickQty] = useState('60');
+  const [quickTemp, setQuickTemp] = useState('4.2');
+  const [quickBusy, setQuickBusy] = useState(false);
+  const [quickMsg, setQuickMsg] = useState('');
   const [notifications, setNotifications] = useState(false);
   const [target, setTarget] = useState<Target>();
+
+  const manifestPreview = (() => {
+    if (!manifestText.trim()) return null;
+    try {
+      const p = JSON.parse(manifestText) as Record<string, unknown>;
+      return {
+        valid: true as const,
+        locations: Array.isArray(p.locations) ? p.locations.length : 0,
+        products: Array.isArray(p.products) ? p.products.length : 0,
+        batches: Array.isArray(p.batches) ? p.batches.length : 0,
+        requirements: Array.isArray(p.requirements) ? p.requirements.length : 0,
+        shipments: Array.isArray(p.shipments) ? p.shipments.length : 0,
+      };
+    } catch {
+      return { valid: false as const };
+    }
+  })();
+
+  const downloadTemplate = () => {
+    const blob = new Blob([JSON.stringify(LIVE_TEMPLATE, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'sentinel-live-manifest-template.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const submitQuickRecord = async () => {
+    setQuickBusy(true);
+    setQuickMsg('');
+    try {
+      const nowIso = new Date().toISOString();
+      if (quickKind === 'telemetry') {
+        const sid = quickId.trim() || s?.shipments[0]?.id;
+        if (!sid) throw new Error('Select or enter a valid shipment ID first.');
+        const loc = s?.locations.find((l) => l.id === s?.shipments.find((x) => x.id === sid)?.originLocationId);
+        await w.client.ingestTelemetry([
+          {
+            eventId: `manual-${sid}-${Date.now()}`,
+            shipmentId: sid,
+            observedAt: nowIso,
+            recordedAt: nowIso,
+            tempC: Number(quickTemp),
+            lat: loc?.lat ?? 10.0159,
+            lon: loc?.lon ?? 76.3419,
+            seq: Math.floor(Date.now() / 1000),
+            source: 'manual',
+          },
+        ]);
+        setQuickMsg(`Telemetry logged for ${sid}.`);
+      } else if (quickKind === 'location') {
+        const id = quickId.trim() || `LOC-${Date.now().toString().slice(-4)}`;
+        await w.client.record('location', {
+          id,
+          name: quickName.trim() || id,
+          kind: 'hub',
+          lat: 10.0159,
+          lon: 76.3419,
+          region: 'Kerala',
+          capacityKg: Number(quickQty) || 2500,
+          docks: 2,
+        });
+        setQuickMsg(`Location ${id} saved.`);
+      } else if (quickKind === 'batch') {
+        const id = quickId.trim() || `BATCH-${Date.now().toString().slice(-4)}`;
+        const locationId = quickLoc.trim() || s?.locations[0]?.id;
+        if (!locationId) throw new Error('Add a location first before adding stock batches.');
+        await w.client.record('batch', {
+          id,
+          productId: quickProduct.trim() || 'vaccine',
+          lot: id,
+          qty: Math.max(1, Number(quickQty) || 50),
+          locationId,
+          producedAt: nowIso,
+          expiresAt: new Date(Date.now() + 72 * 3_600_000).toISOString(),
+          state: 'available',
+          unitCost: 1500,
+        });
+        setQuickMsg(`Batch ${id} added at ${locationId}.`);
+      } else {
+        const id = quickId.trim() || `REQ-${Date.now().toString().slice(-4)}`;
+        const locationId = quickLoc.trim() || s?.locations[0]?.id;
+        if (!locationId) throw new Error('Add a location first before creating requirements.');
+        await w.client.record('requirement', {
+          id,
+          demandOwner: role,
+          customer: quickName.trim() || locationId,
+          locationId,
+          productId: quickProduct.trim() || 'vaccine',
+          qtyRequested: Math.max(1, Number(quickQty) || 40),
+          earliestAt: nowIso,
+          latestAt: new Date(Date.now() + 8 * 3_600_000).toISOString(),
+          priority: 'critical',
+          protected: false,
+        });
+        setQuickMsg(`Requirement ${id} registered.`);
+      }
+      await w.refresh();
+    } catch (error) {
+      setQuickMsg(error instanceof Error ? error.message : 'Failed to save record');
+    } finally {
+      setQuickBusy(false);
+    }
+  };
   useEffect(() => {
     const large = matchMedia('(min-width:746px)');
     function leaveCompact() {
@@ -240,6 +432,86 @@ export function Desktop(w: Workspace) {
               <small title={connected?'WebSocket connected':'Polling'}><i data-live={connected}/>{s?utc(s.now):'—'} UTC</small>
             </div>
             <Tools tabs={commands} />
+            {s?.mode === 'live' && ['supervisor', 'admin', 'dispatcher'].includes(role) && (
+              <Drawer
+                name="Live Intake"
+                open={quickOpen}
+                onOpenChange={setQuickOpen}
+                trigger={
+                  <button type="button" className="orb" title="Add operational record or telemetry">
+                    <Plus />
+                  </button>
+                }
+              >
+                <div className="quick-intake">
+                  <div className="stage-tabs">
+                    {(['location', 'batch', 'requirement', 'telemetry'] as const)
+                      .filter((k) => supervisor || k === 'telemetry')
+                      .map((k) => (
+                        <button
+                          key={k}
+                          type="button"
+                          className={quickKind === k ? 'on' : ''}
+                          onClick={() => { setQuickKind(k); setQuickMsg(''); }}
+                        >
+                          {titleCase(k)}
+                        </button>
+                      ))}
+                  </div>
+                  <input
+                    type="text"
+                    placeholder={quickKind === 'telemetry' ? 'Shipment ID (e.g. SH-1)' : `${titleCase(quickKind)} ID`}
+                    value={quickId}
+                    onChange={(e) => setQuickId(e.target.value)}
+                  />
+                  {(quickKind === 'location' || quickKind === 'requirement') && (
+                    <input
+                      type="text"
+                      placeholder={quickKind === 'location' ? 'Facility name' : 'Customer / facility'}
+                      value={quickName}
+                      onChange={(e) => setQuickName(e.target.value)}
+                    />
+                  )}
+                  {(quickKind === 'batch' || quickKind === 'requirement') && (
+                    <>
+                      <input
+                        type="text"
+                        placeholder={`Location ID (${s?.locations[0]?.id ?? 'HUB-LIVE'})`}
+                        value={quickLoc}
+                        onChange={(e) => setQuickLoc(e.target.value)}
+                      />
+                      <input
+                        type="text"
+                        placeholder="Product ID (vaccine / insulin / milk / ors)"
+                        value={quickProduct}
+                        onChange={(e) => setQuickProduct(e.target.value)}
+                      />
+                    </>
+                  )}
+                  {quickKind === 'telemetry' ? (
+                    <input
+                      type="number"
+                      step="0.1"
+                      placeholder="Temperature °C"
+                      value={quickTemp}
+                      onChange={(e) => setQuickTemp(e.target.value)}
+                    />
+                  ) : (
+                    <input
+                      type="number"
+                      min="1"
+                      placeholder={quickKind === 'location' ? 'Capacity kg' : 'Quantity'}
+                      value={quickQty}
+                      onChange={(e) => setQuickQty(e.target.value)}
+                    />
+                  )}
+                  {quickMsg && <p className="intake-msg">{quickMsg}</p>}
+                  <button type="button" className="action" disabled={quickBusy} onClick={() => void submitQuickRecord()}>
+                    {quickBusy ? 'Saving…' : quickKind === 'telemetry' ? 'Ingest reading' : 'Save operational record'}
+                  </button>
+                </div>
+              </Drawer>
+            )}
             <Drawer
               name="Notifications"
               open={notifications}
@@ -293,9 +565,9 @@ export function Desktop(w: Workspace) {
                 <div className="skeleton" role="status">
                   Synchronising ledger
                 </div>
-              ) : s.mode==='live'&&!s.locations.length?(
+              ) : s.mode==='live'&&!s.locations.length&&(tab==='overview'||tab==='studio')?(
                 <section className="empty-network"><Boxes size={34}/><h2>No operational records yet</h2>
-                <p>Import locations, inventory and demand to start monitoring.</p>
+                <p>Import a manifest JSON or create records to begin live cold-chain monitoring.</p>
                 <small>Telemetry API {s.integrations?.telemetryGateway === 'configured' ? 'enabled' : 'unconfigured'} · No readings received</small>
                 <small>Physical dispatch ({s.integrations?.dispatchAdapter ?? 'unavailable'}) · Receipt ({s.integrations?.receiptAdapter ?? 'unavailable'})</small>
                 <div className="empty-actions">
@@ -304,6 +576,8 @@ export function Desktop(w: Workspace) {
                       {importing ? 'Hide manifest import' : 'Import operational manifest'}
                     </button>
                   )}
+                  <button type="button" onClick={downloadTemplate}><Download size={15}/> Download JSON template</button>
+                  {supervisor && <button type="button" onClick={() => setQuickOpen(true)}><Plus size={15}/> Add single record</button>}
                   {w.switchMode && <button type="button" onClick={w.switchMode}>Open simulation <ArrowUpRight size={16}/></button>}
                 </div>
                 {importing && w.importManifest && (
@@ -328,10 +602,17 @@ export function Desktop(w: Workspace) {
                       value={manifestText}
                       onChange={(e) => { setManifestText(e.target.value); setImportError(''); }}
                     />
+                    {manifestPreview && (
+                      <div className="manifest-preview">
+                        {manifestPreview.valid
+                          ? `Preview: ${manifestPreview.locations} locations · ${manifestPreview.products} products · ${manifestPreview.batches} batches · ${manifestPreview.requirements} requirements · ${manifestPreview.shipments} shipments`
+                          : 'Invalid JSON syntax — fix before importing.'}
+                      </div>
+                    )}
                     {importError && <p className="manifest-err" role="alert">{importError}</p>}
                     <button
                       type="button"
-                      disabled={importBusy || !manifestText.trim()}
+                      disabled={importBusy || !manifestPreview?.valid}
                       onClick={async () => {
                         setImportBusy(true);
                         setImportError('');
@@ -406,9 +687,17 @@ function Overview({
   go: (key: Workspace['tab']) => () => void;
   activity: ReactNode[];
 }) {
+  const priorityRank: Record<string, number> = { life_safety: 0, critical: 1, essential: 2, standard: 3 };
   const demand = s.requirements
     .filter((r) => !['cancelled', 'fulfilled'].includes(r.status))
-    .sort((a, b) => a.latestAt.localeCompare(b.latestAt));
+    .sort((a, b) => {
+      const aGap = (s.outlook?.[a.id]?.gapAtDeadline ?? 0) > 0 ? 0 : 1;
+      const bGap = (s.outlook?.[b.id]?.gapAtDeadline ?? 0) > 0 ? 0 : 1;
+      if (aGap !== bGap) return aGap - bGap;
+      const pDiff = (priorityRank[a.priority] ?? 3) - (priorityRank[b.priority] ?? 3);
+      if (pDiff !== 0) return pDiff;
+      return a.latestAt.localeCompare(b.latestAt);
+    });
   const risk = demand.filter((r) => (s.outlook?.[r.id]?.gapAtDeadline ?? 0) > 0).length;
   const plan = s.plans.find((p) => recommended(p, s.version));
   const cold = s.shipments.find((x) => x.reefer && x.qualityHold) ?? s.shipments.find((x) => x.reefer);

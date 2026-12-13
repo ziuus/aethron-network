@@ -4,6 +4,7 @@ export * from './transport.js';
 export * from './projection.js';
 export * from './hash.js';
 export * from './demo.js';
+export * from './kerala.js';
 export * from './detection.js';
 export * from './candidates.js';
 export * from './validate.js';

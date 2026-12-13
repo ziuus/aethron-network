@@ -13,7 +13,9 @@ export class UpstreamError extends Error {
 
 export interface ApiClient {
   manifest?(actor:Actor,input:unknown):Promise<unknown>;
+  record?(actor: Actor, input: unknown): Promise<unknown>;
   delivery?(actor: Actor, report?: unknown): Promise<unknown>;
+  deliveryStatus?(actor: Actor, body: unknown): Promise<unknown>;
   observations?(): Promise<{ store: string; metrics: Record<string, number> }>;
   snapshot(): Promise<NetworkSnapshot>;
   scenario(name: string, actor: Actor): Promise<unknown>;
@@ -79,10 +81,16 @@ export class HttpApiClient implements ApiClient {
   }
 
   manifest(actor:Actor,input:unknown){return this.call('/api/v1/manifest',{method:'POST',body:JSON.stringify(input)},actor)}
+  record(actor: Actor, input: unknown) {
+    return this.call('/api/v1/records', { method: 'POST', body: JSON.stringify(input) }, actor);
+  }
   delivery(actor: Actor, report?: unknown) {
     return report === undefined
       ? this.call('/api/v1/delivery', { method: 'GET' }, actor)
       : this.call('/api/v1/delivery/issues', { method: 'POST', body: JSON.stringify(report) }, actor);
+  }
+  deliveryStatus(actor: Actor, body: unknown) {
+    return this.call('/api/v1/delivery/status', { method: 'POST', body: JSON.stringify(body) }, actor);
   }
   snapshot(): Promise<NetworkSnapshot> {
     return this.call<NetworkSnapshot>('/api/v1/network', { method: 'GET' });

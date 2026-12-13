@@ -1,5 +1,6 @@
 import type { XY } from '@sc/ui';
 export type Road = { path: XY[]; km: number; minutes: number };
+const roadCache = new Map<string, Road>();
 // Only a same-origin, explicitly configured OSRM proxy can receive facility coordinates.
 export function routeUrl(path: string, origin: string, a: XY, b: XY) {
   const url = new URL(path, origin);
@@ -13,6 +14,16 @@ export function routeUrl(path: string, origin: string, a: XY, b: XY) {
     b.join(',') +
     '?overview=full&geometries=geojson'
   );
+}
+export async function fetchCachedRoad(path: string, origin: string, a: XY, b: XY, signal: AbortSignal): Promise<Road | undefined> {
+  const url = routeUrl(path, origin, a, b);
+  const cached = roadCache.get(url);
+  if (cached) return cached;
+  const r = await fetch(url, { signal, redirect: 'error', credentials: 'omit' });
+  if (!r.ok) return undefined;
+  const parsed = parseRoad(await r.json());
+  roadCache.set(url, parsed);
+  return parsed;
 }
 export function parseRoad(value: unknown): Road {
   const route = (value as { routes?: { distance: number; duration: number; geometry: { coordinates: XY[] } }[] })

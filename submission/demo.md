@@ -40,7 +40,7 @@ cat .sentinel/live-password
 8. **Slide 8 (Cross-Platform, MFE & BFF)**: "React Native shared screens power web, Android, and iOS exports. `control-room` and `assurance` build as independent Vite remotes behind the REST/WebSocket BFF."
 9. **Slide 9 (Polyglot Persistence & Caching)**: "PostgreSQL holds the ACID ledger and outbox; MongoDB archives CDC events idempotently; Redis caches environment-scoped snapshots (`MISS → HIT → CDC bust`)."
 10. **Slide 10 (CDC Event Streaming)**: "Committed database changes flow through the outbox → Debezium WAL capture → Redpanda → BFF Kafka consumer → MongoDB + Redis invalidation + WebSocket push."
-11. **Slide 11 (Security & Alerting)**: "64/64 automated tests pass, Gitleaks finds zero secrets, 0 high npm advisories, 2.72 ms cycle p95, and Prometheus alert rules transition `inactive → pending → firing → inactive`."
+11. **Slide 11 (Security & Alerting)**: "66/66 automated tests pass, Gitleaks finds zero secrets, 0 high npm advisories, 2.72 ms cycle p95, and Prometheus alert rules transition `inactive → pending → firing → inactive`."
 12. **Slide 12 (Live vs Simulation Isolation)**: "Live Operations uses real UTC time, empty initial state, and authenticated inputs with physical adapters cleanly blocked at 409; Simulation isolates all sandbox state in dedicated DB, cache keys, topic, and Mongo collection."
 13. **Slides 13–14 (Theoretical Deployment & Multi-Region HA — PPT Only)**: "Stateless BFF/API pods scale via HPA; inventory pools stay pinned to a single primary writer per region with fenced failover to prevent split-brain double allocation."
 14. **Slide 15 (Theoretical Legacy Java/EDI Integration — PPT Only)**: "An on-premise DMZ Spring Boot adapter bridges SOAP and EDI 856/861/940 over outbound-only mTLS into Kafka without exposing internal Java ports."
@@ -57,7 +57,7 @@ cat .sentinel/live-password
 4. Click **Live Operations** pill in the header → **Open simulation** (switches cleanly to **http://127.0.0.1:4601**).
 
 ### Act 2 — Four Operational Roles (90 s)
-1. Sign in as **Driver** (`Open demo`) → show mobile-first **My delivery** (`VEH-1 · SH-1`, temperature, **Report an issue** → **Delay** → **Send report**). Sign out.
+1. Sign in as **Driver** (`Open demo`) → show interactive **Kerala Corridor Map** (`SH-1` & `SH-2`), switch to `SH-2` (**Start trip** → **Mark arrived at dock**), switch back to `SH-1` (**Report an issue** → **Delay** → **Send report**). Sign out.
 2. Sign in as **Warehouse Manager** (`Open demo`) → show **Inventory Operations**, stock lines per site, **Open movements**, and **Reorder drafts** (nearest eligible hub). Sign out.
 3. Sign in as **Dispatcher** (`Open demo`) → show map-first **Fleet Control**, vector/schematic map, routes, temperature overlay, and vehicle details. Sign out.
 4. Sign in as **Supervisor** (`Open demo`) → show **Command Center** bento dashboard and **Notifications** drawer containing the driver's Delay report.

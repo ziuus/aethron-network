@@ -7,12 +7,12 @@ Switch target: {"mode":"simulation","origin":"http://127.0.0.1:4601"}
 All 4 operational roles authenticated and server permissions enforced
 Dashboard cache sequence: MISS -> HIT
 === 7-12. Delay, Cold Excursion, Critical Escalation, Quality Hold & Reorder Drafts ===
-Incidents detected: cold_excursion(critical), delay(critical), evidence_gap(critical), stockout_risk(critical), stockout_risk(warning), stockout_risk(warning), stockout_risk(critical)
-Restock drafts: [{"requirementId":"R-INS","source":"HUB-C","km":13,"qty":24,"skipped":[]},{"requirementId":"R-MILK-E","source":"HUB-C","km":20,"qty":288,"skipped":[]},{"requirementId":"R-MILK-W","source":"HUB-C","km":13,"qty":150,"skipped":[]},{"requirementId":"R-VAX","source":"HUB-C","km":13,"qty":48,"skipped":[]}]
+Incidents detected: cold_excursion(critical), delay(critical), stockout_risk(critical), stockout_risk(urgent), stockout_risk(warning), stockout_risk(warning), stockout_risk(warning), stockout_risk(warning), stockout_risk(critical)
+Restock drafts: [{"requirementId":"R-INS","source":"","km":0,"qty":0,"skipped":["HUB-N · too late","HUB-C · too late","HUB-S · no surplus","DEPOT-Q · no surplus"]},{"requirementId":"R-INS-K","source":"HUB-C","km":64,"qty":24,"skipped":["HUB-S · no surplus"]},{"requirementId":"R-MILK-E","source":"HUB-N","km":70,"qty":176,"skipped":[]},{"requirementId":"R-MILK-W","source":"HUB-C","km":16,"qty":150,"skipped":[]},{"requirementId":"R-MILK-W2","source":"HUB-C","km":16,"qty":90,"skipped":[]},{"requirementId":"R-ORS-E","source":"HUB-C","km":115,"qty":120,"skipped":["HUB-N · no surplus"]},{"requirementId":"R-VAX","source":"HUB-C","km":189,"qty":48,"skipped":["HUB-N · no surplus"]}]
 === 13-21. Recovery Gates, Execution, Secondary Transport Failure & Adaptive Replan ===
 R-VAX verified: 48/120 (gap 72)
 Compound scenario: [{"stage":"initial","verified":100,"outstanding":400},{"stage":"backup","verified":500,"outstanding":0},{"stage":"short","verified":400,"outstanding":100}]
 === 22-25. CDC, MongoDB Archive, Metrics, Reset & Live Isolation ===
-WebSocket CDC events received: hello@v105, command.completed@v106, simulation.changed@v57, simulation.changed@v58, plan.proposed@v59, command.completed@v110, command.completed@v111, telemetry.ingested@v60, plan.proposed@v61, command.completed@v114, command.completed@v115, command.completed@v116, command.completed@v117, command.completed@v118, plan.dispatched@v62, requirement.updated@v63, plan.verified@v64, command.completed@v122, command.completed@v123, command.completed@v124, simulation.changed@v65, plan.proposed@v66, plan.proposed@v67
-MongoDB archive -> history_simulation: 67, history_live: 0
+WebSocket CDC events received: hello@v250, simulation.changed@v211, command.completed@v252, command.completed@v253, command.completed@v254, simulation.changed@v212, plan.proposed@v213, telemetry.ingested@v214, plan.proposed@v215, command.completed@v259, command.completed@v260, command.completed@v261, command.completed@v262, command.completed@v263, plan.dispatched@v216, requirement.updated@v217, plan.verified@v218, command.completed@v267, command.completed@v268, command.completed@v269, simulation.changed@v219, plan.proposed@v220, plan.proposed@v221
+MongoDB archive -> history_simulation: 221, history_live: 0
 REHEARSAL PASSED (25/25 steps verified)

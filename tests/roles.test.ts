@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { demoSnapshot } from '@sc/domain';
+import { demoSnapshot, keralaSimulationSnapshot } from '@sc/domain';
 import { MemoryStore } from '../apps/api/src/memory-store';
 import { buildServer } from '../apps/api/src/server';
 import { buildBff } from '../apps/bff/src/server';
@@ -127,6 +127,73 @@ it('permits dispatcher execution only after approval and keeps warehouse staff o
       ReturnType<typeof demoSnapshot>
     >();
     expect(result.outlook?.['R-VAX'].gapAtDeadline).toBe(72);
+  } finally {
+    await bff.close();
+    await api.close();
+  }
+});
+
+it('supports driver map coordinates and status transitions without bypassing quality holds', async () => {
+  const store = new MemoryStore(keralaSimulationSnapshot());
+  const api = buildServer({ store });
+  const url = await api.listen({ host: '127.0.0.1', port: 0 });
+  const bff = await buildBff({ api: new HttpApiClient(url) });
+  const app = bff.app;
+  try {
+    const as = async (account: string) => {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        payload: { email: account + '@sc.local', password: account },
+      });
+      return { authorization: 'Bearer ' + response.json().token };
+    };
+    const driver = await as('driver');
+    const supervisor = await as('super');
+
+    const delivery = await app.inject({ url: '/api/delivery', headers: driver });
+    expect(delivery.statusCode).toBe(200);
+    const body = delivery.json<{ deliveries: { id: string; status: string; originCoords?: { lat: number }; destinationCoords?: { lat: number }; held: boolean }[] }>();
+    expect(body.deliveries.length).toBe(2);
+    expect(body.deliveries[0].originCoords?.lat).toBeCloseTo(10.0159, 3);
+    expect(body.deliveries[0].destinationCoords?.lat).toBeGreaterThan(11.0);
+
+    // Driver cannot use admin/supervisor live records or telemetry routes
+    expect((await app.inject({ method: 'POST', url: '/api/records', headers: driver, payload: { kind: 'location', record: {} } })).statusCode).toBe(403);
+    expect((await app.inject({ method: 'POST', url: '/api/telemetry', headers: driver, payload: { events: [] } })).statusCode).toBe(403);
+
+    // Driver starts planned trip SH-2, then marks SH-2 arrived cleanly
+    const start = await app.inject({
+      method: 'POST',
+      url: '/api/delivery/status',
+      headers: driver,
+      payload: { shipmentId: 'SH-2', action: 'start_trip' },
+    });
+    expect(start.statusCode).toBe(200);
+    expect(start.json().status).toBe('in_transit');
+
+    const arrive = await app.inject({
+      method: 'POST',
+      url: '/api/delivery/status',
+      headers: driver,
+      payload: { shipmentId: 'SH-2', action: 'mark_arrived', note: 'At Kottayam receiving dock' },
+    });
+    expect(arrive.statusCode).toBe(200);
+    expect(arrive.json().status).toBe('arrived');
+
+    // Arrival alone never credits servedQty before inspection
+    const dashBeforeClear = (await app.inject({ url: '/api/dashboard', headers: supervisor })).json<ReturnType<typeof keralaSimulationSnapshot>>();
+    expect(dashBeforeClear.requirements.find((r) => r.id === 'R-ORS-K')?.servedQty).toBe(0);
+
+    // Cold breach places SH-1 on hold; driver handover must return 409
+    expect((await app.inject({ method: 'POST', url: '/api/simulator/cold', headers: supervisor })).statusCode).toBe(200);
+    const blocked = await app.inject({
+      method: 'POST',
+      url: '/api/delivery/status',
+      headers: driver,
+      payload: { shipmentId: 'SH-1', action: 'mark_arrived' },
+    });
+    expect(blocked.statusCode).toBe(409);
   } finally {
     await bff.close();
     await api.close();

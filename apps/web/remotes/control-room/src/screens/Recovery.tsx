@@ -26,12 +26,22 @@ export function RecoveryScreen({ ctx }: { ctx: ScreenContext }) {
     if (ctx.focusPlanId) setSelectedId(ctx.focusPlanId);
   }, [ctx.focusPlanId]);
 
+  const priorityWeight: Record<string, number> = { life_safety: 0, critical: 1, essential: 2, standard: 3 };
+  const planRank = (plan: (typeof s.plans)[number]) => {
+    const priorities = plan.expectedService.map(
+      (e) => priorityWeight[s.requirements.find((r) => r.id === e.requirementId)?.priority ?? 'standard'] ?? 3,
+    );
+    return priorities.length ? Math.min(...priorities) : 4;
+  };
   const plans = s.plans
     .filter((plan) => history || plan.snapshotVersion === s.version)
     .sort(
       (a, b) =>
         b.snapshotVersion - a.snapshotVersion ||
         Number(!!b.recommended) - Number(!!a.recommended) ||
+        Number(a.actions[0]?.kind === 'investigate_verify') - Number(b.actions[0]?.kind === 'investigate_verify') ||
+        Number(a.actions.some((x) => x.kind === 'acquire')) - Number(b.actions.some((x) => x.kind === 'acquire')) ||
+        planRank(a) - planRank(b) ||
         Number(!a.validation?.passed) - Number(!b.validation?.passed),
     );
   const selected = plans.find((plan) => plan.id === selectedId) ?? plans[0];

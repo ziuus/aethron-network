@@ -157,11 +157,39 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
       },
     });
   }
+  app.post('/api/delivery/status', async (request, reply) => {
+    const user = requirePermission(request, reply, 'delivery:own');
+    if (!user) return;
+    if (user.role !== 'driver') return reply.code(403).send({ error: 'driver only' });
+    if (!options.api.deliveryStatus) return reply.code(503).send({ error: 'Delivery workflow unavailable' });
+    reply.header('Cache-Control', 'private, no-store');
+    return command(reply, () => options.api.deliveryStatus!(actorOf(user), request.body ?? {}));
+  });
   if(live)app.post('/api/manifest',async(request,reply)=>{
     const user=requirePermission(request,reply,'audit:read');
     if(!user)return;
     if(!options.api.manifest)return reply.code(503).send({error:'Intake unavailable'});
     return command(reply,()=>options.api.manifest!(actorOf(user),request.body));
+  });
+  app.post('/api/records', async (request, reply) => {
+    const user = requirePermission(request, reply, 'audit:read');
+    if (!user) return;
+    if (!['supervisor', 'admin'].includes(user.role)) return reply.code(403).send({ error: 'Supervisor required' });
+    if (!options.api.record) return reply.code(503).send({ error: 'Record intake unavailable' });
+    return command(reply, () => options.api.record!(actorOf(user), request.body ?? {}));
+  });
+  app.post('/api/telemetry', async (request, reply) => {
+    const user = requirePermission(request, reply, 'plan:replan');
+    if (!user) return;
+    if (user.role === 'driver') return reply.code(403).send({ error: 'driver cannot ingest network telemetry' });
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    return command(reply, () =>
+      options.api.telemetry({
+        ...body,
+        source: 'manual',
+        apiKeyId: `operator:${user.sub}`,
+      }),
+    );
   });
   app.post('/api/environment/switch',async(request,reply)=>{
     const user=authenticate(request,reply);
@@ -222,7 +250,7 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
       const user = requirePermission(request, reply, 'simulator:run');
       if (!user) return;
       const { name } = request.params as { name: string };
-      if (!['cold','stall','delay','hospital','compound','reset','start','pause','resume','advance','shortage','failure'].includes(name))
+      if (!['normal','cold','stall','delay','shortage','failure','hospital','compound','infeasible','reset','start','pause','resume','advance','speed-1','speed-2','speed-5'].includes(name))
         return reply.code(400).send({ error: 'Unknown scenario' });
       const actor = actorOf(user);
       return command(reply, async () => {

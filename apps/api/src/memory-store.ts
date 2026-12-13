@@ -1,18 +1,19 @@
 import type {
   AuthorizationResult,
+  DeliveryStatusAction,
   DispatchIntent,
   NetworkSnapshot,
   RawTelemetryEvent,
   RecoveryPlan,
   ReservationResult,
   Role,
+  ShipmentStatus,
 } from '@sc/contracts';
 import type { CycleResult } from '@sc/domain';
 import {
   authorizePlan,
   buildDispatchSequence,
   detectAll,
-  demoSnapshot,
   executePlan,
   simulateCompletion,
   simulateReservation,
@@ -37,6 +38,7 @@ interface AuditEntry {
 
 export class MemoryStore implements ApiStore {
   readonly kind = 'memory' as const;
+  private readonly baseline: NetworkSnapshot;
   private snapshot: NetworkSnapshot;
   private readonly plans = new Map<string, RecoveryPlan>();
   private readonly telemetry = new Map<string, RawTelemetryEvent[]>();
@@ -45,15 +47,38 @@ export class MemoryStore implements ApiStore {
   private readonly ledger = { processed: new Set<string>() };
 
   constructor(seed: NetworkSnapshot) {
+    this.baseline = clone(seed);
     this.snapshot = clone(seed);
     for (const plan of seed.plans) this.plans.set(plan.id, clone(plan));
+    this.seedReadings(seed);
   }
 
-  async sandbox(action:'reset'|'advance'|'shortage'|'failure'|'delay',baseline?:NetworkSnapshot){
+  private seedReadings(s: NetworkSnapshot) {
+    if (!s.readings) return;
+    let seq = 1;
+    for (const [shipmentId, samples] of Object.entries(s.readings)) {
+      this.telemetry.set(
+        shipmentId,
+        samples.map((sample) => ({
+          eventId: `seed:${shipmentId}:${sample.observedAt}:${seq}`,
+          shipmentId,
+          observedAt: sample.observedAt,
+          recordedAt: sample.observedAt,
+          tempC: sample.tempC,
+          lat: sample.lat ?? 10.0159,
+          lon: sample.lon ?? 76.3419,
+          seq: seq++,
+          source: 'device',
+        })),
+      );
+    }
+  }
+
+  async sandbox(action:'reset'|'advance'|'shortage'|'failure'|'delay',baseline?:NetworkSnapshot,advanceMinutes=15){
     if(action==='reset'){this.resetDemo();if(baseline)this.snapshot=clone({...baseline,version:this.snapshot.version});return}
     this.releaseUnsent();
     const s=this.snapshot;
-    if(action==='advance')s.now=new Date(Date.parse(s.now)+900000).toISOString();
+    if(action==='advance')s.now=new Date(Date.parse(s.now)+advanceMinutes*60_000).toISOString();
     if(action==='failure')for(const r of s.resources)if(r.kind==='vehicle')r.availableFrom=r.availableTo;
     if(action==='shortage')for(const h of s.holdings)h.unavailable=h.onHand-h.encumbered-h.reserved;
     if(action==='delay'){
@@ -65,11 +90,59 @@ export class MemoryStore implements ApiStore {
 
   resetDemo(): void {
     const version = this.snapshot.version + 1;
-    this.snapshot = clone({ ...demoSnapshot(), version });
+    this.snapshot = clone({ ...this.baseline, version });
     this.plans.clear();
     this.telemetry.clear();
     this.processed.clear();
     this.ledger.processed.clear();
+    this.seedReadings(this.snapshot);
+  }
+
+  async updateShipmentStatus(
+    shipmentId: string,
+    driverId: string,
+    action: DeliveryStatusAction,
+    note?: string,
+  ): Promise<
+    | { ok: true; status: ShipmentStatus; held: boolean; arrivedAt?: string }
+    | { ok: false; status: number; error: string }
+  > {
+    const sh = this.snapshot.shipments.find((x) => x.id === shipmentId && x.driver === driverId);
+    if (!sh) return { ok: false, status: 404, error: 'Delivery not assigned' };
+    if (action === 'start_trip') {
+      if (sh.status !== 'planned') return { ok: false, status: 409, error: 'Trip already started or completed' };
+      sh.status = 'in_transit';
+      sh.departAt = this.snapshot.now;
+      this.snapshot.version++;
+      await this.audit({ id: driverId, role: 'driver', permissions: ['delivery:own'] }, 'driver.started', shipmentId, note ? { note } : {});
+      return { ok: true, status: sh.status, held: Boolean(sh.qualityHold) };
+    }
+    if (sh.qualityHold) {
+      return { ok: false, status: 409, error: 'Cargo is on quality hold — supervisor clearance required' };
+    }
+    if (!['in_transit', 'delayed'].includes(sh.status)) {
+      return { ok: false, status: 409, error: 'Delivery is not active in transit' };
+    }
+    sh.status = 'arrived';
+    sh.arrivedAt = this.snapshot.now;
+    const dest = this.snapshot.locations.find((l) => l.id === sh.destinationLocationId);
+    if (dest) sh.position = { lat: dest.lat, lon: dest.lon, observedAt: this.snapshot.now };
+    this.snapshot.version++;
+    await this.audit({ id: driverId, role: 'driver', permissions: ['delivery:own'] }, 'driver.arrived', shipmentId, note ? { note } : {});
+    return { ok: true, status: sh.status, held: false, arrivedAt: sh.arrivedAt };
+  }
+
+  async addLiveRecord(kind: 'location' | 'batch' | 'requirement' | 'shipment', data: Record<string, unknown>, actor: Actor) {
+    if (kind === 'location') this.snapshot.locations.push(clone(data) as never);
+    if (kind === 'batch') {
+      const b = clone(data) as unknown as NetworkSnapshot['batches'][number];
+      this.snapshot.batches.push(b);
+      this.snapshot.holdings.push({ batchId: b.id, locationId: b.locationId, onHand: b.qty, encumbered: 0, reserved: 0, unavailable: 0 });
+    }
+    if (kind === 'requirement') this.snapshot.requirements.push(clone(data) as never);
+    if (kind === 'shipment') this.snapshot.shipments.push(clone(data) as never);
+    this.snapshot.version++;
+    await this.audit(actor, `record.${kind}`, String(data.id ?? kind), { kind });
   }
 
   async loadSnapshot(): Promise<NetworkSnapshot> {

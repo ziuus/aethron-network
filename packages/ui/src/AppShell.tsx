@@ -53,6 +53,9 @@ export interface Workspace {
   modeLabel:string;
   switchMode? :()=>Promise<void>;
   importManifest?: (input: unknown) => Promise<{ locations: number; shipments: number; requirements: number }>;
+  client: UiClient;
+  notify: (message: string) => void;
+  refresh: () => Promise<void>;
   canReplan: boolean;
   reports: { subject: string; at: string; issue: string }[];
   logout: () => void;
@@ -87,6 +90,7 @@ export function AppShell({
   tools,
   frame,
   screens,
+  driverScreen,
 }: {
   apiBase: string;
   studio?: (s: NetworkSnapshot, open: (id: string) => void) => React.ReactNode;
@@ -94,6 +98,14 @@ export function AppShell({
   tools?: (tabs: { label: string; open: () => void }[]) => React.ReactNode;
   /** Optional richer per-tab implementations, resolved before the shared RN screens. */
   screens?: ScreenSlots;
+  driverScreen?: (props: {
+    modeLabel: string;
+    client: UiClient;
+    name: string;
+    logout: () => void;
+    notify: (message: string) => void;
+    switchMode?: () => Promise<void>;
+  }) => React.ReactNode;
 }) {
   const [apiBase,setBase]=useState(initialBase);
   const [environment,setEnvironment]=useState<Awaited<ReturnType<UiClient['authOptions']>>>();
@@ -316,7 +328,13 @@ export function AppShell({
           return result;
         }
       : undefined;
-  if (driver && session) return <DeliveryScreen modeLabel={modeLabel} client={client} name={session.user.name} logout={logout} />;
+  if (driver && session) {
+    return driverScreen ? (
+      driverScreen({ modeLabel, client, name: session.user.name, logout, notify, switchMode })
+    ) : (
+      <DeliveryScreen modeLabel={modeLabel} client={client} name={session.user.name} logout={logout} />
+    );
+  }
   if (!session)
     return <LoginScreen modeLabel={modeLabel} key={String(demo)} demo={demo} onLogin={login} busy={loginBusy} error={loginError} />;
 
@@ -381,7 +399,7 @@ export function AppShell({
           <T variant="label">Synchronising ledger</T>
           <T variant="small">Loading…</T>
         </View>
-      ) : snapshot.mode==='live'&&!snapshot.locations.length ? (
+      ) : snapshot.mode==='live'&&!snapshot.locations.length&&!screens?.[tab] ? (
         <View style={styles.loading}><T>No operational records yet</T><T variant="small">Import locations and stock to start monitoring.</T></View>
       ) : screens?.[tab] ? (
         screens[tab]({
@@ -470,6 +488,9 @@ export function AppShell({
           connected,
           role: session.user.role,
           reports,modeLabel,switchMode,importManifest,
+          client,
+          notify,
+          refresh,
           canReplan: session.user.permissions.includes('plan:replan'),
           logout,
           snapshot,

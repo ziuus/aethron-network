@@ -1,11 +1,12 @@
 import {operationalSnapshot} from './onboard.js';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
-import { DELIVERY_ISSUES, type Delivery } from '@sc/contracts';
+import { DELIVERY_ISSUES, type Delivery, type DeliveryStatusAction } from '@sc/contracts';
 import { z } from 'zod';
 import type { Permission, RawTelemetryEvent } from '@sc/contracts';
 import {
   detectAll,
   donorSurplus,
+  keralaSimulationSnapshot,
   latestStart,
   projectNetwork,
   replenishmentDrafts,
@@ -50,6 +51,7 @@ export function buildServer(options: ServerOptions): FastifyInstance {
   if(live&&store.kind!=='postgres')throw new Error('Live requires PostgreSQL');
   let timer:ReturnType<typeof setInterval>|undefined;
   let ticking=false;
+  let speed: 1 | 2 | 5 = 1;
   function pause(){clearInterval(timer);timer=undefined}
   const app = Fastify({ logger: options.logger ?? false, bodyLimit: 1_000_000 });
   const serviceKey = process.env.API_SERVICE_KEY;
@@ -70,7 +72,7 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     if(live&&(path.includes('/simulator/')||/\/(execute|dispatch)$/.test(path)))return reply.code(409).send({error:'Live physical adapters unavailable'});
     if (
       request.headers['x-actor-role'] === 'driver' &&
-      !['/api/v1/delivery', '/api/v1/delivery/issues'].includes(path)
+      !['/api/v1/delivery', '/api/v1/delivery/issues', '/api/v1/delivery/status'].includes(path)
     )
       return reply.code(403).send({ error: 'delivery access only' });
   });
@@ -156,6 +158,7 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     const snapshot = await store.loadSnapshot();
     snapshot.mode=mode;
     snapshot.simulationRunning=Boolean(timer);
+    snapshot.simulationSpeed=speed;
     snapshot.demoReset=!live&&!!store.sandbox;
     snapshot.integrations = {
       telemetryGateway: !live || process.env.TELEMETRY_API_KEY ? 'configured' : 'unconfigured',
@@ -202,6 +205,27 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     await store.initialize(data,'live');
     await planCycle(actor);
     return {locations:data.locations.length,shipments:data.shipments.length,requirements:data.requirements.length};
+  });
+
+  app.post('/api/v1/records', { preHandler: requirePermission('audit:read') }, async (request, reply) => {
+    const actor = actorFrom(request);
+    if (!store.addLiveRecord || !['supervisor', 'admin'].includes(actor.role))
+      return reply.code(403).send({ error: 'Supervisor required' });
+    const parsed = z
+      .object({
+        kind: z.enum(['location', 'batch', 'requirement', 'shipment']),
+        record: z.record(z.string(), z.unknown()),
+      })
+      .strict()
+      .safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: 'Invalid record payload' });
+    try {
+      await store.addLiveRecord(parsed.data.kind, parsed.data.record, actor);
+      await planCycle(actor);
+      return { recorded: true, kind: parsed.data.kind };
+    } catch (error) {
+      return reply.code(400).send({ error: (error as Error).message });
+    }
   });
 
   app.post('/api/v1/cycle', { preHandler: requirePermission('plan:replan') }, async (request) => planCycle(actorFrom(request)));
@@ -403,32 +427,76 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     const actor = actorFrom(request);
     if (actor.role !== 'driver') return reply.code(403).send({ error: 'driver only' });
     const s = await store.loadSnapshot();
-    const site = (id: string) => s.locations.find((x) => x.id === id)?.name ?? id;
+    const history = await store.telemetryHistory();
+    const loc = (id: string) => s.locations.find((x) => x.id === id);
     const deliveries: Delivery[] = s.shipments
       .filter((x) => x.driver === actor.id)
-      .map((x) => ({
-        id: x.id,
-        vehicle: x.vehicleId,
-        origin: site(x.originLocationId),
-        destination: site(x.destinationLocationId),
-        status: x.status,
-        etaAt: x.etaAt,
-        distanceKm: x.distanceKm,
-        temperatureC: x.temperatureC,
-        lastPingAt: x.lastPingAt,
-        held: Boolean(x.qualityHold),
-        cargo: x.cargo.map((c) => {
-          const p = s.products.find((p) => p.id === c.productId);
-          return {
-            name: p?.name ?? c.productId,
-            qty: c.qty,
-            unit: p?.unit ?? 'units',
-            min: p?.tempMinC ?? s.policy.coldLowerC,
-            max: p?.tempMaxC ?? s.policy.coldUpperC,
-          };
-        }),
-      }));
+      .map((x) => {
+        const originLoc = loc(x.originLocationId);
+        const destLoc = loc(x.destinationLocationId);
+        const rawTrail = (history.get(x.id) ?? []).slice(-20);
+        const latest = rawTrail.at(-1) ?? (x.position ? { lat: x.position.lat, lon: x.position.lon, observedAt: x.position.observedAt, tempC: x.temperatureC ?? 4 } : undefined);
+        return {
+          id: x.id,
+          vehicle: x.vehicleId,
+          origin: originLoc?.name ?? x.originLocationId,
+          destination: destLoc?.name ?? x.destinationLocationId,
+          departAt: x.departAt,
+          etaAt: x.etaAt,
+          arrivedAt: x.arrivedAt,
+          status: x.status,
+          distanceKm: x.distanceKm,
+          temperatureC: x.temperatureC,
+          lastPingAt: x.lastPingAt,
+          held: Boolean(x.qualityHold),
+          instructions: x.qualityHold
+            ? 'Quality hold active — do not hand over cargo until supervisor clearance.'
+            : x.status === 'planned'
+              ? 'Pre-trip cold check complete. Tap Start trip upon departure.'
+              : x.status === 'arrived'
+                ? 'Arrived at destination dock. Receiving inspection controls official receipt verification.'
+                : x.status === 'delayed'
+                  ? 'Delay flagged on route. Maintain reefer set-point and update Dispatch if blocked.'
+                  : 'Maintain target temperature range along assigned Kerala corridor.',
+          originCoords: originLoc ? { lat: originLoc.lat, lon: originLoc.lon } : undefined,
+          destinationCoords: destLoc ? { lat: destLoc.lat, lon: destLoc.lon } : undefined,
+          position: latest ? { lat: latest.lat, lon: latest.lon, observedAt: latest.observedAt } : undefined,
+          trail: rawTrail.map((p) => ({ lat: p.lat, lon: p.lon, observedAt: p.observedAt, tempC: p.tempC })),
+          cargo: x.cargo.map((c) => {
+            const p = s.products.find((p) => p.id === c.productId);
+            return {
+              name: p?.name ?? c.productId,
+              qty: c.qty,
+              unit: p?.unit ?? 'units',
+              min: p?.tempMinC ?? s.policy.coldLowerC,
+              max: p?.tempMaxC ?? s.policy.coldUpperC,
+            };
+          }),
+        };
+      });
     return { deliveries, now: s.now };
+  });
+  app.post('/api/v1/delivery/status', { preHandler: requirePermission('delivery:own') }, async (request, reply) => {
+    const actor = actorFrom(request);
+    if (actor.role !== 'driver') return reply.code(403).send({ error: 'driver only' });
+    const parsed = z
+      .object({
+        shipmentId: z.string().min(1).max(128),
+        action: z.enum(['start_trip', 'mark_arrived'] as const),
+        note: z.string().max(240).optional(),
+      })
+      .strict()
+      .safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: 'Invalid delivery status action' });
+    if (!store.updateShipmentStatus) return reply.code(503).send({ error: 'Delivery workflow unavailable' });
+    const result = await store.updateShipmentStatus(
+      parsed.data.shipmentId,
+      actor.id,
+      parsed.data.action as DeliveryStatusAction,
+      parsed.data.note,
+    );
+    if (!result.ok) return reply.code(result.status).send({ error: result.error });
+    return result;
   });
   app.post('/api/v1/delivery/issues', { preHandler: requirePermission('delivery:own') }, async (request, reply) => {
     const actor = actorFrom(request);
@@ -452,43 +520,126 @@ export function buildServer(options: ServerOptions): FastifyInstance {
 
   app.addHook('onClose',async()=>pause());
   if (!live) {
+    async function emitSimulationMovement(nextNow: string) {
+      const s = await store.loadSnapshot();
+      const events: RawTelemetryEvent[] = [];
+      let seq = Math.max(100, Math.floor(Date.parse(nextNow) / 60_000) % 100000);
+      for (const sh of s.shipments) {
+        if (sh.status !== 'in_transit') continue;
+        const origin = s.locations.find((l) => l.id === sh.originLocationId);
+        const dest = s.locations.find((l) => l.id === sh.destinationLocationId);
+        if (!origin || !dest) continue;
+        const span = Math.max(1, Date.parse(sh.etaAt) - Date.parse(sh.departAt));
+        const rawProgress = (Date.parse(nextNow) - Date.parse(sh.departAt)) / span;
+        const progress = Math.min(0.96, Math.max(0.08, Number.isFinite(rawProgress) ? rawProgress : 0.35));
+        const lat = Number((origin.lat + (dest.lat - origin.lat) * progress).toFixed(4));
+        const lon = Number((origin.lon + (dest.lon - origin.lon) * progress).toFixed(4));
+        events.push({
+          eventId: `sim-move:${sh.id}:${nextNow}`,
+          shipmentId: sh.id,
+          observedAt: nextNow,
+          recordedAt: nextNow,
+          tempC: sh.qualityHold ? (sh.temperatureC ?? 10.0) : (sh.temperatureC ?? (sh.reefer ? 4.1 : 21.5)),
+          lat,
+          lon,
+          seq: seq++,
+          source: 'device',
+          apiKeyId: 'scenario-driver',
+        });
+      }
+      if (events.length) await store.ingestTelemetry(events);
+    }
+
     app.post(
       '/api/v1/simulator/:scenario',
       { preHandler: requirePermission('simulator:run') },
       async (request, reply) => {
         const { scenario } = request.params as { scenario: string };
-        if(scenario==='hospital'){
-          if(!store.sandbox||ticking)return reply.code(409).send({error:'Sandbox unavailable'});
-          pause();ticking=true;
-          try{
-            const {compoundInputs}=await import('../../simulator/src/compound.js');
-            const {s,events}=compoundInputs('backup');
-            await store.sandbox('reset',s);await store.ingestTelemetry(events);
-            await planCycle(actorFrom(request));
-            return {now:s.now};
-          }finally{ticking=false}
-        }
-        if(['start','resume','pause','advance','reset','shortage','failure','delay'].includes(scenario)){
-          if(!store.sandbox||ticking)return reply.code(409).send({error:'Sandbox busy or unavailable'});
-          const actor=actorFrom(request);
-          if(scenario==='delay' && !(await store.loadSnapshot()).shipments.some((x)=>x.status==='in_transit'))
-            return reply.code(409).send({error:'No active in-transit shipment to delay'});
-          const step=async(action:'advance'|'failure'|'shortage'|'delay'|'reset')=>{
-            if(ticking)return;
-            ticking=true;
-            try{
-              await store.sandbox!(action);
-              if(action!=='reset')await planCycle(actor);
-            }finally{ticking=false}
-          };
-          if(scenario==='pause'||scenario==='reset')pause();
-          if(scenario==='start'||scenario==='resume'){
-            if(!(await store.loadSnapshot()).locations.length)await step('reset');
-            timer??=setInterval(()=>void step('advance').catch(e=>{pause();app.log.error(e)}),30000);
+        const actor = actorFrom(request);
+        const step = async (action: 'advance' | 'failure' | 'shortage' | 'delay' | 'reset') => {
+          if (ticking) return;
+          ticking = true;
+          try {
+            await store.sandbox!(action, undefined, action === 'advance' ? speed * 15 : 15);
+            if (action === 'advance') {
+              const s = await store.loadSnapshot();
+              await emitSimulationMovement(s.now);
+            }
+            if (action !== 'reset') await planCycle(actor);
+          } finally {
+            ticking = false;
+          }
+        };
+        if (scenario === 'speed-1' || scenario === 'speed-2' || scenario === 'speed-5') {
+          speed = Number(scenario.split('-')[1]) as 1 | 2 | 5;
+          if (timer) {
+            pause();
+            timer = setInterval(() => void step('advance').catch((e) => { pause(); app.log.error(e); }), Math.round(24000 / speed));
             timer.unref();
-          }else if(scenario==='advance'||scenario==='reset'||scenario==='shortage'||scenario==='failure'||scenario==='delay')await step(scenario);
-          await store.audit(actor,'simulation.'+scenario,'sandbox',{});
-          return {reset:scenario==='reset',running:!!timer,now:(await store.loadSnapshot()).now};
+          }
+          await store.audit(actor, 'simulation.speed', 'sandbox', { speed });
+          return { running: Boolean(timer), speed, now: (await store.loadSnapshot()).now };
+        }
+        if (scenario === 'normal') {
+          if (!store.sandbox || ticking) return reply.code(409).send({ error: 'Sandbox busy or unavailable' });
+          pause();
+          await step('reset');
+          await planCycle(actor);
+          await store.audit(actor, 'simulation.normal', 'sandbox', {});
+          return { reset: true, running: false, speed, now: (await store.loadSnapshot()).now };
+        }
+        if (scenario === 'infeasible') {
+          if (!store.sandbox || ticking) return reply.code(409).send({ error: 'Sandbox busy or unavailable' });
+          pause();
+          ticking = true;
+          try {
+            const s = structuredClone(keralaSimulationSnapshot());
+            const vaxReq = s.requirements.find((r) => r.id === 'R-VAX');
+            if (vaxReq) {
+              vaxReq.qtyRequested = 240;
+              vaxReq.backlogQty = 240;
+            }
+            const veh2 = s.resources.find((r) => r.id === 'VEH-2');
+            if (veh2) veh2.availableFrom = veh2.availableTo;
+            await store.sandbox('reset', s);
+            const { readings } = await import('../../simulator/src/readings.js');
+            await store.ingestTelemetry(readings('SH-1', s.now, false));
+            await planCycle(actor);
+            await store.audit(actor, 'simulation.infeasible', 'sandbox', {});
+            return { reset: false, running: false, speed, now: s.now };
+          } finally {
+            ticking = false;
+          }
+        }
+        if (scenario === 'hospital') {
+          if (!store.sandbox || ticking) return reply.code(409).send({ error: 'Sandbox unavailable' });
+          pause();
+          ticking = true;
+          try {
+            const { compoundInputs } = await import('../../simulator/src/compound.js');
+            const { s, events } = compoundInputs('backup');
+            await store.sandbox('reset', s);
+            await store.ingestTelemetry(events);
+            await planCycle(actor);
+            return { now: s.now, speed };
+          } finally {
+            ticking = false;
+          }
+        }
+        if (['start', 'resume', 'pause', 'advance', 'reset', 'shortage', 'failure', 'delay'].includes(scenario)) {
+          if (!store.sandbox || ticking) return reply.code(409).send({ error: 'Sandbox busy or unavailable' });
+          if (scenario === 'delay' && !(await store.loadSnapshot()).shipments.some((x) => x.status === 'in_transit'))
+            return reply.code(409).send({ error: 'No active in-transit shipment to delay' });
+          if (scenario === 'pause' || scenario === 'reset') pause();
+          if (scenario === 'start' || scenario === 'resume') {
+            if (!(await store.loadSnapshot()).locations.length) await step('reset');
+            timer ??= setInterval(() => void step('advance').catch((e) => { pause(); app.log.error(e); }), Math.round(24000 / speed));
+            timer.unref();
+          } else if (scenario === 'advance' || scenario === 'reset' || scenario === 'shortage' || scenario === 'failure' || scenario === 'delay') {
+            await step(scenario as 'advance' | 'reset' | 'shortage' | 'failure' | 'delay');
+          }
+          await store.audit(actor, 'simulation.' + scenario, 'sandbox', {});
+          return { reset: scenario === 'reset', running: !!timer, speed, now: (await store.loadSnapshot()).now };
         }
         if (scenario !== 'compound') return reply.code(400).send({ error: 'Unknown scenario' });
         const { compound } = await import('../../simulator/src/compound.js');

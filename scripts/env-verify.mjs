@@ -156,6 +156,7 @@ try {
 
   // Execute approved recovery through all 4 gates in Recovery
   await page.locator('nav').getByTitle('Recovery', { exact: true }).click();
+  await page.locator('.plan-row').filter({ hasText: '48 dose' }).first().click();
   const hero = page.locator('.plan-hero.recommended');
   await hero.waitFor();
   for (const gate of ['Reserve', 'Authorize', 'Dispatch', 'Execute']) {

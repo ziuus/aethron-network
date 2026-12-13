@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react';
 const Studio = lazy(() => import('./Studio'));
 import { Desktop } from './Desktop';
+import { DriverView } from './DriverView';
 import { DemandScreen } from './screens/Demand';
 import { ShipmentsScreen } from './screens/Shipments';
 import { InventoryScreen } from './screens/Inventory';
@@ -27,6 +28,7 @@ export function mount(container: HTMLElement, props: RemoteProps): void {
         </Suspense>
       )}
       frame={(w) => <Desktop {...w} />}
+      driverScreen={(p) => <DriverView {...p} />}
       screens={{
         requirements: (ctx) => <DemandScreen ctx={ctx} />,
         shipments: (ctx) => <ShipmentsScreen ctx={ctx} />,

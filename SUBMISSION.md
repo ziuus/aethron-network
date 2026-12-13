@@ -50,7 +50,7 @@ SupplyChain Sentinel is a **requirement-centric supply recovery platform** that 
 - **Idempotent replay**: Same event sequence produces same hash, suppresses external sends
 - **Reservation mutual exclusion**: PostgreSQL transactions serialize concurrent attempts (150-100=50 in race test)
 
-**64 tests pass** across 9 suites covering feasibility projection, validator mutations, reservation conflicts, replay determinism, objective fixtures, role authorization, environment isolation, and safety constraints.
+**66 tests pass** across 9 suites covering feasibility projection, validator mutations, reservation conflicts, replay determinism, objective fixtures, role authorization, driver map/hold workflows, environment isolation, and safety constraints.
 
 ### Real-time integration
 
@@ -152,7 +152,7 @@ cat .sentinel/live-password
 ### Verification commands
 
 ```bash
-npm run check                                           # 64 tests, typecheck, lint
+npm run check                                           # 66 tests, typecheck, lint
 npm run build:web                                       # Build shell + remotes
 npm run scan                                            # Security audit + Gitleaks
 npm run benchmark                                       # Cycle latency (1.87 ms median / 2.72 ms p95)
@@ -193,7 +193,7 @@ All in `submission/evidence/`:
 | `demand.png` | 48 verified doses, 72 short (after recovery) |
 | `android.png` | Mobile app screenshot |
 | `integration.txt` | End-to-end CDC verification log |
-| `pass2/checks.txt` | Earlier 57-test check output (superseded by current 64/64 suite) |
+| `pass2/checks.txt` | Earlier 57-test check output (superseded by current 66/66 suite in `checks.txt`) |
 | `e2e-rehearsal.txt` | 25-step paired Live + Simulation rehearsal log |
 | `environments/` | Live Operations, Simulation, mode-switch captures + `environments-walkthrough.webm` |
 | `roles/` | Desktop & mobile captures for all 4 roles |

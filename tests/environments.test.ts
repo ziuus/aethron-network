@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import EmbeddedPostgres from 'embedded-postgres';
 import { describe, expect, it } from 'vitest';
-import { demoSnapshot } from '@sc/domain';
+import { demoSnapshot, detectInvariants, keralaSimulationSnapshot } from '@sc/domain';
 import { validateRuntime } from '../apps/runtime.js';
 import { MemoryStore } from '../apps/api/src/memory-store.js';
 import { createPgStore } from '../apps/api/src/pg-store.js';
@@ -343,9 +343,12 @@ describe('operating mode isolation and production hardening', () => {
       expect(simDash.shipments.some((s: { id: string }) => s.id === 'SH-LIVE-1')).toBe(false);
       expect(liveBffUrl).toContain('http://');
     } finally {
-      process.env.OPERATING_MODE = prevEnv.OPERATING_MODE;
-      process.env.OTHER_BFF_ORIGIN = prevEnv.OTHER_BFF_ORIGIN;
-      process.env.TELEMETRY_API_KEY = prevEnv.TELEMETRY_API_KEY;
+      if (prevEnv.OPERATING_MODE === undefined) delete process.env.OPERATING_MODE;
+      else process.env.OPERATING_MODE = prevEnv.OPERATING_MODE;
+      if (prevEnv.OTHER_BFF_ORIGIN === undefined) delete process.env.OTHER_BFF_ORIGIN;
+      else process.env.OTHER_BFF_ORIGIN = prevEnv.OTHER_BFF_ORIGIN;
+      if (prevEnv.TELEMETRY_API_KEY === undefined) delete process.env.TELEMETRY_API_KEY;
+      else process.env.TELEMETRY_API_KEY = prevEnv.TELEMETRY_API_KEY;
       await liveBff.close();
       await simBff.close();
       await liveApi.close();
@@ -355,4 +358,51 @@ describe('operating mode isolation and production hardening', () => {
       await pg.stop();
     }
   }, 120_000);
+
+  it('supports representative Kerala simulation speed, moving GPS telemetry, and infeasible scenario', async () => {
+    const kerala = keralaSimulationSnapshot();
+    expect(kerala.locations.length).toBeGreaterThanOrEqual(9);
+    expect(kerala.resources.filter((r) => r.kind === 'vehicle').length).toBeGreaterThanOrEqual(8);
+    expect(kerala.shipments.length).toBeGreaterThanOrEqual(10);
+    expect(kerala.requirements.length).toBeGreaterThanOrEqual(16);
+    expect(detectInvariants(kerala)).toEqual([]);
+
+    const store = new MemoryStore(kerala);
+    const api = buildServer({ store, mode: 'simulation' });
+    const apiUrl = await api.listen({ host: '127.0.0.1', port: 0 });
+    const bff = await buildBff({ mode: 'simulation', api: new HttpApiClient(apiUrl, fetch, 'simulation'), secret: KEY_A });
+    try {
+      const login = (await bff.app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'super@sc.local', password: 'super' } })).json();
+      const headers = { authorization: `Bearer ${login.token}` };
+      const initial = (await bff.app.inject({ url: '/api/dashboard', headers })).json();
+      const shBefore = initial.shipments.find((s: { id: string }) => s.id === 'SH-1');
+
+      const spd = await bff.app.inject({ method: 'POST', url: '/api/simulator/speed-2', headers });
+      expect(spd.statusCode).toBe(200);
+      expect(spd.json().speed).toBe(2);
+
+      const adv = await bff.app.inject({ method: 'POST', url: '/api/simulator/advance', headers });
+      expect(adv.statusCode).toBe(200);
+      expect(Date.parse(adv.json().now) - Date.parse(initial.now)).toBe(30 * 60_000);
+
+      const afterAdv = (await bff.app.inject({ url: '/api/dashboard', headers })).json();
+      expect(afterAdv.simulationSpeed).toBe(2);
+      const shAfter = afterAdv.shipments.find((s: { id: string }) => s.id === 'SH-1');
+      expect(shAfter.position.lat).not.toBe(shBefore.position.lat);
+
+      const inf = await bff.app.inject({ method: 'POST', url: '/api/simulator/infeasible', headers });
+      expect(inf.statusCode).toBe(200);
+      const infDash = (await bff.app.inject({ url: '/api/dashboard', headers })).json();
+      expect(infDash.outlook['R-VAX'].gapAtDeadline).toBeGreaterThan(72);
+
+      const norm = await bff.app.inject({ method: 'POST', url: '/api/simulator/normal', headers });
+      expect(norm.statusCode).toBe(200);
+      const normDash = (await bff.app.inject({ url: '/api/dashboard', headers })).json();
+      expect(normDash.shipments.length).toBe(kerala.shipments.length);
+      expect(normDash.shipments.find((s: { id: string }) => s.id === 'SH-1')?.qualityHold).toBeFalsy();
+    } finally {
+      await bff.close();
+      await api.close();
+    }
+  });
 });

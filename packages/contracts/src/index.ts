@@ -546,6 +546,7 @@ export interface IntegrationStatus {
 export interface NetworkSnapshot {
   mode?:'live'|'simulation';
   simulationRunning?:boolean;
+  simulationSpeed?: 1 | 2 | 5;
   demoReset?: boolean;
   integrations?: IntegrationStatus;
   outlook?: Record<string, { onTimeQty: number; gapAtDeadline: number }>;
@@ -625,19 +626,27 @@ export interface OutboxRecord {
 // ---------------------------------------------------------------------------
 
 export type Role = AuthorityRole | 'driver';
-export const DELIVERY_ISSUES = ['Delay', 'Temperature concern', 'Vehicle problem', 'Delivery blocked'] as const;
+export const DELIVERY_ISSUES = ['Delay', 'Temperature concern', 'Vehicle breakdown', 'Vehicle problem', 'Delivery blocked'] as const;
 export type DeliveryIssue = (typeof DELIVERY_ISSUES)[number];
+export type DeliveryStatusAction = 'start_trip' | 'mark_arrived';
 export interface Delivery {
   id: string;
   vehicle: string;
   origin: string;
   destination: string;
+  departAt?: string;
   etaAt: string;
+  arrivedAt?: string;
   status: ShipmentStatus;
   distanceKm: number;
   temperatureC?: number;
   lastPingAt?: string;
   held: boolean;
+  instructions?: string;
+  originCoords?: { lat: number; lon: number };
+  destinationCoords?: { lat: number; lon: number };
+  position?: { lat: number; lon: number; observedAt: string };
+  trail?: { lat: number; lon: number; observedAt: string; tempC: number }[];
   cargo: { name: string; qty: number; unit: string; min: number; max: number }[];
 }
 export type Permission =

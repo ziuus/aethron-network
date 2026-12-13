@@ -1,6 +1,6 @@
 import * as Slider from '@radix-ui/react-slider';
 import { Truck, Warehouse } from 'lucide-react';
-import { routeUrl, parseRoad, type Road } from './routing';
+import { fetchCachedRoad, type Road } from './routing';
 import { useEffect, useRef, useState } from 'react';
 import type { NetworkSnapshot, RecoveryPlan, Shipment } from '@sc/contracts';
 import { bbox } from '@turf/bbox';
@@ -32,7 +32,8 @@ export default function Geo({
     [zoom, scale] = useState(1),
     [paths, show] = useState(true),
     [heat, risk] = useState(true),
-    [angle, tilt] = useState(false);
+    [angle, tilt] = useState(false),
+    [filter, setFilter] = useState<'all' | 'healthy' | 'delayed' | 'hold'>('all');
   const [frame, seek] = useState<number | null>(null),
     [play, playing] = useState(false);
   const samples = trail(s, sh?.id ?? '');
@@ -51,15 +52,8 @@ export default function Geo({
     const timer = setTimeout(() => ac.abort(), 4500);
     async function route() {
       try {
-        const r = await fetch(routeUrl(proxy!, location.origin, point(src!), point(dst!)), {
-          signal: ac.signal,
-          redirect: 'error',
-          credentials: 'omit',
-        });
-        if (r.ok) {
-          const result = parseRoad(await r.json());
-          if (!ac.signal.aborted) setRoad(result);
-        }
+        const result = await fetchCachedRoad(proxy!, location.origin, point(src!), point(dst!), ac.signal);
+        if (result && !ac.signal.aborted) setRoad(result);
       } catch {
         /* Keep the labeled schematic if the optional proxy is down. */
       }
@@ -70,8 +64,11 @@ export default function Geo({
       clearTimeout(timer);
     };
   }, [proxy, src?.id, dst?.id, offline]);
-  const pins = sites.map((l) => ({ id: l.id, xy: point(l), name: l.name, truck: false }));
+  const pins: { id: string; xy: XY; name: string; truck: boolean; state: 'hub' | 'healthy' | 'delayed' | 'hold' }[] =
+    sites.map((l) => ({ id: l.id, xy: point(l), name: l.name, truck: false, state: 'hub' }));
   for (const vehicle of s.shipments) {
+    const vehicleState = vehicle.qualityHold ? 'hold' : vehicle.status === 'delayed' ? 'delayed' : 'healthy';
+    if (filter !== 'all' && filter !== vehicleState) continue;
     const active = vehicle.id === sh?.id;
     const xy = active ? gps : vehicle.position ? point(vehicle.position) : undefined;
     if (xy)
@@ -82,6 +79,7 @@ export default function Geo({
           vehicle.vehicleId +
           (heat ? ' · ' + ((active ? samples[i]?.temp : undefined) ?? vehicle.temperatureC ?? '—') + '°C' : ''),
         truck: true,
+        state: vehicleState,
       });
   }
   const arcs = plan?.validation?.passed
@@ -347,7 +345,16 @@ export default function Geo({
   return (
     <>
       <div className="tools">
-        <button onClick={() => fit()}>Fit network</button>
+        <button onClick={() => fit()}>Recenter</button>
+        {(['all', 'healthy', 'delayed', 'hold'] as const).map((kind) => (
+          <button
+            key={kind}
+            aria-pressed={filter === kind}
+            onClick={() => setFilter(kind)}
+          >
+            {kind === 'all' ? 'All vehicles' : kind === 'healthy' ? 'Healthy' : kind === 'delayed' ? 'Delayed' : 'Hold'}
+          </button>
+        ))}
         {[1, -1].map((n) => (
           <button
             key={n}
@@ -412,7 +419,7 @@ export default function Geo({
               key={p.id}
               title={p.name + ' · ' + p.xy.join(', ')}
               className={
-                'pin ' + (p.truck ? 'truck ' + (s.shipments.find((t) => t.id === p.id)?.qualityHold ? 'hold' : '') : '')
+                'pin ' + (p.truck ? 'truck ' + p.state : '')
               }
               style={{ left: x + '%', top: y + '%', marginTop: p.truck ? -90 : 0 }}
               aria-pressed={p.id === selected}

@@ -81,6 +81,21 @@ export function DeliveryScreen({ client, name, logout,modeLabel }: { modeLabel:s
       save(false);
     }
   }
+  const visibleIssues = DELIVERY_ISSUES.filter((x) => x !== 'Vehicle problem');
+  const transition = async (action: 'start_trip' | 'mark_arrived') => {
+    if (!job || busy) return;
+    save(true);
+    say('');
+    try {
+      const res = await client.deliveryStatus(job.id, action);
+      say(res.status === 'arrived' ? 'Arrival recorded. Receiving inspection pending for verified credit.' : 'Trip started and marked in transit.');
+      await refresh();
+    } catch (e) {
+      say(e instanceof Error ? e.message : 'Status update failed');
+    } finally {
+      save(false);
+    }
+  };
   return (
     <ScrollView
       testID="delivery"
@@ -148,6 +163,12 @@ export function DeliveryScreen({ client, name, logout,modeLabel }: { modeLabel:s
                 </T>
               </View>
               <T style={{ color: '#d8ddd9' }}>ETA · {clockTime(job.etaAt)} UTC</T>
+              {job.instructions && <T style={{ color: '#c4ccc8', fontSize: 13 }}>{job.instructions}</T>}
+              {job.position && (
+                <T style={{ color: '#9ca8a2', fontSize: 12 }}>
+                  GPS · {job.position.lat.toFixed(3)}, {job.position.lon.toFixed(3)} · Schematic route {job.originCoords ? 'ready' : ''}
+                </T>
+              )}
             </View>
             {(job.held || hot) && (
               <View
@@ -160,6 +181,19 @@ export function DeliveryScreen({ client, name, logout,modeLabel }: { modeLabel:s
                 <T>Contact your supervisor before handover.</T>
               </View>
             )}
+            <Row style={{ gap: 10, flexWrap: 'wrap' }}>
+              {job.status === 'planned' && (
+                <Action primary label={busy ? 'Updating…' : 'Start trip'} disabled={busy} run={() => transition('start_trip')} />
+              )}
+              {(job.status === 'in_transit' || job.status === 'delayed') && (
+                <Action
+                  primary={!job.held}
+                  label={job.held ? 'Handover blocked (Quality hold)' : busy ? 'Updating…' : 'Mark arrived'}
+                  disabled={busy || job.held}
+                  run={() => transition('mark_arrived')}
+                />
+              )}
+            </Row>
             <Panel style={{ gap: 13, padding: 20 }}>
               <Row style={{ justifyContent: 'space-between' }}>
                 <T variant="heading">Cargo</T>
@@ -185,7 +219,7 @@ export function DeliveryScreen({ client, name, logout,modeLabel }: { modeLabel:s
             {reporting ? (
               <Panel style={{ gap: 10 }}>
                 <T variant="heading">Report an issue</T>
-                {DELIVERY_ISSUES.map((i) => (
+                {visibleIssues.map((i) => (
                   <Action key={i} label={i} primary={issue === i} run={() => choose(i)} disabled={busy} />
                 ))}
                 <Action label={busy ? 'Sending…' : 'Send report'} disabled={!issue || busy} run={report} />
@@ -193,7 +227,7 @@ export function DeliveryScreen({ client, name, logout,modeLabel }: { modeLabel:s
               </Panel>
             ) : (
               <Action
-                primary
+                primary={job.status === 'arrived' || job.held}
                 label="Report an issue"
                 run={() => {
                   say('');

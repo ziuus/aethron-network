@@ -1,5 +1,5 @@
 import { validateRuntime } from '../../runtime.js';
-import { demoSnapshot } from '@sc/domain';
+import { keralaSimulationSnapshot } from '@sc/domain';
 import { MemoryStore } from './memory-store.js';
 import { buildServer } from './server.js';
 import { createPgStore } from './pg-store.js';
@@ -16,7 +16,7 @@ const store =
     ? await createPgStore(
         process.env.DATABASE_URL!,undefined,environment,
       )
-    : new MemoryStore(demoSnapshot());
+    : new MemoryStore(keralaSimulationSnapshot());
 
 const app = buildServer({ store, mode:environment, logger: true });
 
