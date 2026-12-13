@@ -553,6 +553,30 @@ export function Desktop(w: Workspace) {
             </Drawer>
             <Drawer name="Profile" trigger={<b>{warehouse ? 'WM' : role.slice(0, 2).toUpperCase()}</b>}>
               <p>{warehouse ? 'Warehouse Manager' : titleCase(role)}</p>
+              {w.switchDemoRole && (
+                <div className="role-switch-list">
+                  <small>Switch simulation role</small>
+                  {(
+                    [
+                      ['supervisor', 'Supervisor'],
+                      ['dispatcher', 'Dispatcher'],
+                      ['buyer', 'Warehouse Manager'],
+                      ['driver', 'Driver'],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <Sheet.Close asChild key={key}>
+                      <button
+                        type="button"
+                        className={`mini-button ${role === key ? 'on' : ''}`}
+                        disabled={role === key}
+                        onClick={() => void w.switchDemoRole!(key)}
+                      >
+                        {label}
+                      </button>
+                    </Sheet.Close>
+                  ))}
+                </div>
+              )}
               <button className="action" onClick={w.logout}>
                 <LogOut />
                 Sign out

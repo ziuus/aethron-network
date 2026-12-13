@@ -10,6 +10,7 @@ type View = 'stock' | 'replenishment' | 'transfers';
 export function InventoryScreen({ ctx }: { ctx: ScreenContext }) {
   const s = ctx.snapshot;
   const [view, setView] = useState<View>('stock');
+  const [verifyingId, setVerifyingId] = useState('');
   const rows = stock(s);
 
   const grouped = useMemo(() => {
@@ -43,10 +44,25 @@ export function InventoryScreen({ ctx }: { ctx: ScreenContext }) {
     )
     .flatMap((p) => p.actions.flatMap((a) => (a.kind === 'reallocate' ? [{ plan: p, action: a }] : [])));
   const moving = s.shipments.filter((x) => ['in_transit', 'planned', 'delayed'].includes(x.status));
+  const arrived = s.shipments.filter((x) => x.status === 'arrived');
+  const arrivedPending = arrived.filter((x) => x.cargo.some((c) => c.verifiedQty < c.qty));
   const shortages = s.incidents.filter(
     (i) => i.kind === 'stockout_risk' && !['resolved', 'closed_unverified'].includes(i.status),
   );
+  const canReceive = ctx.permissions.includes('draft:commit');
   const siteName = (id: string) => s.locations.find((l) => l.id === id)?.name ?? id;
+  const verifyReceipt = async (shipmentId: string) => {
+    setVerifyingId(shipmentId);
+    try {
+      const res = await ctx.client.receiveShipment(shipmentId);
+      await ctx.refresh();
+      ctx.notify(`Verified ${res.verifiedQty} units across ${res.requirementUpdates} requirement(s) for ${shipmentId}.`);
+    } catch (error) {
+      ctx.notify(error instanceof Error ? error.message : 'Receipt verification failed');
+    } finally {
+      setVerifyingId('');
+    }
+  };
   return (
     <div className="screen">
       <PageHead
@@ -58,7 +74,7 @@ export function InventoryScreen({ ctx }: { ctx: ScreenContext }) {
             onChange={setView}
             options={[
               { value: 'stock', label: 'Stock', count: rows.length },
-              { value: 'transfers', label: 'Transfers', count: transfers.length + moving.length },
+              { value: 'transfers', label: 'Transfers', count: transfers.length + moving.length + arrivedPending.length },
               { value: 'replenishment', label: 'Replenishment', count: (s.restocks?.length ?? 0) + drafts.length },
             ]}
           />
@@ -102,8 +118,8 @@ export function InventoryScreen({ ctx }: { ctx: ScreenContext }) {
           </button>
           <button onClick={() => setView('transfers')}>
             <Boxes size={19} />
-            <span>Open movements</span>
-            <b>{moving.length + transfers.length}</b>
+            <span>Transfers & receipts</span>
+            <b>{moving.length + transfers.length + arrivedPending.length}</b>
           </button>
           <button onClick={() => setView('replenishment')}>
             <PackagePlus size={19} />
@@ -113,31 +129,78 @@ export function InventoryScreen({ ctx }: { ctx: ScreenContext }) {
         </div>
       )}
       {view === 'transfers' ? (
-        <Card title="Incoming & outgoing">
-          {!transfers.length && !moving.length && <Empty>No open movements</Empty>}
-          {moving.map((x) => (
-            <button key={x.id} className="move-row" onClick={() => ctx.openTab('shipments')}>
-              <strong>
-                {siteName(x.originLocationId)} → {siteName(x.destinationLocationId)}
-              </strong>
-              <span>
-                {x.id} · {titleCase(x.status)}
-              </span>
-              <span>ETA {clockTime(x.etaAt)} UTC</span>
-            </button>
-          ))}
-          {transfers.map(({ plan, action: a }) => (
-            <button key={plan.id + a.id} className="move-row" onClick={() => ctx.openPlan(plan.id)}>
-              <strong>
-                {siteName(a.fromLocationId)} → {siteName(a.toLocationId)}
-              </strong>
-              <span>
-                {a.batchId} · {titleCase(plan.status)}
-              </span>
-              <span>ETA {clockTime(a.arriveAt)} UTC</span>
-            </button>
-          ))}
-        </Card>
+        <>
+          <Card title="Dock receipt verification" meta={`${arrivedPending.length} awaiting inspection`}>
+            {!arrived.length && <Empty>No arrived shipments awaiting receiving inspection.</Empty>}
+            {arrived.map((x) => {
+              const unverified = x.cargo.reduce((sum, c) => sum + Math.max(0, c.qty - c.verifiedQty), 0);
+              const total = x.cargo.reduce((sum, c) => sum + c.qty, 0);
+              return (
+                <div key={x.id} className="move-row">
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                    <strong>
+                      {x.id} · {siteName(x.originLocationId)} → {siteName(x.destinationLocationId)}
+                    </strong>
+                    <span>
+                      {x.cargo
+                        .map((c) => {
+                          const prod = s.products.find((p) => p.id === c.productId);
+                          return `${c.qty} ${prod?.unit ?? 'units'} ${prod?.name ?? c.productId}`;
+                        })
+                        .join(', ')}
+                    </span>
+                  </div>
+                  {unverified === 0 ? (
+                    <Chip tone="good" dot>
+                      Verified ({total})
+                    </Chip>
+                  ) : x.qualityHold ? (
+                    <Chip tone="bad" dot>
+                      Quality hold blocks receipt
+                    </Chip>
+                  ) : canReceive ? (
+                    <button
+                      type="button"
+                      className="mini-button"
+                      disabled={verifyingId === x.id}
+                      onClick={() => void verifyReceipt(x.id)}
+                    >
+                      {verifyingId === x.id ? 'Verifying…' : `Verify receipt (${unverified})`}
+                    </button>
+                  ) : (
+                    <Chip tone="warn">Awaiting Warehouse / Supervisor</Chip>
+                  )}
+                </div>
+              );
+            })}
+          </Card>
+
+          <Card title="Incoming & outgoing">
+            {!transfers.length && !moving.length && <Empty>No open movements</Empty>}
+            {moving.map((x) => (
+              <button key={x.id} className="move-row" onClick={() => ctx.openTab('shipments')}>
+                <strong>
+                  {siteName(x.originLocationId)} → {siteName(x.destinationLocationId)}
+                </strong>
+                <span>
+                  {x.id} · {titleCase(x.status)}
+                </span>
+                <span>ETA {clockTime(x.etaAt)} UTC</span>
+              </button>
+            ))}
+            {transfers.map(({ plan, action: a }) => (
+              <button key={plan.id + a.id} className="move-row" onClick={() => ctx.openPlan(plan.id)}>
+                <strong>
+                  {siteName(a.fromLocationId)} → {siteName(a.toLocationId)}
+                </strong>
+                <span>
+                  {a.batchId} · {titleCase(plan.status)}
+                </span>
+                <span>ETA {clockTime(a.arriveAt)} UTC</span>
+              </button>
+            ))}
+          </Card>
+        </>
       ) : view === 'stock' ? (
         <div className="stock-sites">
           {grouped.map(([locationId, list]) => {

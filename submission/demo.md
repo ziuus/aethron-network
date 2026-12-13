@@ -1,5 +1,7 @@
 # SupplyChain Sentinel — Presentation & Live Demonstration Script
 
+> **Full Participant & Judging Guide:** See [submission/DEMONSTRATION-GUIDE.md](DEMONSTRATION-GUIDE.md) for the complete architecture walkthrough, 30-second pitch, Q&A, criteria mapping, and troubleshooting.
+
 **Format required by Participant Handbook**: One continuous screen-and-voice recording starting with `submission/Sentinel.pptx` slide-by-slide, followed by the live application walkthrough.  
 **Target duration**: 8–10 minutes (`~3 min` PPT walkthrough + `~6 min` live application demo).  
 **Mode**: Paired Live + Simulation Compose stack (`bash scripts/environments.sh`) or single-mode sandbox (`npm run dev`).

@@ -73,6 +73,10 @@ const DEMO_USERS: UserRecord[] = [
   },
 ];
 
+export function demoAccountForRole(role: string): UserRecord | undefined {
+  return DEMO_USERS.find((u) => u.role === role);
+}
+
 /** Demo identities are an explicit simulation boundary; set BFF_USERS to replace them. */
 export function userStore(env: NodeJS.ProcessEnv = process.env): UserRecord[] {
   if (!env.BFF_USERS) return env.NODE_ENV === 'production'||env.OPERATING_MODE==='live' ? [] : DEMO_USERS;

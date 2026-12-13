@@ -12,27 +12,37 @@ import { Input } from '../design-system/Input';
 import { Card } from '../design-system/Card';
 import { colors, spacing, radius, shadows } from '../design-system/tokens';
 
+type DemoRoleKey = 'supervisor' | 'dispatcher' | 'buyer' | 'driver';
+
 interface Props {
   onLogin: (email: string, password: string) => void;
-  modeLabel:string;demo?: boolean;
+  onDemoLogin?: (role: DemoRoleKey) => void;
+  onSwitchEnv?: () => void;
+  modeLabel: string;
+  demo?: boolean;
   busy: boolean;
   error?: string;
 }
 
-export function LoginScreen({ onLogin, busy, error, modeLabel,demo = false }: Props) {
+export function LoginScreen({ onLogin, onDemoLogin, onSwitchEnv, busy, error, modeLabel, demo = false }: Props) {
   const wide = useWindowDimensions().width > 820 && Platform.OS === 'web';
   const [credentials, setCredentials] = useState(!demo);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState('super');
+  const [role, setRole] = useState<DemoRoleKey>('supervisor');
 
-  const submit = () => (!demo || credentials ? onLogin(email.trim(), password) : onLogin(role + '@sc.local', role));
+  const submit = () => {
+    if (!demo || credentials) return onLogin(email.trim(), password);
+    if (onDemoLogin) return onDemoLogin(role);
+    const emailPrefix = role === 'supervisor' ? 'super' : role === 'dispatcher' ? 'dispatch' : role;
+    return onLogin(emailPrefix + '@sc.local', emailPrefix);
+  };
 
-  const roles = [
-    { id: 'super', label: 'Supervisor', desc: 'Review risk and approve recovery' },
-    { id: 'dispatch', label: 'Dispatcher', desc: 'Track vehicles and dispatch plans' },
-    { id: 'buyer', label: 'Warehouse Manager', desc: 'Manage stock and replenishment' },
-    { id: 'driver', label: 'Driver', desc: 'View my delivery and report issues' },
+  const roles: { id: DemoRoleKey; label: string; desc: string }[] = [
+    { id: 'supervisor', label: 'Supervisor', desc: 'Command Center: network risk, approvals & assurance' },
+    { id: 'dispatcher', label: 'Dispatcher', desc: 'Fleet Control: map tracking, dispatches & recovery' },
+    { id: 'buyer', label: 'Warehouse Manager', desc: 'Inventory Ops: stock risk, replenishment & dock receipts' },
+    { id: 'driver', label: 'Driver', desc: 'My Delivery: interactive route map, stops & issue reports' },
   ];
 
   return (
@@ -89,9 +99,29 @@ export function LoginScreen({ onLogin, busy, error, modeLabel,demo = false }: Pr
           {/* Header */}
           <View style={{ gap: spacing.sm }}>
             <H1 style={{ fontSize: 36, letterSpacing: -1.5 }}>Control room</H1>
-            <Body style={{ color: colors.textMuted, lineHeight: 24 }}>
-              {modeLabel} · {credentials ? 'Sign in' : 'Choose a demo role'}
-            </Body>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+              <Body style={{ color: colors.textMuted, lineHeight: 24 }}>
+                {modeLabel} · {credentials ? 'Sign in' : 'One-click sandbox'}
+              </Body>
+              {onSwitchEnv && (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={onSwitchEnv}
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 6,
+                    borderRadius: 16,
+                    backgroundColor: demo ? colors.panel : colors.orange50,
+                    borderWidth: 1,
+                    borderColor: colors.orange500,
+                  }}
+                >
+                  <Small style={{ color: colors.orange600, fontWeight: '700' }}>
+                    {demo ? 'Live Operations →' : 'Try Simulation →'}
+                  </Small>
+                </Pressable>
+              )}
+            </View>
           </View>
 
           {/* Form Content */}

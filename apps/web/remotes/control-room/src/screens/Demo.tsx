@@ -133,7 +133,8 @@ export function DemoScreen({ ctx }: { ctx: ScreenContext }) {
             <Scenario icon={<FlaskConical size={18}/>} title={replace?'Confirm replacement':'Hospital disruption'} text="Replace sandbox with the compound case. Review plans in Recovery." onRun={()=>replace?run('hospital'):setReplace(true)} busy={busy} tone="brand"/>
             <Scenario icon={<TimerReset size={18}/>} title="Shipment delay" text="Push an active ETA past deadline." onRun={()=>run('delay')} busy={busy} tone="warn"/>
             <Scenario icon={<TrendingDown size={18}/>} title="Stock shortage" text="Block uncommitted stock." onRun={()=>run('shortage')} busy={busy} tone="warn"/>
-            <Scenario icon={<Truck size={18}/>} title="Fleet outage" text="Withdraw transport capacity." onRun={()=>run('failure')} busy={busy} tone="bad"/>
+            <Scenario icon={<TrendingDown size={18}/>} title="Demand surge" text="Raise critical regional hospital demand across Kerala." onRun={()=>run('surge')} busy={busy} tone="warn"/>
+            <Scenario icon={<Truck size={18}/>} title="Vehicle breakdown" text="Withdraw transport fleet capacity." onRun={()=>run('failure')} busy={busy} tone="bad"/>
             <Scenario
               icon={<Snowflake size={18} />}
               title="Temperature rise"

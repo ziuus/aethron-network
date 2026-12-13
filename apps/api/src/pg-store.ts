@@ -22,6 +22,7 @@ import type {
 } from '@sc/contracts';
 import type { CycleResult } from '@sc/domain';
 import {
+  applyService,
   keralaSimulationSnapshot,
   authorizePlan,
   buildDispatchSequence,
@@ -142,7 +143,7 @@ export class PgStore implements ApiStore {
     };
   }
 
-  async sandbox(action:'reset'|'advance'|'shortage'|'failure'|'delay',baseline?:NetworkSnapshot,advanceMinutes=15){
+  async sandbox(action:'reset'|'advance'|'shortage'|'failure'|'delay'|'surge',baseline?:NetworkSnapshot,advanceMinutes=15){
     if(this.mode!=='simulation')throw new Error('Sandbox only');
     const client=await this.pool.connect();
     try{
@@ -161,8 +162,116 @@ export class PgStore implements ApiStore {
       if(action==='shortage')await client.query('UPDATE holdings SET unavailable=on_hand-encumbered-reserved');
       if(action==='failure')await client.query("UPDATE resources SET available_from=available_to WHERE kind='vehicle'");
       if(action==='delay')await client.query("UPDATE shipments SET status='delayed', eta_at=eta_at+interval '90 minutes' WHERE id=(SELECT id FROM shipments WHERE status='in_transit' ORDER BY id LIMIT 1)");
+      if(action==='surge')await client.query("UPDATE requirements SET qty_requested=qty_requested+40, backlog_qty=backlog_qty+40, status=CASE WHEN status='fulfilled' THEN 'partially_served' ELSE status END WHERE id IN ('R-VAX','R-INS-K','R-MILK-K')");
       await client.query('COMMIT');
     }catch(e){await client.query('ROLLBACK');throw e}finally{client.release()}
+  }
+
+  async receiveShipment(
+    shipmentId: string,
+    actor: Actor,
+    note?: string,
+  ): Promise<{ ok: true; verifiedQty: number; requirementUpdates: number } | { ok: false; status: number; error: string }> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT version FROM network_revision FOR UPDATE');
+      const rows = await this.q(
+        client,
+        'SELECT id, status, quality_hold, destination_location_id, arrived_at FROM shipments WHERE id=$1 FOR UPDATE',
+        [shipmentId],
+      );
+      const row = rows[0];
+      if (!row) {
+        await client.query('ROLLBACK');
+        return { ok: false, status: 404, error: 'Shipment not found' };
+      }
+      if (row.quality_hold) {
+        await client.query('ROLLBACK');
+        return { ok: false, status: 409, error: 'Cargo is on quality hold — supervisor clearance required' };
+      }
+      if (row.status !== 'arrived') {
+        await client.query('ROLLBACK');
+        return { ok: false, status: 409, error: 'Shipment must arrive at dock before receipt verification' };
+      }
+      const cargo = await this.q(
+        client,
+        'SELECT batch_id, product_id, qty, verified_qty FROM shipment_cargo WHERE shipment_id=$1 ORDER BY batch_id FOR UPDATE',
+        [shipmentId],
+      );
+      const now =
+        row.arrived_at
+          ? iso(row.arrived_at)
+          : this.mode === 'live'
+            ? this.clock()
+            : iso((await this.q(client, 'SELECT simulated_at FROM operating_environment'))[0]?.simulated_at ?? keralaSimulationSnapshot().now);
+      let verifiedQty = 0;
+      let requirementUpdates = 0;
+      for (const line of cargo) {
+        const qty = num(line.qty);
+        const already = num(line.verified_qty);
+        let left = Math.max(0, qty - already);
+        if (left <= 0) continue;
+        await client.query('UPDATE shipment_cargo SET verified_qty=$3 WHERE shipment_id=$1 AND batch_id=$2', [
+          shipmentId,
+          line.batch_id,
+          qty,
+        ]);
+        verifiedQty += left;
+        const reqRows = await this.q(
+          client,
+          "SELECT * FROM requirements WHERE location_id=$1 AND product_id=$2 AND status NOT IN ('fulfilled','cancelled') ORDER BY latest_at FOR UPDATE",
+          [row.destination_location_id, line.product_id],
+        );
+        for (const rr of reqRows) {
+          if (left <= 0) break;
+          const req = mapRequirement(rr);
+          const needed = Math.max(0, req.qtyRequested - req.servedQty - req.lateServedQty);
+          const take = Math.min(left, needed);
+          if (take > 0) {
+            applyService(req, take, now);
+            left -= take;
+            requirementUpdates += 1;
+            await client.query(
+              'UPDATE requirements SET served_qty=$2, late_served_qty=$3, historical_miss_qty=$4, backlog_qty=$5, status=$6 WHERE id=$1',
+              [req.id, req.servedQty, req.lateServedQty, req.historicalMissQty, req.backlogQty, req.status],
+            );
+            await this.appendEvent(client, {
+              id: `evt:receipt:${shipmentId}:${req.id}:${Date.now()}`,
+              type: 'requirement.updated',
+              aggregate: { type: 'requirement', id: req.id },
+              version: 1,
+              occurredAt: now,
+              payload: { requirementId: req.id, servedQty: req.servedQty, status: req.status },
+            } as unknown as DomainEvent);
+          }
+        }
+        if (left > 0) {
+          await client.query(
+            `INSERT INTO holdings (batch_id, location_id, on_hand, encumbered, reserved, unavailable)
+             VALUES ($1,$2,$3,0,0,0) ON CONFLICT (batch_id, location_id) DO UPDATE SET on_hand=holdings.on_hand+$3`,
+            [line.batch_id, row.destination_location_id, left],
+          );
+        }
+      }
+      if (verifiedQty === 0) {
+        await client.query('ROLLBACK');
+        return { ok: false, status: 409, error: 'Shipment cargo already verified' };
+      }
+      await this.advanceRevision(client);
+      await this.auditWith(client, actor, 'warehouse.receipt_verified', shipmentId, {
+        verifiedQty,
+        requirementUpdates,
+        ...(note ? { note } : {}),
+      });
+      await client.query('COMMIT');
+      return { ok: true, verifiedQty, requirementUpdates };
+    } catch (e) {
+      await client.query('ROLLBACK');
+      throw e;
+    } finally {
+      client.release();
+    }
   }
 
   async updateShipmentStatus(

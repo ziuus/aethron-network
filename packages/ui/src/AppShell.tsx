@@ -45,6 +45,8 @@ export interface ScreenContext {
 
 export type ScreenSlots = Partial<Record<Tab, (ctx: ScreenContext) => React.ReactNode>>;
 
+export type DemoRoleKey = 'supervisor' | 'dispatcher' | 'buyer' | 'driver';
+
 export interface Workspace {
   tabs: { key: Tab; label: string; open: () => void }[];
   tab: Tab;
@@ -52,6 +54,7 @@ export interface Workspace {
   role: LoginResponse['user']['role'];
   modeLabel:string;
   switchMode? :()=>Promise<void>;
+  switchDemoRole?: (role: DemoRoleKey) => Promise<void>;
   importManifest?: (input: unknown) => Promise<{ locations: number; shipments: number; requirements: number }>;
   client: UiClient;
   notify: (message: string) => void;
@@ -105,6 +108,7 @@ export function AppShell({
     logout: () => void;
     notify: (message: string) => void;
     switchMode?: () => Promise<void>;
+    switchDemoRole?: (role: DemoRoleKey) => Promise<void>;
   }) => React.ReactNode;
 }) {
   const [apiBase,setBase]=useState(initialBase);
@@ -219,6 +223,24 @@ export function AppShell({
     return () => socket?.close();
   }, [apiBase, session, refresh]);
 
+  const demoLogin = async (nextRole: DemoRoleKey) => {
+    setLoginBusy(true);
+    setLoginError(undefined);
+    try {
+      const response = await client.demoLogin(nextRole);
+      storage()?.setItem(STORAGE_KEY, JSON.stringify(response));
+      epoch.current++;
+      setReports([]);
+      setSnapshot(undefined);
+      setTab(landing(response.user.role));
+      setSession({ token: response.token, user: response.user });
+    } catch (error) {
+      setLoginError(error instanceof Error ? error.message : 'Demo sign-in failed');
+    } finally {
+      setLoginBusy(false);
+    }
+  };
+
   const login = async (email: string, password: string) => {
     setLoginBusy(true);
     setLoginError(undefined);
@@ -328,15 +350,38 @@ export function AppShell({
           return result;
         }
       : undefined;
+  const switchDemoRole = demo ? demoLogin : undefined;
+  const switchEnvFromLogin =
+    environment?.otherOrigin
+      ? () => {
+          if (Platform.OS === 'web') window.location.assign(environment.otherOrigin!);
+          else {
+            setEnvironment(undefined);
+            setDemo(false);
+            setBase(environment.otherOrigin!);
+          }
+        }
+      : undefined;
   if (driver && session) {
     return driverScreen ? (
-      driverScreen({ modeLabel, client, name: session.user.name, logout, notify, switchMode })
+      driverScreen({ modeLabel, client, name: session.user.name, logout, notify, switchMode, switchDemoRole })
     ) : (
       <DeliveryScreen modeLabel={modeLabel} client={client} name={session.user.name} logout={logout} />
     );
   }
   if (!session)
-    return <LoginScreen modeLabel={modeLabel} key={String(demo)} demo={demo} onLogin={login} busy={loginBusy} error={loginError} />;
+    return (
+      <LoginScreen
+        modeLabel={modeLabel}
+        key={String(demo)}
+        demo={demo}
+        onLogin={login}
+        onDemoLogin={demo ? demoLogin : undefined}
+        onSwitchEnv={switchEnvFromLogin}
+        busy={loginBusy}
+        error={loginError}
+      />
+    );
 
   let tabs: { key: Tab; label: string }[] = [
     { key: 'overview', label: 'Overview' },
@@ -487,7 +532,7 @@ export function AppShell({
           tab,
           connected,
           role: session.user.role,
-          reports,modeLabel,switchMode,importManifest,
+          reports,modeLabel,switchMode,switchDemoRole,importManifest,
           client,
           notify,
           refresh,

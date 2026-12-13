@@ -29,9 +29,11 @@ export interface UiClient {
   record(kind: 'location' | 'batch' | 'requirement' | 'shipment', record: Record<string, unknown>): Promise<{ recorded: true; kind: string }>;
   ingestTelemetry(events: Record<string, unknown>[]): Promise<{ accepted: number; duplicates: number; incidentIds: string[] }>;
   switchEnvironment():Promise<{mode:'live'|'simulation';origin:string}>;
-  authOptions(): Promise<{ demo: boolean;mode:'live'|'simulation';paired:boolean }>;
+  authOptions(): Promise<{ demo: boolean; mode: 'live' | 'simulation'; paired: boolean; otherOrigin?: string }>;
+  demoLogin(role: 'supervisor' | 'dispatcher' | 'buyer' | 'driver'): Promise<LoginResponse>;
   delivery(): Promise<{ deliveries: Delivery[]; now: string }>;
   deliveryStatus(shipmentId: string, action: DeliveryStatusAction, note?: string): Promise<{ ok: true; status: ShipmentStatus; held: boolean; arrivedAt?: string }>;
+  receiveShipment(shipmentId: string, note?: string): Promise<{ ok: true; verifiedQty: number; requirementUpdates: number }>;
   report(shipmentId: string, issue: DeliveryIssue): Promise<{ recorded: true }>;
   scenario(name: string): Promise<DemoResult>;
   audit(): Promise<{
@@ -74,8 +76,10 @@ export function createHttpClient(baseUrl: string, getToken: () => string | undef
     ingestTelemetry: (events) => post('/api/telemetry', { events }),
     switchEnvironment:()=>post('/api/environment/switch'),
     authOptions: () => call('/api/auth/options'),
+    demoLogin: (role) => post<LoginResponse>('/api/auth/demo', { role }),
     delivery: () => call('/api/delivery'),
     deliveryStatus: (shipmentId, action, note) => post('/api/delivery/status', { shipmentId, action, note }),
+    receiveShipment: (shipmentId, note) => post(`/api/shipments/${shipmentId}/receive`, note ? { note } : {}),
     report: (shipmentId, issue) => post('/api/delivery/issues', { shipmentId, issue }),
     scenario: (name) => post<DemoResult>('/api/simulator/' + name),
     audit: () => call('/api/audit'),

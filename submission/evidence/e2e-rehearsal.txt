@@ -13,6 +13,6 @@ Restock drafts: [{"requirementId":"R-INS","source":"","km":0,"qty":0,"skipped":[
 R-VAX verified: 48/120 (gap 72)
 Compound scenario: [{"stage":"initial","verified":100,"outstanding":400},{"stage":"backup","verified":500,"outstanding":0},{"stage":"short","verified":400,"outstanding":100}]
 === 22-25. CDC, MongoDB Archive, Metrics, Reset & Live Isolation ===
-WebSocket CDC events received: hello@v250, simulation.changed@v211, command.completed@v252, command.completed@v253, command.completed@v254, simulation.changed@v212, plan.proposed@v213, telemetry.ingested@v214, plan.proposed@v215, command.completed@v259, command.completed@v260, command.completed@v261, command.completed@v262, command.completed@v263, plan.dispatched@v216, requirement.updated@v217, plan.verified@v218, command.completed@v267, command.completed@v268, command.completed@v269, simulation.changed@v219, plan.proposed@v220, plan.proposed@v221
-MongoDB archive -> history_simulation: 221, history_live: 0
+WebSocket CDC events received: hello@v312, command.completed@v313, command.completed@v314, command.completed@v315, simulation.changed@v278, simulation.changed@v279, plan.proposed@v280, telemetry.ingested@v281, plan.proposed@v282, plan.proposed@v283, command.completed@v322, command.completed@v323, command.completed@v324, command.completed@v325, command.completed@v326, command.completed@v327, command.completed@v328, command.completed@v329, plan.dispatched@v284, requirement.updated@v285, plan.verified@v286, simulation.changed@v287, plan.proposed@v288, plan.proposed@v289
+MongoDB archive -> history_simulation: 289, history_live: 0
 REHEARSAL PASSED (25/25 steps verified)

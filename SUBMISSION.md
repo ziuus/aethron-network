@@ -203,6 +203,7 @@ All in `submission/evidence/`:
 | `monitor.jsonl` | API metrics sample |
 
 PowerPoint deck: `submission/Sentinel.pptx` (17 slides)  
+Complete guide & narration: `submission/DEMONSTRATION-GUIDE.md`  
 Final Acceptance Report: `submission/FINAL-ACCEPTANCE-REPORT.md`
 
 ---

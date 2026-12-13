@@ -1,4 +1,4 @@
-export type { Workspace, ScreenContext, ScreenSlots, Tab } from './AppShell';
+export type { DemoRoleKey, Workspace, ScreenContext, ScreenSlots, Tab } from './AppShell';
 export { AppShell } from './AppShell';
 export { LoginScreen } from './screens/LoginScreen';
 export { OverviewScreen } from './screens/OverviewScreen';

@@ -354,7 +354,7 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     }
     if(live&&events.some(e=>e.apiKeyId==='scenario-driver'||e.eventId.startsWith('sim-')||Date.parse(e.recordedAt)>Date.now()+30000))return reply.code(400).send({error:'Invalid live telemetry provenance or time'});
     const result = await store.ingestTelemetry(events);
-    if(live&&result.accepted)await planCycle({id:'telemetry-cycle',role:'operator',permissions:['plan:replan']});
+    if (result.accepted) await planCycle({ id: 'telemetry-cycle', role: 'operator', permissions: ['plan:replan'] });
     if (result.accepted && result.incidentIds.length)
       app.log.warn({ incidentIds: result.incidentIds }, 'Telemetry requires review');
     metrics.telemetry += result.accepted;
@@ -498,6 +498,22 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     if (!result.ok) return reply.code(result.status).send({ error: result.error });
     return result;
   });
+
+  app.post('/api/v1/shipments/:id/receive', { preHandler: requirePermission('draft:commit') }, async (request, reply) => {
+    if (!store.receiveShipment) return reply.code(503).send({ error: 'Receiving unavailable' });
+    const { id } = request.params as { id: string };
+    const parsed = z
+      .object({ note: z.string().max(240).optional() })
+      .strict()
+      .default({})
+      .safeParse(request.body ?? {});
+    if (!parsed.success) return reply.code(400).send({ error: 'Invalid receipt payload' });
+    const actor = actorFrom(request);
+    const result = await store.receiveShipment(id, actor, parsed.data.note);
+    if (!result.ok) return reply.code(result.status).send({ error: result.error });
+    await planCycle(actor);
+    return result;
+  });
   app.post('/api/v1/delivery/issues', { preHandler: requirePermission('delivery:own') }, async (request, reply) => {
     const actor = actorFrom(request);
     if (actor.role !== 'driver') return reply.code(403).send({ error: 'driver only' });
@@ -556,7 +572,7 @@ export function buildServer(options: ServerOptions): FastifyInstance {
       async (request, reply) => {
         const { scenario } = request.params as { scenario: string };
         const actor = actorFrom(request);
-        const step = async (action: 'advance' | 'failure' | 'shortage' | 'delay' | 'reset') => {
+        const step = async (action: 'advance' | 'failure' | 'shortage' | 'delay' | 'surge' | 'reset') => {
           if (ticking) return;
           ticking = true;
           try {
@@ -626,7 +642,7 @@ export function buildServer(options: ServerOptions): FastifyInstance {
             ticking = false;
           }
         }
-        if (['start', 'resume', 'pause', 'advance', 'reset', 'shortage', 'failure', 'delay'].includes(scenario)) {
+        if (['start', 'resume', 'pause', 'advance', 'reset', 'shortage', 'failure', 'delay', 'surge'].includes(scenario)) {
           if (!store.sandbox || ticking) return reply.code(409).send({ error: 'Sandbox busy or unavailable' });
           if (scenario === 'delay' && !(await store.loadSnapshot()).shipments.some((x) => x.status === 'in_transit'))
             return reply.code(409).send({ error: 'No active in-transit shipment to delay' });
@@ -635,8 +651,8 @@ export function buildServer(options: ServerOptions): FastifyInstance {
             if (!(await store.loadSnapshot()).locations.length) await step('reset');
             timer ??= setInterval(() => void step('advance').catch((e) => { pause(); app.log.error(e); }), Math.round(24000 / speed));
             timer.unref();
-          } else if (scenario === 'advance' || scenario === 'reset' || scenario === 'shortage' || scenario === 'failure' || scenario === 'delay') {
-            await step(scenario as 'advance' | 'reset' | 'shortage' | 'failure' | 'delay');
+          } else if (scenario === 'advance' || scenario === 'reset' || scenario === 'shortage' || scenario === 'failure' || scenario === 'delay' || scenario === 'surge') {
+            await step(scenario as 'advance' | 'reset' | 'shortage' | 'failure' | 'delay' | 'surge');
           }
           await store.audit(actor, 'simulation.' + scenario, 'sandbox', {});
           return { reset: scenario === 'reset', running: !!timer, speed, now: (await store.loadSnapshot()).now };

@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DELIVERY_ISSUES, type Delivery, type DeliveryIssue, type DeliveryStatusAction } from '@sc/contracts';
-import type { UiClient } from '@sc/ui';
+import type { DemoRoleKey, UiClient } from '@sc/ui';
 import type { Map as GLMap } from 'maplibre-gl';
 
 function formatClock(iso?: string): string {
@@ -439,12 +439,14 @@ export function DriverView({
   name,
   logout,
   notify,
+  switchDemoRole,
 }: {
   modeLabel: string;
   client: UiClient;
   name: string;
   logout: () => void;
   notify: (message: string) => void;
+  switchDemoRole?: (role: DemoRoleKey) => Promise<void>;
 }) {
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark');
   const [state, setState] = useState<{ deliveries: Delivery[]; now: string }>();
@@ -539,6 +541,19 @@ export function DriverView({
           </div>
         </div>
         <div className="drv-header-actions">
+          {switchDemoRole && (
+            <select
+              aria-label="Switch simulation role"
+              className="drv-role-select"
+              value="driver"
+              onChange={(e) => void switchDemoRole(e.target.value as DemoRoleKey)}
+            >
+              <option value="driver">Driver</option>
+              <option value="supervisor">Supervisor</option>
+              <option value="dispatcher">Dispatcher</option>
+              <option value="buyer">Warehouse</option>
+            </select>
+          )}
           <button
             type="button"
             className="drv-icon-btn"

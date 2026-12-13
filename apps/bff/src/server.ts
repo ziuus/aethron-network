@@ -3,7 +3,7 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import cors from '@fastify/cors';
 import websocket from '@fastify/websocket';
 import type { LoginRequest, NetworkSnapshot, Permission, Role, TokenPayload } from '@sc/contracts';
-import { login, userStore, verifyToken, type UserRecord } from './auth.js';
+import { demoAccountForRole, login, signToken, userStore, verifyToken, type UserRecord } from './auth.js';
 import { MemoryCache, type Cache } from './cache.js';
 import { NoopPublisher, type EventPublisher, type PushedEvent } from './events.js';
 import type { ApiClient } from './upstream.js';
@@ -138,9 +138,24 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
   }));
 
   const attempts = new Map<string, { until: number; count: number }>();
+  const demoEnabled = !live && process.env.NODE_ENV !== 'production' && !options.users && !process.env.BFF_USERS;
   app.get('/api/auth/options', async () => ({
-    mode,paired:!!process.env.OTHER_BFF_ORIGIN,demo: !live&&process.env.NODE_ENV !== 'production' && !options.users && !process.env.BFF_USERS,
+    mode,
+    paired: !!process.env.OTHER_BFF_ORIGIN,
+    otherOrigin: process.env.OTHER_BFF_ORIGIN,
+    demo: demoEnabled,
   }));
+  if (demoEnabled) {
+    app.post('/api/auth/demo', async (request, reply) => {
+      const reqRole = String((request.body as { role?: string } | undefined)?.role ?? '');
+      const user = demoAccountForRole(reqRole);
+      if (!user || !['supervisor', 'dispatcher', 'buyer', 'driver'].includes(user.role)) {
+        return reply.code(400).send({ error: 'Unknown demo role' });
+      }
+      const { password: _password, ...publicUser } = user;
+      return { token: signToken(publicUser, secret), user: publicUser };
+    });
+  }
   for (const method of ['GET', 'POST'] as const) {
     app.route({
       method,
@@ -170,6 +185,13 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
     if(!user)return;
     if(!options.api.manifest)return reply.code(503).send({error:'Intake unavailable'});
     return command(reply,()=>options.api.manifest!(actorOf(user),request.body));
+  });
+  app.post('/api/shipments/:id/receive', async (request, reply) => {
+    const user = requirePermission(request, reply, 'draft:commit');
+    if (!user) return;
+    if (!options.api.receiveShipment) return reply.code(503).send({ error: 'Receiving unavailable' });
+    const { id } = request.params as { id: string };
+    return command(reply, () => options.api.receiveShipment!(id, actorOf(user), request.body ?? {}));
   });
   app.post('/api/records', async (request, reply) => {
     const user = requirePermission(request, reply, 'audit:read');
@@ -250,7 +272,7 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
       const user = requirePermission(request, reply, 'simulator:run');
       if (!user) return;
       const { name } = request.params as { name: string };
-      if (!['normal','cold','stall','delay','shortage','failure','hospital','compound','infeasible','reset','start','pause','resume','advance','speed-1','speed-2','speed-5'].includes(name))
+      if (!['normal','cold','stall','delay','shortage','failure','surge','hospital','compound','infeasible','reset','start','pause','resume','advance','speed-1','speed-2','speed-5'].includes(name))
         return reply.code(400).send({ error: 'Unknown scenario' });
       const actor = actorOf(user);
       return command(reply, async () => {

@@ -218,6 +218,9 @@ describe('operating mode isolation and production hardening', () => {
       const opts = (await liveBff.app.inject({ url: '/api/auth/options' })).json();
       expect(opts).toMatchObject({ mode: 'live', demo: false, paired: true });
 
+      // One-click demo endpoint is completely unavailable in live mode
+      expect((await liveBff.app.inject({ method: 'POST', url: '/api/auth/demo', payload: { role: 'supervisor' } })).statusCode).toBe(404);
+
       // Demo login rejected on live BFF
       expect(
         (await liveBff.app.inject({ method: 'POST', url: '/api/auth/login', payload: { email: 'super@sc.local', password: 'super' } }))
@@ -400,6 +403,38 @@ describe('operating mode isolation and production hardening', () => {
       const normDash = (await bff.app.inject({ url: '/api/dashboard', headers })).json();
       expect(normDash.shipments.length).toBe(kerala.shipments.length);
       expect(normDash.shipments.find((s: { id: string }) => s.id === 'SH-1')?.qualityHold).toBeFalsy();
+
+      // Demand surge scenario injects regional load and triggers recovery cycle
+      const surge = await bff.app.inject({ method: 'POST', url: '/api/simulator/surge', headers });
+      expect(surge.statusCode).toBe(200);
+      const surgeDash = (await bff.app.inject({ url: '/api/dashboard', headers })).json();
+      expect(surgeDash.requirements.find((r: { id: string }) => r.id === 'R-VAX')?.qtyRequested).toBe(160);
+
+      // Continuous intelligence: direct telemetry ingestion via BFF in simulation auto-runs anomaly detection & planning
+      const tel = await bff.app.inject({
+        method: 'POST',
+        url: '/api/telemetry',
+        headers,
+        payload: {
+          events: [
+            {
+              eventId: 'auto-cont-1',
+              shipmentId: 'SH-1',
+              observedAt: normDash.now,
+              recordedAt: normDash.now,
+              tempC: 11.2,
+              lat: 10.5,
+              lon: 76.2,
+              seq: 99,
+              source: 'device',
+            },
+          ],
+        },
+      });
+      expect(tel.statusCode).toBe(200);
+      const afterTel = (await bff.app.inject({ url: '/api/dashboard', headers })).json();
+      expect(afterTel.shipments.find((s: { id: string }) => s.id === 'SH-1')?.qualityHold).toBe(true);
+      expect(afterTel.plans.some((p: { snapshotVersion: number }) => p.snapshotVersion === afterTel.version)).toBe(true);
     } finally {
       await bff.close();
       await api.close();

@@ -11,6 +11,7 @@ import type {
 } from '@sc/contracts';
 import type { CycleResult } from '@sc/domain';
 import {
+  applyService,
   authorizePlan,
   buildDispatchSequence,
   detectAll,
@@ -74,7 +75,7 @@ export class MemoryStore implements ApiStore {
     }
   }
 
-  async sandbox(action:'reset'|'advance'|'shortage'|'failure'|'delay',baseline?:NetworkSnapshot,advanceMinutes=15){
+  async sandbox(action:'reset'|'advance'|'shortage'|'failure'|'delay'|'surge',baseline?:NetworkSnapshot,advanceMinutes=15){
     if(action==='reset'){this.resetDemo();if(baseline)this.snapshot=clone({...baseline,version:this.snapshot.version});return}
     this.releaseUnsent();
     const s=this.snapshot;
@@ -84,6 +85,12 @@ export class MemoryStore implements ApiStore {
     if(action==='delay'){
       const sh=s.shipments.find((x)=>x.status==='in_transit');
       if(sh){sh.status='delayed';sh.etaAt=new Date(Date.parse(sh.etaAt)+5_400_000).toISOString();}
+    }
+    if(action==='surge'){
+      for(const r of s.requirements)if(['R-VAX','R-INS-K','R-MILK-K'].includes(r.id)){
+        r.qtyRequested+=40;r.backlogQty=Math.max(0,r.qtyRequested-r.servedQty-r.lateServedQty);
+        if(r.status==='fulfilled')r.status='partially_served';
+      }
     }
     s.version++;
   }
@@ -130,6 +137,48 @@ export class MemoryStore implements ApiStore {
     this.snapshot.version++;
     await this.audit({ id: driverId, role: 'driver', permissions: ['delivery:own'] }, 'driver.arrived', shipmentId, note ? { note } : {});
     return { ok: true, status: sh.status, held: false, arrivedAt: sh.arrivedAt };
+  }
+
+  async receiveShipment(
+    shipmentId: string,
+    actor: Actor,
+    note?: string,
+  ): Promise<{ ok: true; verifiedQty: number; requirementUpdates: number } | { ok: false; status: number; error: string }> {
+    const sh = this.snapshot.shipments.find((x) => x.id === shipmentId);
+    if (!sh) return { ok: false, status: 404, error: 'Shipment not found' };
+    if (sh.qualityHold) return { ok: false, status: 409, error: 'Cargo is on quality hold — supervisor clearance required' };
+    if (sh.status !== 'arrived') return { ok: false, status: 409, error: 'Shipment must arrive at dock before receipt verification' };
+    let verifiedQty = 0;
+    let requirementUpdates = 0;
+    const at = sh.arrivedAt ?? this.snapshot.now;
+    for (const line of sh.cargo) {
+      let left = Math.max(0, line.qty - line.verifiedQty);
+      if (left <= 0) continue;
+      line.verifiedQty = line.qty;
+      verifiedQty += left;
+      const targets = this.snapshot.requirements
+        .filter((r) => r.locationId === sh.destinationLocationId && r.productId === line.productId && !['fulfilled', 'cancelled'].includes(r.status))
+        .sort((a, b) => a.latestAt.localeCompare(b.latestAt));
+      for (const req of targets) {
+        if (left <= 0) break;
+        const needed = Math.max(0, req.qtyRequested - req.servedQty - req.lateServedQty);
+        const take = Math.min(left, needed);
+        if (take > 0) {
+          applyService(req, take, at);
+          left -= take;
+          requirementUpdates += 1;
+        }
+      }
+      if (left > 0) {
+        const existing = this.snapshot.holdings.find((h) => h.batchId === line.batchId && h.locationId === sh.destinationLocationId);
+        if (existing) existing.onHand += left;
+        else this.snapshot.holdings.push({ batchId: line.batchId, locationId: sh.destinationLocationId, onHand: left, encumbered: 0, reserved: 0, unavailable: 0 });
+      }
+    }
+    if (verifiedQty === 0) return { ok: false, status: 409, error: 'Shipment cargo already verified' };
+    this.snapshot.version++;
+    await this.audit(actor, 'warehouse.receipt_verified', shipmentId, { verifiedQty, requirementUpdates, ...(note ? { note } : {}) });
+    return { ok: true, verifiedQty, requirementUpdates };
   }
 
   async addLiveRecord(kind: 'location' | 'batch' | 'requirement' | 'shipment', data: Record<string, unknown>, actor: Actor) {

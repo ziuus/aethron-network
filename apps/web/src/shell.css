@@ -2596,3 +2596,7 @@ body:has(.assurance-shell),
 .drv-header{padding:10px 14px}
 .drv-switcher{padding:8px 12px}
 }
+.role-switch-list{display:flex;flex-direction:column;gap:6px;padding:10px 0;margin:8px 0;border-top:1px solid var(--borderSoft);border-bottom:1px solid var(--borderSoft)}
+.role-switch-list small{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.role-switch-list .mini-button.on{background:var(--orange50);color:var(--orange);border-color:var(--orange)}
+.drv-role-select{min-height:40px;padding:0 10px;border-radius:12px;border:1px solid var(--borderSoft);background:var(--panelAlt);color:var(--text);font:inherit;font-size:13px;font-weight:600;cursor:pointer}

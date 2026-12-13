@@ -194,6 +194,25 @@ it('supports driver map coordinates and status transitions without bypassing qua
       payload: { shipmentId: 'SH-1', action: 'mark_arrived' },
     });
     expect(blocked.statusCode).toBe(409);
+
+    // One-click demo role auth works in simulation BFF and preserves server role boundaries
+    const buyerDemo = await app.inject({ method: 'POST', url: '/api/auth/demo', payload: { role: 'buyer' } });
+    expect(buyerDemo.statusCode).toBe(200);
+    const buyerHeaders = { authorization: 'Bearer ' + buyerDemo.json().token };
+    const dispHeaders = await as('dispatch');
+
+    // Driver & Dispatcher cannot verify warehouse dock receipts; Warehouse Manager (buyer) can
+    expect((await app.inject({ method: 'POST', url: '/api/shipments/SH-2/receive', headers: driver })).statusCode).toBe(403);
+    expect((await app.inject({ method: 'POST', url: '/api/shipments/SH-2/receive', headers: dispHeaders })).statusCode).toBe(403);
+
+    const receiveOk = await app.inject({ method: 'POST', url: '/api/shipments/SH-2/receive', headers: buyerHeaders });
+    expect(receiveOk.statusCode).toBe(200);
+    expect(receiveOk.json()).toMatchObject({ ok: true, verifiedQty: 80, requirementUpdates: 1 });
+
+    // Replaying receipt is rejected (409) and R-ORS-K now reflects verified servedQty = 80
+    expect((await app.inject({ method: 'POST', url: '/api/shipments/SH-2/receive', headers: buyerHeaders })).statusCode).toBe(409);
+    const dashAfterReceive = (await app.inject({ url: '/api/dashboard', headers: buyerHeaders })).json<ReturnType<typeof keralaSimulationSnapshot>>();
+    expect(dashAfterReceive.requirements.find((r) => r.id === 'R-ORS-K')?.servedQty).toBe(80);
   } finally {
     await bff.close();
     await api.close();

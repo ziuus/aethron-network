@@ -16,6 +16,7 @@ export interface ApiClient {
   record?(actor: Actor, input: unknown): Promise<unknown>;
   delivery?(actor: Actor, report?: unknown): Promise<unknown>;
   deliveryStatus?(actor: Actor, body: unknown): Promise<unknown>;
+  receiveShipment?(shipmentId: string, actor: Actor, body?: unknown): Promise<unknown>;
   observations?(): Promise<{ store: string; metrics: Record<string, number> }>;
   snapshot(): Promise<NetworkSnapshot>;
   scenario(name: string, actor: Actor): Promise<unknown>;
@@ -91,6 +92,9 @@ export class HttpApiClient implements ApiClient {
   }
   deliveryStatus(actor: Actor, body: unknown) {
     return this.call('/api/v1/delivery/status', { method: 'POST', body: JSON.stringify(body) }, actor);
+  }
+  receiveShipment(shipmentId: string, actor: Actor, body?: unknown) {
+    return this.call(`/api/v1/shipments/${shipmentId}/receive`, { method: 'POST', body: JSON.stringify(body ?? {}) }, actor);
   }
   snapshot(): Promise<NetworkSnapshot> {
     return this.call<NetworkSnapshot>('/api/v1/network', { method: 'GET' });

@@ -67,7 +67,7 @@ SupplyChain Sentinel is a requirement-centric, closed-loop cold-chain and supply
 ## 6. Submission Deliverables & Participant Actions
 
 - **Presentation**: [submission/Sentinel.pptx](file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/submission/Sentinel.pptx) (17 slides with real role, UI, and Assurance screenshots + theoretical architecture slides).
-- **Scripts**: [submission/demo.md](file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/submission/demo.md) (PPT narration + 25-step live walkthrough + troubleshooting).
+- **Scripts & Guides**: [submission/DEMONSTRATION-GUIDE.md](file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/submission/DEMONSTRATION-GUIDE.md) (complete participant & presenter guide), [submission/demo.md](file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/submission/demo.md) (compact recording checklist).
 - **Evidence**: [submission/evidence/e2e-rehearsal.txt](file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/submission/evidence/e2e-rehearsal.txt), [submission/evidence/benchmark.json](file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/submission/evidence/benchmark.json), [submission/evidence/environments/](file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/submission/evidence/environments/), [submission/evidence/roles/](file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/submission/evidence/roles/), [submission/evidence/pass2/](file:///home/zius/Projects/ICTAK%20hackathon/Supplychain/submission/evidence/pass2/).
 - **Participant-Only Actions Remaining**:
   1. Record the continuous voice-narrated screen capture (PPT walkthrough → live app demo) following `submission/demo.md`.
