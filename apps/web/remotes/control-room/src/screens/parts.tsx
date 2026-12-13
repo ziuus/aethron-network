@@ -2,16 +2,16 @@ import type { ReactNode } from 'react';
 import { ArrowUpRight, Search } from 'lucide-react';
 
 export function PageHead({
-  lede,
+  title,
   aside,
 }: {
   title: string;
-  lede?: string;
+
   aside?: ReactNode;
 }) {
   return (
     <div className="screen-head">
-      <div>{lede ? <p className="lede">{lede}</p> : null}</div>
+      <h2>{title}</h2>
       {aside ? <div className="screen-tools">{aside}</div> : null}
     </div>
   );
@@ -141,18 +141,20 @@ export function Meter({
       role="img"
       aria-label={label ?? `${Math.round((value ?? 0) * 100)} percent`}
     >
-      {segments
-        ? segments
-            .filter((segment) => segment.value > 0)
-            .map((segment, index) => (
-              <span
-                key={index}
-                className={`meter-seg ${segment.tone}`}
-                style={{ width: `${Math.max(0, Math.min(100, segment.value * 100))}%` }}
-                title={segment.label}
-              />
-            ))
-        : <span className="meter-seg brand" style={{ width: `${Math.max(0, Math.min(1, value ?? 0)) * 100}%` }} />}
+      {segments ? (
+        segments
+          .filter((segment) => segment.value > 0)
+          .map((segment, index) => (
+            <span
+              key={index}
+              className={`meter-seg ${segment.tone}`}
+              style={{ width: `${Math.max(0, Math.min(100, segment.value * 100))}%` }}
+              title={segment.label}
+            />
+          ))
+      ) : (
+        <span className="meter-seg brand" style={{ width: `${Math.max(0, Math.min(1, value ?? 0)) * 100}%` }} />
+      )}
     </div>
   );
 }
@@ -209,13 +211,19 @@ export function Spark({
   fill?: boolean;
 }) {
   if (points.length < 2) {
-    return <div className="spark-empty" style={{ height }}>No readings</div>;
+    return (
+      <div className="spark-empty" style={{ height }}>
+        No readings
+      </div>
+    );
   }
   const min = Math.min(...points);
   const max = Math.max(...points);
   const span = max - min || 1;
   const step = width / (points.length - 1);
-  const coords = points.map((value, index) => [index * step, height - 6 - ((value - min) / span) * (height - 12)] as const);
+  const coords = points.map(
+    (value, index) => [index * step, height - 6 - ((value - min) / span) * (height - 12)] as const,
+  );
   const path = coords.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
   const area = `${path} L${width},${height} L0,${height} Z`;
   return (

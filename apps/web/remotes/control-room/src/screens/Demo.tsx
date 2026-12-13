@@ -1,14 +1,23 @@
 import { useState, type ReactNode } from 'react';
 import { clockTime, titleCase } from '@sc/ui';
-import { Activity, AlertTriangle, FlaskConical, RotateCcw, Snowflake, TimerReset, TrendingDown, Truck } from 'lucide-react';
+import {
+  Activity,
+  AlertTriangle,
+  FlaskConical,
+  RotateCcw,
+  Snowflake,
+  TimerReset,
+  TrendingDown,
+  Truck,
+} from 'lucide-react';
 import type { DemoResult } from '@sc/ui';
 import { Card, Chip, Empty, Meter, PageHead, Stat } from './parts';
 import type { ScreenContext } from '@sc/ui';
 
 const stageLabel: Record<string, string> = {
   initial: 'Original plan',
-  backup: 'Truck failure',
-  none: 'No reserve',
+  backup: 'With backup',
+  short: 'Without reserve',
 };
 
 export function DemoScreen({ ctx }: { ctx: ScreenContext }) {
@@ -56,24 +65,50 @@ export function DemoScreen({ ctx }: { ctx: ScreenContext }) {
     <div className="screen">
       <PageHead
         title="Scenario lab"
-        lede="Deterministic faults injected through the normal ingestion path. Simulation never leaves this boundary."
-        aside={<Chip tone="brand" dot>Simulation · v{s.version}</Chip>}
+        aside={
+          <Chip tone="brand" dot>
+            Simulation · v{s.version}
+          </Chip>
+        }
       />
 
       <div className="stat-row">
-        <Stat label="Snapshot version" value={`v${s.version}`} hint={clockTime(s.now)} icon={<FlaskConical size={14} />} />
-        <Stat label="Shipments" value={s.shipments.length} hint={`${s.shipments.filter((item) => item.status === 'in_transit').length} in transit`} />
-        <Stat label="Open incidents" value={s.incidents.filter((item) => item.status === 'open').length} hint="Injected faults surface here" tone="warn" />
-        <Stat label="Candidate plans" value={s.plans.filter((plan) => plan.snapshotVersion === s.version).length} hint="Current revision" tone="brand" />
+        <Stat
+          label="Snapshot version"
+          value={`v${s.version}`}
+          hint={clockTime(s.now)}
+          icon={<FlaskConical size={14} />}
+        />
+        <Stat
+          label="Shipments"
+          value={s.shipments.length}
+          hint={`${s.shipments.filter((item) => item.status === 'in_transit').length} in transit`}
+        />
+        <Stat
+          label="Open incidents"
+          value={s.incidents.filter((item) => item.status === 'open').length}
+          hint="Injected faults surface here"
+          tone="warn"
+        />
+        <Stat
+          label="Candidate plans"
+          value={s.plans.filter((plan) => plan.snapshotVersion === s.version).length}
+          hint="Current revision"
+          tone="brand"
+        />
       </div>
 
       <div className="demo-grid">
-        <Card title="Shipment faults" meta="Reefers, GPS and dispatch telemetry" action={<Chip tone="neutral">Ingest path</Chip>}>
+        <Card
+          title="Shipment faults"
+          meta="Reefers, GPS and dispatch telemetry"
+          action={<Chip tone="neutral">Ingest path</Chip>}
+        >
           <div className="scenario-grid">
             <Scenario
               icon={<Snowflake size={18} />}
               title="Temperature rise"
-              text="Pushes cargo above the cold-chain ceiling and opens a cold-excursion incident."
+              text="Simulate a cold-chain breach."
               onRun={() => run('cold')}
               busy={busy}
               tone="bad"
@@ -81,7 +116,7 @@ export function DemoScreen({ ctx }: { ctx: ScreenContext }) {
             <Scenario
               icon={<TimerReset size={18} />}
               title="Stationary GPS"
-              text="A vehicle stops moving; delay and evidence-gap detection follow."
+              text="Simulate a stopped vehicle."
               onRun={() => run('stall')}
               busy={busy}
               tone="warn"
@@ -97,7 +132,11 @@ export function DemoScreen({ ctx }: { ctx: ScreenContext }) {
             <Scenario
               icon={<RotateCcw size={18} />}
               title={confirm ? 'Confirm reset' : 'Reset demo'}
-              text={confirm ? 'Clears the shared in-memory demo. Audit history stays available.' : `Restore the baseline snapshot${s.demoReset ? '' : ' (unavailable on this dataset)'}.`}
+              text={
+                confirm
+                  ? 'Clears the shared in-memory demo. Audit history stays available.'
+                  : `Restore the baseline snapshot${s.demoReset ? '' : ' (unavailable on this dataset)'}.`
+              }
               onRun={() => (confirm ? run('reset') : setConfirm(true))}
               busy={busy}
               tone="neutral"
@@ -118,7 +157,7 @@ export function DemoScreen({ ctx }: { ctx: ScreenContext }) {
                     className={result.stage === stage ? 'on' : ''}
                     onClick={() => setStage(result.stage)}
                   >
-                    {result.stage === 'backup' ? 'With backup' : result.stage === 'none' ? 'Without reserve' : stageLabel[result.stage] ?? result.stage}
+                    {stageLabel[result.stage] ?? result.stage}
                   </button>
                 ))}
               </div>
@@ -151,8 +190,12 @@ export function DemoScreen({ ctx }: { ctx: ScreenContext }) {
                       ))}
                     </ul>
                     <div className="stage-flags">
-                      <Chip tone={result.held ? 'warn' : 'neutral'} dot>{result.held ? 'Original shipment held' : 'Cargo checked'}</Chip>
-                      <Chip tone={result.donorsProtected ? 'good' : 'bad'} dot>{result.donorsProtected ? 'Donor demand protected' : 'Donor shortage'}</Chip>
+                      <Chip tone={result.held ? 'warn' : 'neutral'} dot>
+                        {result.held ? 'Original shipment held' : 'Cargo checked'}
+                      </Chip>
+                      <Chip tone={result.donorsProtected ? 'good' : 'bad'} dot>
+                        {result.donorsProtected ? 'Donor demand protected' : 'Donor shortage'}
+                      </Chip>
                     </div>
                   </div>
                 ))}
@@ -165,7 +208,11 @@ export function DemoScreen({ ctx }: { ctx: ScreenContext }) {
         <Card
           title="Recent activity"
           meta="Audit trail of simulated commands"
-          action={<button className="mini-button" type="button" disabled={busy} onClick={() => run('audit')}><Activity size={13} /> Refresh</button>}
+          action={
+            <button className="mini-button" type="button" disabled={busy} onClick={() => run('audit')}>
+              <Activity size={13} /> Refresh
+            </button>
+          }
         >
           {audit.length ? (
             <ul className="audit-list">
@@ -174,7 +221,9 @@ export function DemoScreen({ ctx }: { ctx: ScreenContext }) {
                   <span className={`audit-dot ${index === 0 ? 'live' : ''}`} />
                   <div>
                     <strong>{titleCase(entry.action.replace(/[._]/g, ' '))}</strong>
-                    <span>{entry.actor} · {entry.subject}</span>
+                    <span>
+                      {entry.actor} · {entry.subject}
+                    </span>
                   </div>
                   <time>{clockTime(entry.at)}</time>
                 </li>
@@ -187,9 +236,27 @@ export function DemoScreen({ ctx }: { ctx: ScreenContext }) {
 
         <Card title="What the lab proves" meta="Evidence, not narrative">
           <ul className="proof-list">
-            <li><AlertTriangle size={15} /><div><strong>Faults are detected, not scripted</strong><span>Telemetry enters through the same ingestion path as production.</span></div></li>
-            <li><TrendingDown size={15} /><div><strong>Held cargo earns nothing</strong><span>Physical arrival alone never becomes verified service.</span></div></li>
-            <li><Truck size={15} /><div><strong>Donor floors stay protected</strong><span>Reallocation cannot strip a donor requirement below its floor.</span></div></li>
+            <li>
+              <AlertTriangle size={15} />
+              <div>
+                <strong>Faults are detected, not scripted</strong>
+                <span>Telemetry enters through the same ingestion path as production.</span>
+              </div>
+            </li>
+            <li>
+              <TrendingDown size={15} />
+              <div>
+                <strong>Held cargo earns nothing</strong>
+                <span>Physical arrival alone never becomes verified service.</span>
+              </div>
+            </li>
+            <li>
+              <Truck size={15} />
+              <div>
+                <strong>Donor floors stay protected</strong>
+                <span>Reallocation cannot strip a donor requirement below its floor.</span>
+              </div>
+            </li>
           </ul>
         </Card>
       </div>

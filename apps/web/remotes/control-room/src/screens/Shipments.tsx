@@ -27,7 +27,11 @@ export function ShipmentsScreen({ ctx }: { ctx: ScreenContext }) {
 
   const rows = useMemo(() => {
     const list = s.shipments.filter((shipment) =>
-      filter === 'active' ? activeStatus.has(shipment.status) : filter === 'exception' ? exception(shipment, s.products) : true,
+      filter === 'active'
+        ? activeStatus.has(shipment.status)
+        : filter === 'exception'
+          ? exception(shipment, s.products)
+          : true,
     );
     return list.sort(
       (a, b) =>
@@ -45,8 +49,7 @@ export function ShipmentsScreen({ ctx }: { ctx: ScreenContext }) {
   return (
     <div className="screen">
       <PageHead
-        title="Shipments"
-        lede="Physical custody, reefer telemetry and arrival progress across the recorded fleet."
+        title="Fleet status"
         aside={
           <Segmented
             label="Shipment filter"
@@ -62,17 +65,38 @@ export function ShipmentsScreen({ ctx }: { ctx: ScreenContext }) {
       />
 
       <div className="stat-row">
-        <Stat label="Active shipments" value={active.length} hint="Planned, loading or moving" icon={<Truck size={14} />} />
+        <Stat
+          label="Active shipments"
+          value={active.length}
+          hint="Planned, loading or moving"
+          icon={<Truck size={14} />}
+        />
         <Stat label="In transit" value={inTransit.length} hint="Live vehicle positions" tone="brand" />
-        <Stat label="Temperature breaches" value={s.shipments.filter((shipment) => breach(shipment, s.products)).length} hint={`Allowable ${s.policy.coldLowerC}–${s.policy.coldUpperC}°C`} tone={s.shipments.some((shipment) => breach(shipment, s.products)) ? 'bad' : 'good'} />
-        <Stat label="Quality holds" value={holds.length} hint="Cargo excluded from verified service" tone={holds.length ? 'warn' : 'good'} />
+        <Stat
+          label="Temperature breaches"
+          value={s.shipments.filter((shipment) => breach(shipment, s.products)).length}
+          hint="Outside product limits"
+          tone={s.shipments.some((shipment) => breach(shipment, s.products)) ? 'bad' : 'good'}
+        />
+        <Stat
+          label="Quality holds"
+          value={holds.length}
+          hint="Cargo excluded from verified service"
+          tone={holds.length ? 'warn' : 'good'}
+        />
       </div>
 
       <div className="ship-layout">
         <div className="ship-list">
           {rows.length === 0 ? <Empty>No shipment matches this view.</Empty> : null}
           {rows.map((shipment) => (
-            <ShipmentCard key={shipment.id} shipment={shipment} snapshot={s} selected={selected?.id === shipment.id} onSelect={() => setSelectedId(shipment.id)} />
+            <ShipmentCard
+              key={shipment.id}
+              shipment={shipment}
+              snapshot={s}
+              selected={selected?.id === shipment.id}
+              onSelect={() => setSelectedId(shipment.id)}
+            />
           ))}
         </div>
         {selected ? <ShipmentDetail shipment={selected} snapshot={s} ctx={ctx} /> : <div />}
@@ -98,18 +122,32 @@ function ShipmentCard({
   const total = Date.parse(shipment.etaAt) - Date.parse(shipment.departAt);
   const elapsed = Date.parse(snapshot.now) - Date.parse(shipment.departAt);
   const progress = total > 0 ? Math.max(0, Math.min(1, elapsed / total)) : 1;
-  const qty = shipment.cargo.reduce((n, line) => n + line.qty, 0);
-  const verified = shipment.cargo.reduce((n, line) => n + line.verifiedQty, 0);
+  const complete = shipment.cargo.filter((line) => line.verifiedQty >= line.qty).length;
   return (
-    <button type="button" className={`ship ${selected ? 'on' : ''} ${hot || shipment.qualityHold ? 'alert' : ''}`} onClick={onSelect}>
+    <button
+      type="button"
+      className={`ship ${selected ? 'on' : ''} ${hot || shipment.qualityHold ? 'alert' : ''}`}
+      onClick={onSelect}
+    >
       <div className="ship-head">
         <div className="ship-badges">
-          <Chip tone={shipment.status === 'delayed' ? 'warn' : shipment.status === 'in_transit' ? 'info' : 'neutral'} dot>
+          <Chip
+            tone={shipment.status === 'delayed' ? 'warn' : shipment.status === 'in_transit' ? 'info' : 'neutral'}
+            dot
+          >
             {titleCase(shipment.status)}
           </Chip>
           {shipment.qualityHold ? <Chip tone="bad">Quality hold</Chip> : null}
-          {hot ? <Chip tone="bad"><Thermometer size={11} /> Excursion</Chip> : null}
-          {shipment.reefer && !hot ? <Chip tone="good"><Snowflake size={11} /> Reefer nominal</Chip> : null}
+          {hot ? (
+            <Chip tone="bad">
+              <Thermometer size={11} /> Excursion
+            </Chip>
+          ) : null}
+          {shipment.reefer && !hot ? (
+            <Chip tone="good">
+              <Snowflake size={11} /> Reefer nominal
+            </Chip>
+          ) : null}
         </div>
         <span className="ship-vehicle">{shipment.vehicleId}</span>
       </div>
@@ -129,7 +167,9 @@ function ShipmentCard({
       </div>
       <div className="ship-times">
         <span>{clockTime(shipment.departAt)}</span>
-        <span>{relative(shipment.etaAt, snapshot.now)} · {Math.round(shipment.distanceKm)} km</span>
+        <span>
+          {relative(shipment.etaAt, snapshot.now)} · {Math.round(shipment.distanceKm)} km
+        </span>
       </div>
       <div className="ship-foot">
         {shipment.cargo.map((line) => {
@@ -141,13 +181,23 @@ function ShipmentCard({
             </span>
           );
         })}
-        <span className="ship-verified">{Math.round(verified)} verified of {Math.round(qty)}</span>
+        <span className="ship-verified">
+          {complete} of {shipment.cargo.length} lines verified
+        </span>
       </div>
     </button>
   );
 }
 
-function ShipmentDetail({ shipment, snapshot, ctx }: { shipment: Shipment; snapshot: NetworkSnapshot; ctx: ScreenContext }) {
+function ShipmentDetail({
+  shipment,
+  snapshot,
+  ctx,
+}: {
+  shipment: Shipment;
+  snapshot: NetworkSnapshot;
+  ctx: ScreenContext;
+}) {
   const readings = snapshot.readings?.[shipment.id] ?? [];
   const product = snapshot.products.find((p) => shipment.cargo.some((line) => line.productId === p.id));
   const from = snapshot.locations.find((l) => l.id === shipment.originLocationId);
@@ -155,8 +205,7 @@ function ShipmentDetail({ shipment, snapshot, ctx }: { shipment: Shipment; snaps
   const hot = breach(shipment, snapshot.products);
   const low = product?.tempMinC ?? snapshot.policy.coldLowerC;
   const high = product?.tempMaxC ?? snapshot.policy.coldUpperC;
-  const qty = shipment.cargo.reduce((n, line) => n + line.qty, 0);
-  const verified = shipment.cargo.reduce((n, line) => n + line.verifiedQty, 0);
+  const complete = shipment.cargo.filter((line) => line.verifiedQty >= line.qty).length;
 
   return (
     <div className="ship-rail">
@@ -169,17 +218,29 @@ function ShipmentDetail({ shipment, snapshot, ctx }: { shipment: Shipment; snaps
               <small>°C</small>
             </div>
           </div>
-          <Chip tone={hot ? 'bad' : 'good'} dot>{hot ? 'Outside range' : 'In range'}</Chip>
+          <Chip tone={hot ? 'bad' : 'good'} dot>
+            {hot ? 'Outside range' : 'In range'}
+          </Chip>
         </div>
         <div className="temp-range">
-          <span>Safe band {low}–{high}°C</span>
+          <span>
+            Safe band {low}–{high}°C
+          </span>
           <div className="temp-track">
-            <span className="safe" style={{ left: `${((low + 5) / 40) * 100}%`, width: `${((high - low) / 40) * 100}%` }} />
+            <span
+              className="safe"
+              style={{ left: `${((low + 5) / 40) * 100}%`, width: `${((high - low) / 40) * 100}%` }}
+            />
             {shipment.temperatureC != null ? (
               <i style={{ left: `${Math.max(2, Math.min(98, ((shipment.temperatureC + 5) / 40) * 100))}%` }} />
             ) : null}
           </div>
-          <div className="temp-scale"><span>-5°</span><span>10°</span><span>20°</span><span>35°</span></div>
+          <div className="temp-scale">
+            <span>-5°</span>
+            <span>10°</span>
+            <span>20°</span>
+            <span>35°</span>
+          </div>
         </div>
       </Card>
 
@@ -190,7 +251,9 @@ function ShipmentDetail({ shipment, snapshot, ctx }: { shipment: Shipment; snaps
             <div className="reading-strip">
               {readings.slice(-6).map((reading) => (
                 <span key={reading.observedAt}>
-                  <b className={reading.tempC > high || reading.tempC < low ? 'bad' : ''}>{reading.tempC.toFixed(0)}°</b>
+                  <b className={reading.tempC > high || reading.tempC < low ? 'bad' : ''}>
+                    {reading.tempC.toFixed(0)}°
+                  </b>
                   {utc(reading.observedAt)}
                 </span>
               ))}
@@ -209,21 +272,56 @@ function ShipmentDetail({ shipment, snapshot, ctx }: { shipment: Shipment; snaps
 
       <Card title="Manifest" meta={`${shipment.id} · ${titleCase(shipment.source)} sourcing`}>
         <div className="manifest">
-          <div><span>Route</span><b>{from?.name} → {to?.name}</b></div>
-          <div><span>Driver</span><b><UserRound size={13} /> {shipment.driver}</b></div>
-          <div><span>Distance</span><b><Gauge size={13} /> {Math.round(shipment.distanceKm)} km</b></div>
-          <div><span>Cargo</span><b>{Math.round(qty)} units · {Math.round(verified)} verified</b></div>
-          <div><span>ETA</span><b>{clockTime(shipment.etaAt)}</b></div>
-          <div><span>Vehicle</span><b>{shipment.vehicleId}{shipment.reefer ? ' · reefer' : ''}</b></div>
+          <div>
+            <span>Route</span>
+            <b>
+              {from?.name} → {to?.name}
+            </b>
+          </div>
+          <div>
+            <span>Driver</span>
+            <b>
+              <UserRound size={13} /> {shipment.driver}
+            </b>
+          </div>
+          <div>
+            <span>Distance</span>
+            <b>
+              <Gauge size={13} /> {Math.round(shipment.distanceKm)} km
+            </b>
+          </div>
+          <div>
+            <span>Cargo</span>
+            <b>
+              {complete} / {shipment.cargo.length} lines verified
+            </b>
+          </div>
+          <div>
+            <span>ETA</span>
+            <b>{clockTime(shipment.etaAt)}</b>
+          </div>
+          <div>
+            <span>Vehicle</span>
+            <b>
+              {shipment.vehicleId}
+              {shipment.reefer ? ' · reefer' : ''}
+            </b>
+          </div>
         </div>
         {shipment.cargo.map((line) => {
           const item = snapshot.products.find((p) => p.id === line.productId);
           const share = line.qty ? line.verifiedQty / line.qty : 0;
           return (
             <div key={line.batchId} className="cargo-row">
-              <div><i className={`dot ${productTone(line.productId)}`} />{item?.name ?? line.productId}<small>{line.batchId}</small></div>
+              <div>
+                <i className={`dot ${productTone(line.productId)}`} />
+                {item?.name ?? line.productId}
+                <small>{line.batchId}</small>
+              </div>
               <Meter value={share} height={5} label={`${Math.round(share * 100)} percent verified`} />
-              <span>{Math.round(line.verifiedQty)} / {Math.round(line.qty)}</span>
+              <span>
+                {Math.round(line.verifiedQty)} / {Math.round(line.qty)} {item?.unit}
+              </span>
             </div>
           );
         })}

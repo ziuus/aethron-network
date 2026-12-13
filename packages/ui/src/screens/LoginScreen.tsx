@@ -81,7 +81,7 @@ export function LoginScreen({ onLogin, busy, error }: Props) {
               </Body>
             </View>
             <Caption style={{ color: colors.orange600, fontWeight: '700', fontSize: 15, letterSpacing: -0.3 }}>
-              SupplyChain Sentinel
+              Sentinel
             </Caption>
           </View>
 
@@ -89,7 +89,7 @@ export function LoginScreen({ onLogin, busy, error }: Props) {
           <View style={{ gap: spacing.sm }}>
             <H1 style={{ fontSize: 36, letterSpacing: -1.5 }}>Control room</H1>
             <Body style={{ color: colors.textMuted, lineHeight: 24 }}>
-              {credentials ? 'Enter your credentials.' : 'Choose a demo role.'}
+              {credentials ? 'Enter your operator credentials.' : 'Choose a demo role.'}
             </Body>
           </View>
 
@@ -114,7 +114,7 @@ export function LoginScreen({ onLogin, busy, error }: Props) {
             </View>
           ) : (
             <View style={{ gap: spacing.md }}>
-              {roles.map(({ id, label }) => (
+              {roles.map(({ id, label, desc }) => (
                 <Pressable
                   accessibilityRole="radio"
                   accessibilityState={{ checked: role === id }}
@@ -133,6 +133,7 @@ export function LoginScreen({ onLogin, busy, error }: Props) {
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                       <View style={{ flex: 1, gap: 4 }}>
                         <Body style={{ fontWeight: '600', fontSize: 16 }}>{label}</Body>
+                        {role === id && <Small style={{ color: colors.textMuted, lineHeight: 19 }}>{desc}</Small>}
                       </View>
                       <View
                         style={{

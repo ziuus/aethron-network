@@ -38,6 +38,25 @@ try {
   await p.getByText('Open demo', { exact: true }).click();
   await p.locator('.bento').waitFor();
   await wait(900);
+  if (process.argv.includes('--inject-cold')) {
+    // Opt-in only. Never mutate a persistent demo just to get a recording.
+    const response = await p.request.get(new URL('/health', p.url()).href);
+    const status = await response.json();
+    assert(status.cache === 'memory' && status.cdc === 'disabled', 'Use an isolated memory demo');
+    await nav('Demo');
+    assert(
+      await p.locator('.scenario').filter({ hasText: 'Reset demo' }).getByRole('button').isEnabled(),
+      'Requires a resettable simulator',
+    );
+    await p.locator('.scenario').filter({ hasText: 'Temperature rise' }).getByRole('button').click();
+    await p.getByText(/Readings received|Already received/).waitFor();
+    await nav('Overview');
+    await p
+      .locator('.cold')
+      .getByText(/Quality hold/)
+      .waitFor();
+    await wait(800);
+  }
   if (recording) {
     await p.getByTitle('Collapse sidebar').click();
     await wait();
@@ -57,6 +76,10 @@ try {
     await wait(800);
     await p.getByText('Fit network', { exact: true }).click();
     await wait(800);
+    assert(
+      await p.getByRole('slider', { name: 'GPS sample' }).isVisible(),
+      'This shipment has no recorded GPS trail. Run the temperature scenario on a fresh simulator first.',
+    );
     await p.getByText('Replay GPS', { exact: true }).click();
     await wait(1900);
     await view('Temperature');

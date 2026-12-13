@@ -109,12 +109,42 @@ export default function Geo({
           [east, north],
         ],
         {
-          padding: innerWidth > 1100 ? { left: 80, right: 355, top: 95, bottom: 110 } : 65,
+          padding:
+            innerWidth > 1100
+              ? { left: 80, right: 355, top: 95, bottom: 110 }
+              : innerWidth < 746
+                ? { left: 38, right: 62, top: 62, bottom: 86 }
+                : 65,
           duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 480,
           maxZoom: 13,
         },
       );
   };
+  useEffect(() => {
+    if (mode !== 'Vector' || !map.current) return;
+    const settle = setTimeout(fit, 220);
+    return () => clearTimeout(settle);
+  }, [mode]);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let width = el.clientWidth;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const observer = new ResizeObserver(() => {
+      if (Math.abs(el.clientWidth - width) < 80) return;
+      width = el.clientWidth;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        map.current?.resize();
+        fit();
+      }, 240);
+    });
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      clearTimeout(timer);
+    };
+  }, [mode, pins.length]);
   useEffect(() => {
     seek(null);
     playing(false);
@@ -248,7 +278,7 @@ export default function Geo({
     if (!target) return;
     if (
       !map.current.getBounds().contains(target.xy) ||
-      map.current.project(target.xy).x > map.current.getContainer().clientWidth - 315
+      (innerWidth > 1100 && map.current.project(target.xy).x > map.current.getContainer().clientWidth - 315)
     )
       map.current.panTo(target.xy, { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 350 });
   }, [selected, mode]);
@@ -395,9 +425,9 @@ export default function Geo({
       <small>
         {mode === 'Vector' ? 'OpenFreeMap' : mode === 'Loading' ? 'Basemap loading' : 'Offline schematic'} ·{' '}
         {road ? 'Road advisory · ' + road.km.toFixed(1) + ' km · ' + road.minutes + ' min' : 'Schematic routes'} ·{' '}
-        {gps ? 'Recorded GPS' : 'No GPS'}
+        {gps ? (samples.length > 1 ? 'Simulated GPS' : 'Simulated position · No trail') : 'No GPS'}
       </small>
-      {samples.length > 0 && (
+      {samples.length > 1 && (
         <div className="tools">
           <button
             onClick={() => {
@@ -413,7 +443,7 @@ export default function Geo({
             min={0}
             max={Math.max(1, samples.length - 1)}
             value={[i]}
-            disabled={samples.length === 1}
+
             onValueChange={([index]) => {
               playing(false);
               seek(index);

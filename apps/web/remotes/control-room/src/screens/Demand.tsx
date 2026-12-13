@@ -2,7 +2,19 @@ import { useMemo, useState } from 'react';
 import type { NetworkSnapshot, Requirement } from '@sc/contracts';
 import { clockTime, relative, titleCase } from '@sc/ui';
 import { ArrowRight, Clock3, MapPin, ShieldCheck, Sparkles } from 'lucide-react';
-import { Card, Chip, Donut, Empty, Meter, PageHead, SearchField, Segmented, Stat, priorityTone, productTone } from './parts';
+import {
+  Card,
+  Chip,
+  Donut,
+  Empty,
+  Meter,
+  PageHead,
+  SearchField,
+  Segmented,
+  Stat,
+  priorityTone,
+  productTone,
+} from './parts';
 import type { ScreenContext } from '@sc/ui';
 
 const priorityRank: Record<string, number> = { life_safety: 0, critical: 1, essential: 2, standard: 3 };
@@ -27,7 +39,16 @@ export function DemandScreen({ ctx }: { ctx: ScreenContext }) {
       .filter((r) => (priority === 'all' ? true : r.priority === priority))
       .filter((r) =>
         needle
-          ? [r.id, r.customer, r.demandOwner, r.locationId, r.productId, location(r.locationId)?.name ?? '', product(r.productId)?.name ?? '', r.notes ?? '']
+          ? [
+              r.id,
+              r.customer,
+              r.demandOwner,
+              r.locationId,
+              r.productId,
+              location(r.locationId)?.name ?? '',
+              product(r.productId)?.name ?? '',
+              r.notes ?? '',
+            ]
               .join(' ')
               .toLowerCase()
               .includes(needle)
@@ -43,17 +64,17 @@ export function DemandScreen({ ctx }: { ctx: ScreenContext }) {
 
   const selected = filtered.find((r) => r.id === selectedId) ?? filtered[0];
   const open = s.requirements.filter((r) => r.status === 'open' || r.status === 'partially_served');
-  const requested = open.reduce((n, r) => n + r.qtyRequested, 0);
-  const served = open.reduce((n, r) => n + r.servedQty, 0);
+  const fulfilled = s.requirements.filter((r) => r.status !== 'cancelled' && r.servedQty >= r.qtyRequested).length;
+  const active = s.requirements.filter((r) => r.status !== 'cancelled').length;
   const atRisk = open.filter((r) => (s.outlook?.[r.id]?.gapAtDeadline ?? 0) > 0);
   const protectedOpen = open.filter((r) => r.protected);
-  const coverage = requested ? served / requested : 0;
+  const coverage = selected?.qtyRequested ? selected.servedQty / selected.qtyRequested : 0;
+  const unit = s.products.find((p) => p.id === selected?.productId)?.unit ?? 'units';
 
   return (
     <div className="screen">
       <PageHead
-        title="Demand"
-        lede="Every shipment, batch and route is judged only by whether these commitments are served on time."
+        title="Delivery commitments"
         aside={
           <Segmented
             label="Requirement status"
@@ -68,17 +89,27 @@ export function DemandScreen({ ctx }: { ctx: ScreenContext }) {
       />
 
       <div className="stat-row">
-        <Stat label="Open requirements" value={open.length} hint={`${s.requirements.length} on the ledger`} icon={<Sparkles size={14} />} />
-        <Stat label="Verified service" value={Math.round(coverage * 100)} unit="%" hint={`${Math.round(served)} of ${Math.round(requested)} units in window`} tone={coverage > 0.75 ? 'good' : 'warn'} />
-        <Stat label="At deadline risk" value={atRisk.length} hint="Projected shortfall" tone={atRisk.length ? 'bad' : 'good'} />
-        <Stat label="Protected" value={protectedOpen.length} hint="Cannot be dislodged by discretionary replans" />
+        <Stat
+          label="Open requirements"
+          value={open.length}
+          hint={`${s.requirements.length} on the ledger`}
+          icon={<Sparkles size={14} />}
+        />
+        <Stat label="Fully served on time" value={fulfilled} hint={`Of ${active} active or completed requirements`} />
+        <Stat
+          label="At deadline risk"
+          value={atRisk.length}
+          hint="Projected shortfall"
+          tone={atRisk.length ? 'bad' : 'good'}
+        />
+        <Stat label="Protected" value={protectedOpen.length} hint="Protected commitments" />
       </div>
 
       <div className="demand-layout">
         <Card
           className="demand-list"
           title="Requirement ledger"
-          meta={`${filtered.length} shown · verified service only counts in-window, usable units`}
+          meta={`${filtered.length} shown`}
           action={<SearchField value={query} onChange={setQuery} placeholder="Customer, product, site" />}
         >
           <div className="filters">
@@ -117,9 +148,17 @@ export function DemandScreen({ ctx }: { ctx: ScreenContext }) {
                         <div className="req-top">
                           <strong>{r.customer}</strong>
                           <span className="req-id">{r.id}</span>
-                          <Chip tone={priorityTone[r.priority]} dot>{titleCase(r.priority)}</Chip>
-                          {r.protected ? <Chip tone="neutral"><ShieldCheck size={11} /> Protected</Chip> : null}
-                          {outlook && outlook.gapAtDeadline > 0 ? <Chip tone="bad">Gap {Math.round(outlook.gapAtDeadline)}</Chip> : null}
+                          <Chip tone={priorityTone[r.priority]} dot>
+                            {titleCase(r.priority)}
+                          </Chip>
+                          {r.protected ? (
+                            <Chip tone="neutral">
+                              <ShieldCheck size={11} /> Protected
+                            </Chip>
+                          ) : null}
+                          {outlook && outlook.gapAtDeadline > 0 ? (
+                            <Chip tone="bad">Gap {Math.round(outlook.gapAtDeadline)}</Chip>
+                          ) : null}
                         </div>
                         <div className="req-sub">
                           <span className={`dot ${productTone(r.productId)}`} />
@@ -135,7 +174,8 @@ export function DemandScreen({ ctx }: { ctx: ScreenContext }) {
                         <div className="req-bar">
                           <Meter value={ratio} height={6} label={`${Math.round(ratio * 100)} percent served`} />
                           <span className="req-qty">
-                            <b>{Math.round(verified)}</b> / {Math.round(r.qtyRequested)}
+                            <b>{Math.round(verified)}</b> / {Math.round(r.qtyRequested)}{' '}
+                            {s.products.find((p) => p.id === r.productId)?.unit}
                           </span>
                         </div>
                       </div>
@@ -148,40 +188,46 @@ export function DemandScreen({ ctx }: { ctx: ScreenContext }) {
         </Card>
 
         <div className="demand-rail">
-          <Card title="Coverage" meta="Verified in-window service">
-            <div className="coverage">
-              <Donut value={coverage} size={148} stroke={13}>
-                <strong>{Math.round(coverage * 100)}%</strong>
-                <span>verified</span>
-              </Donut>
-              <dl className="kv">
-                <div>
-                  <dt>Served</dt>
-                  <dd>{Math.round(served)}</dd>
-                </div>
-                <div>
-                  <dt>Projected on time</dt>
-                  <dd>{Math.round(open.reduce((n, r) => n + (s.outlook?.[r.id]?.onTimeQty ?? 0), 0))}</dd>
-                </div>
-                <div>
-                  <dt>Open shortfall</dt>
-                  <dd className={atRisk.length ? 'bad' : ''}>{Math.round(open.reduce((n, r) => n + Math.max(0, r.qtyRequested - r.servedQty), 0))}</dd>
-                </div>
-              </dl>
-            </div>
-          </Card>
-
+          {selected && (
+            <Card title="Coverage" meta={selected.customer + ' · ' + selected.productId}>
+              <div className="coverage">
+                <Donut value={coverage} size={148} stroke={13}>
+                  <strong>{Math.round(coverage * 100)}%</strong>
+                  <span>on time</span>
+                </Donut>
+                <dl className="kv">
+                  <div>
+                    <dt>Requested</dt>
+                    <dd>
+                      {selected.qtyRequested} {unit}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Verified on time</dt>
+                    <dd>
+                      {selected.servedQty} {unit}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Projected gap</dt>
+                    <dd>{s.outlook?.[selected.id] ? s.outlook[selected.id].gapAtDeadline + ' ' + unit : '—'}</dd>
+                  </div>
+                </dl>
+              </div>
+            </Card>
+          )}
           <Card title="Priority mix" meta="Open requirements">
             <div className="mix">
               {(['life_safety', 'critical', 'essential', 'standard'] as const).map((key) => {
                 const rows = open.filter((r) => r.priority === key);
-                const qty = rows.reduce((n, r) => n + r.qtyRequested, 0);
-                const share = requested ? qty / requested : 0;
+                const share = open.length ? rows.length / open.length : 0;
                 return (
                   <div key={key}>
                     <div className="mix-top">
-                      <Chip tone={priorityTone[key]} dot>{titleCase(key)}</Chip>
-                      <span>{rows.length} · {Math.round(qty)} units</span>
+                      <Chip tone={priorityTone[key]} dot>
+                        {titleCase(key)}
+                      </Chip>
+                      <span>{rows.length}</span>
                     </div>
                     <Meter value={share} height={6} label={`${titleCase(key)} share`} />
                   </div>
@@ -225,12 +271,14 @@ function RequirementDetail({ ctx, requirement }: { ctx: ScreenContext; requireme
         </div>
         <div>
           <span>Outstanding</span>
-          <b>{Math.round(outstanding)} units</b>
+          <b>
+            {Math.round(outstanding)} {product?.unit}
+          </b>
         </div>
         <div>
           <span>Projected gap</span>
           <b className={outlook && outlook.gapAtDeadline > 0 ? 'bad' : ''}>
-            {outlook ? `${Math.round(outlook.gapAtDeadline)} units` : '—'}
+            {outlook ? `${Math.round(outlook.gapAtDeadline)} ${product?.unit}` : '—'}
           </b>
         </div>
       </div>
@@ -241,7 +289,9 @@ function RequirementDetail({ ctx, requirement }: { ctx: ScreenContext; requireme
           {restocks.map((r) => (
             <div key={r.requirementId + r.source} className="restock-row">
               <span>{r.source}</span>
-              <span>{Math.round(r.qty)} units</span>
+              <span>
+                {Math.round(r.qty)} {product?.unit}
+              </span>
               <span>{Math.round(r.km)} km</span>
             </div>
           ))}

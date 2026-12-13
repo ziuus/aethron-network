@@ -85,20 +85,32 @@ try {
     await capture(theme + '-phone');
     await p.setViewportSize({ width: 1440, height: 900 });
   }
-  for (const name of [
-    'Shipments',
-    'Inventory',
-    'Recovery',
-    'Alerts',
-    'Demo',
-    'Compare backup options',
-    'Truck failure',
-    'No reserve',
-  ]) {
-    await click(name);
-    await capture(name.replaceAll(' ', '-'));
+  for (const name of ['Demand', 'Shipments', 'Inventory', 'Recovery', 'Alerts', 'Demo']) {
+    await p.locator('nav').getByTitle(name, { exact: true }).click();
+    if (name === 'Demand') {
+      const vaccine = p
+        .locator('.req-list button')
+        .filter({ hasText: /vaccine/i })
+        .first();
+      await vaccine.click();
+      assert.match(await p.locator('.coverage').innerText(), /40%/);
+      assert.match(await p.locator('.coverage').innerText(), /120 dose/);
+    }
+    if (name === 'Inventory') {
+      const stats = await p.locator('.stat-row').innerText();
+      assert.match(stats, /Stock lines/i);
+      assert.doesNotMatch(stats, /830|units/i);
+    }
+    await capture(name);
   }
-  await p.getByText(/400 verified · 100 outstanding/).waitFor();
+  await p.locator('.scenario').filter({ hasText: 'Compound recovery' }).getByRole('button').click();
+  await p.locator('.stage-result').waitFor();
+  await capture('Original-plan');
+  await click('With backup');
+  await capture('With-backup');
+  await click('Without reserve');
+  assert.deepEqual((await p.locator('.stage-nums b').allTextContents()).slice(0, 2), ['400', '100']);
+  await capture('Without-reserve');
   await click('Assurance');
   await click('Planner');
   await p.getByText(/ms last cycle/).waitFor();

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { NetworkSnapshot, RecoveryAction, RecoveryPlan } from '@sc/contracts';
 import { clockTime, titleCase } from '@sc/ui';
 import { ArrowRight, Check, ChevronRight, GitBranch, ShieldCheck, X } from 'lucide-react';
-import { Card, Chip, Empty, Meter, PageHead, Segmented, Stat } from './parts';
+import { Card, Chip, Empty, PageHead, Segmented, Stat } from './parts';
 import type { ScreenContext } from '@sc/ui';
 
 const skillTone: Record<string, string> = {
@@ -16,6 +16,15 @@ const skillTone: Record<string, string> = {
   investigate_verify: 'neutral',
 };
 
+function recommended(plan: RecoveryPlan, version: number) {
+  return (
+    plan.snapshotVersion === version &&
+    plan.recommended &&
+    plan.validation?.passed &&
+    ['validated', 'reserved', 'authorized', 'dispatched'].includes(plan.status) &&
+    !plan.actions.some((a) => a.kind === 'acquire')
+  );
+}
 function gateAvailability(plan: RecoveryPlan) {
   const validationPassed = plan.validation?.passed === true && !plan.actions.some((a) => a.kind === 'acquire');
   const reserved = plan.reservation?.status === 'reserved';
@@ -50,22 +59,25 @@ export function RecoveryScreen({ ctx }: { ctx: ScreenContext }) {
   const selected = plans.find((plan) => plan.id === selectedId) ?? plans[0];
   const shown = showAll ? plans : plans.slice(0, 6);
 
-  const nextPlan = plans.find((plan) => gateAvailability(plan).validate);
+  const pending = plans.filter((p) => p.status === 'proposed').length;
   const ready = plans.filter((plan) => plan.validation?.passed && !plan.actions.some((a) => a.kind === 'acquire'));
   const dispatched = plans.filter((plan) => plan.dispatch?.length);
 
   return (
     <div className="screen">
       <PageHead
-        title="Recovery"
-        lede="Deterministic candidate plans, independent validation and the guarded path to dispatch."
+        title="Plan comparison"
         aside={
           <Segmented
             label="Plan revision"
             value={history ? 'history' : 'current'}
             onChange={(value) => setHistory(value === 'history')}
             options={[
-              { value: 'current', label: 'Current', count: s.plans.filter((p) => p.snapshotVersion === s.version).length },
+              {
+                value: 'current',
+                label: 'Current',
+                count: s.plans.filter((p) => p.snapshotVersion === s.version).length,
+              },
               { value: 'history', label: 'History', count: s.plans.length },
             ]}
           />
@@ -73,10 +85,26 @@ export function RecoveryScreen({ ctx }: { ctx: ScreenContext }) {
       />
 
       <div className="stat-row">
-        <Stat label="Candidate plans" value={plans.length} hint={history ? 'All snapshot revisions' : `Revision v${s.version}`} icon={<GitBranch size={14} />} />
-        <Stat label="Validator clear" value={ready.length} hint="No violating gates" tone={ready.length ? 'good' : 'warn'} />
-        <Stat label="Awaiting validation" value={nextPlan ? 1 : 0} hint={nextPlan ? 'Next gated action available' : 'Nothing pending'} tone={nextPlan ? 'brand' : 'neutral'} />
-        <Stat label="Dispatched" value={dispatched.length} hint="Simulated external sends" tone="brand" icon={<ShieldCheck size={14} />} />
+        <Stat
+          label="Candidate plans"
+          value={plans.length}
+          hint={history ? 'All snapshot revisions' : `Revision v${s.version}`}
+          icon={<GitBranch size={14} />}
+        />
+        <Stat
+          label="Validator clear"
+          value={ready.length}
+          hint="No violating gates"
+          tone={ready.length ? 'good' : 'warn'}
+        />
+        <Stat label="Awaiting validation" value={pending} hint="Proposed plans" tone={pending ? 'brand' : 'neutral'} />
+        <Stat
+          label="Dispatched"
+          value={dispatched.length}
+          hint="Simulated external sends"
+          tone="brand"
+          icon={<ShieldCheck size={14} />}
+        />
       </div>
 
       <div className="recovery-layout">
@@ -84,7 +112,11 @@ export function RecoveryScreen({ ctx }: { ctx: ScreenContext }) {
           className="plan-list"
           title="Plan selection"
           meta={`${plans.length} options · recommended first`}
-          action={nextPlan ? <button className="mini-button" type="button" onClick={() => ctx.replan()} disabled={ctx.busy}>Replan</button> : null}
+          action={
+            <button className="mini-button" type="button" onClick={() => ctx.replan()} disabled={ctx.busy}>
+              Replan
+            </button>
+          }
         >
           {plans.length === 0 ? <Empty>No plans yet. Run a recovery cycle from the overview.</Empty> : null}
           <ul>
@@ -93,14 +125,28 @@ export function RecoveryScreen({ ctx }: { ctx: ScreenContext }) {
               const acquisition = plan.actions.some((action) => action.kind === 'acquire');
               return (
                 <li key={plan.id}>
-                  <button type="button" className={`plan-row ${selected?.id === plan.id ? 'on' : ''}`} onClick={() => setSelectedId(plan.id)}>
+                  <button
+                    type="button"
+                    className={`plan-row ${selected?.id === plan.id ? 'on' : ''}`}
+                    onClick={() => setSelectedId(plan.id)}
+                  >
                     <span className={`plan-icon ${skillTone[outline] ?? 'neutral'}`}>
-                      {acquisition ? 'D' : plan.recommended ? 'R' : 'P'}
+                      {acquisition ? 'D' : recommended(plan, s.version) ? 'R' : 'P'}
                     </span>
                     <span className="plan-row-main">
                       <span className="plan-row-top">
                         <b>{titleCase(outline)}</b>
-                        <Chip tone={acquisition ? 'brand' : plan.validation?.passed ? 'good' : plan.status === 'rejected' ? 'bad' : 'neutral'}>
+                        <Chip
+                          tone={
+                            acquisition
+                              ? 'brand'
+                              : plan.validation?.passed
+                                ? 'good'
+                                : plan.status === 'rejected'
+                                  ? 'bad'
+                                  : 'neutral'
+                          }
+                        >
                           {acquisition ? 'Draft' : titleCase(plan.status)}
                         </Chip>
                       </span>
@@ -113,7 +159,9 @@ export function RecoveryScreen({ ctx }: { ctx: ScreenContext }) {
                           })
                           .join(' + ') || plan.incidentId}
                       </span>
-                      <span className="plan-row-meta">v{plan.snapshotVersion} · {clockTime(plan.createdAt)}</span>
+                      <span className="plan-row-meta">
+                        v{plan.snapshotVersion} · {clockTime(plan.createdAt)}
+                      </span>
                     </span>
                     <ChevronRight size={16} className="plan-chev" />
                   </button>
@@ -128,7 +176,13 @@ export function RecoveryScreen({ ctx }: { ctx: ScreenContext }) {
           ) : null}
         </Card>
 
-        {selected ? <PlanDetail ctx={ctx} plan={selected} /> : <Card><Empty>Select a plan.</Empty></Card>}
+        {selected ? (
+          <PlanDetail ctx={ctx} plan={selected} />
+        ) : (
+          <Card>
+            <Empty>Select a plan.</Empty>
+          </Card>
+        )}
       </div>
     </div>
   );
@@ -147,28 +201,47 @@ function PlanDetail({ ctx, plan }: { ctx: ScreenContext; plan: RecoveryPlan }) {
   return (
     <div className="plan-detail">
       <Card
-        className={plan.recommended ? 'plan-hero recommended' : 'plan-hero'}
+        className={recommended(plan, s.version) ? 'plan-hero recommended' : 'plan-hero'}
         meta={`${plan.id} · evidence cut ${clockTime(plan.evidenceCut)}`}
         title={
           <span className="hero-title">
-            {plan.recommended ? <Chip tone="brand">Recommended</Chip> : null}
+            {recommended(plan, s.version) ? <Chip tone="brand">Recommended</Chip> : null}
             {titleCase(plan.status)}
           </span>
         }
         action={stale ? <Chip tone="neutral">Earlier revision</Chip> : null}
       >
         <div className="plan-facts">
-          <div><span>Validated by</span><b>{plan.validation?.validatorVersion ?? 'Pending'}</b></div>
-          <div><span>Search</span><b>{plan.searchStats.nodes} nodes · {plan.searchStats.hops} hops</b></div>
-          <div><span>Deferral</span><b>{plan.deferralHours}h</b></div>
-          <div><span>Tie-break</span><b className="mono">{plan.tieBreakKey}</b></div>
+          <div>
+            <span>Validated by</span>
+            <b>{plan.validation?.validatorVersion ?? 'Pending'}</b>
+          </div>
+          <div>
+            <span>Search</span>
+            <b>
+              {plan.searchStats.nodes} nodes · {plan.searchStats.hops} hops
+            </b>
+          </div>
+          <div>
+            <span>Deferral</span>
+            <b>{plan.deferralHours}h</b>
+          </div>
+          <div>
+            <span>Tie-break</span>
+            <b className="mono">{plan.tieBreakKey}</b>
+          </div>
         </div>
         <GateStepper plan={plan} />
         <div className="gate-action">
           {stale ? (
             <p className="note">This plan belongs to an earlier snapshot. Replan before acting.</p>
           ) : next ? (
-            <button className="primary-button" type="button" disabled={busy} onClick={() => ctx.planAction(plan.id, next)}>
+            <button
+              className="primary-button"
+              type="button"
+              disabled={busy}
+              onClick={() => ctx.planAction(plan.id, next)}
+            >
               {busy ? 'Working…' : titleCase(next)} <ArrowRight size={15} />
             </button>
           ) : (
@@ -181,13 +254,27 @@ function PlanDetail({ ctx, plan }: { ctx: ScreenContext; plan: RecoveryPlan }) {
         {rejected.length ? (
           <div className="rejections">
             {rejected.map((item) => (
-              <p key={item.predicate}><X size={13} /> <b>{item.predicate}</b> {item.detail}</p>
+              <p key={item.predicate}>
+                <X size={13} /> <b>{item.predicate}</b> {item.detail}
+              </p>
             ))}
           </div>
         ) : null}
-        {plan.reservation?.status === 'rejected' ? <p className="reject"><X size={13} /> Reservation: {plan.reservation.reason}</p> : null}
-        {plan.authorization?.decision === 'denied' ? <p className="reject"><X size={13} /> Authorization: {plan.authorization.reason}</p> : null}
-        {plan.dispatch?.length ? <p className="accept"><Check size={13} /> {plan.dispatch.length} dispatch intents issued · {plan.dispatch[0]?.channel}</p> : null}
+        {plan.reservation?.status === 'rejected' ? (
+          <p className="reject">
+            <X size={13} /> Reservation: {plan.reservation.reason}
+          </p>
+        ) : null}
+        {plan.authorization?.decision === 'denied' ? (
+          <p className="reject">
+            <X size={13} /> Authorization: {plan.authorization.reason}
+          </p>
+        ) : null}
+        {plan.dispatch?.length ? (
+          <p className="accept">
+            <Check size={13} /> {plan.dispatch.length} dispatch intents issued · {plan.dispatch[0]?.channel}
+          </p>
+        ) : null}
       </Card>
 
       <div className="plan-cols">
@@ -207,9 +294,13 @@ function PlanDetail({ ctx, plan }: { ctx: ScreenContext; plan: RecoveryPlan }) {
                 <li key={entry.requirementId}>
                   <div>
                     <strong>{requirement?.customer ?? entry.requirementId}</strong>
-                    <span>{product?.name} · {requirement?.locationId}</span>
+                    <span>
+                      {product?.name} · {requirement?.locationId}
+                    </span>
                   </div>
-                  <b>{Math.round(entry.qty)} <small>{product?.unit ?? 'units'}</small></b>
+                  <b>
+                    {Math.round(entry.qty)} <small>{product?.unit ?? 'units'}</small>
+                  </b>
                 </li>
               );
             })}
@@ -222,7 +313,8 @@ function PlanDetail({ ctx, plan }: { ctx: ScreenContext; plan: RecoveryPlan }) {
           </div>
           {plan.reports?.map((report) => (
             <div key={report.actionId} className="report">
-              <Check size={13} /> {Math.round(report.verifiedQty)} verified · {titleCase(report.outcome)} · {clockTime(report.at)}
+              <Check size={13} /> {Math.round(report.verifiedQty)} verified · {titleCase(report.outcome)} ·{' '}
+              {clockTime(report.at)}
             </div>
           ))}
         </Card>
@@ -257,11 +349,17 @@ function PlanDetail({ ctx, plan }: { ctx: ScreenContext; plan: RecoveryPlan }) {
                 <Chip tone="neutral">{titleCase(action.authorityRole)}</Chip>
                 <div>
                   <strong>{action.summary}</strong>
-                  <span>{action.evidenceIds.length} evidence refs · {action.resourceClaims.length} resource claims</span>
+                  <span>
+                    {action.evidenceIds.length} evidence refs · {action.resourceClaims.length} resource claims
+                  </span>
                 </div>
               </div>
             ))}
-            {plan.coverage.notes.map((note) => <p key={note} className="note">· {note}</p>)}
+            {plan.coverage.notes.map((note) => (
+              <p key={note} className="note">
+                · {note}
+              </p>
+            ))}
           </Card>
         </div>
       ) : null}
@@ -272,10 +370,25 @@ function PlanDetail({ ctx, plan }: { ctx: ScreenContext; plan: RecoveryPlan }) {
 function GateStepper({ plan }: { plan: RecoveryPlan }) {
   const steps = [
     { key: 'validate', label: 'Validate', done: plan.validation?.passed === true, failed: plan.status === 'rejected' },
-    { key: 'reserve', label: 'Reserve', done: plan.reservation?.status === 'reserved', failed: plan.reservation?.status === 'rejected' },
-    { key: 'authorize', label: 'Authorize', done: plan.authorization?.decision === 'authorized', failed: plan.authorization?.decision === 'denied' },
+    {
+      key: 'reserve',
+      label: 'Reserve',
+      done: plan.reservation?.status === 'reserved',
+      failed: plan.reservation?.status === 'rejected',
+    },
+    {
+      key: 'authorize',
+      label: 'Authorize',
+      done: plan.authorization?.decision === 'authorized',
+      failed: plan.authorization?.decision === 'denied',
+    },
     { key: 'dispatch', label: 'Dispatch', done: Boolean(plan.dispatch?.length), failed: false },
-    { key: 'execute', label: 'Execute', done: Boolean(plan.reports?.length) || plan.status === 'verified', failed: plan.status === 'failed' },
+    {
+      key: 'execute',
+      label: 'Execute',
+      done: Boolean(plan.reports?.length) || plan.status === 'verified',
+      failed: plan.status === 'failed',
+    },
   ];
   const activeIndex = steps.findIndex((step) => !step.done);
   return (
@@ -285,7 +398,9 @@ function GateStepper({ plan }: { plan: RecoveryPlan }) {
           key={step.key}
           className={`${step.done ? 'done' : ''} ${step.failed ? 'failed' : ''} ${index === activeIndex ? 'active' : ''}`}
         >
-          <span className="step-dot">{step.done ? <Check size={12} /> : step.failed ? <X size={12} /> : index + 1}</span>
+          <span className="step-dot">
+            {step.done ? <Check size={12} /> : step.failed ? <X size={12} /> : index + 1}
+          </span>
           <span>{step.label}</span>
         </li>
       ))}
@@ -294,15 +409,32 @@ function GateStepper({ plan }: { plan: RecoveryPlan }) {
 }
 
 function ActionCard({ action, snapshot }: { action: RecoveryAction; snapshot: NetworkSnapshot }) {
-  const qty = 'qty' in action ? action.qty : action.expectedService.reduce((n, entry) => n + entry.qty, 0);
+  const quantity =
+    'qty' in action
+      ? String(action.qty)
+      : action.expectedService
+          .map((e) => {
+            const product = snapshot.requirements.find((r) => r.id === e.requirementId)?.productId;
+            return e.qty + ' ' + (snapshot.products.find((p) => p.id === product)?.unit ?? 'units');
+          })
+          .join(' · ');
   const requirementById = new Map(snapshot.requirements.map((r) => [r.id, r]));
-  const destinations = [...new Set(action.expectedService.map((entry) => requirementById.get(entry.requirementId)?.locationId.replace(/^loc-/, '') ?? entry.requirementId.slice(-6)))];
+  const destinations = [
+    ...new Set(
+      action.expectedService.map(
+        (entry) =>
+          requirementById.get(entry.requirementId)?.locationId.replace(/^loc-/, '') ?? entry.requirementId.slice(-6),
+      ),
+    ),
+  ];
   const riskTone = action.risk === 'high' ? 'bad' : action.risk === 'medium' ? 'warn' : 'good';
   return (
     <div className="action-card">
       <div className="action-top">
-        <Chip tone={(skillTone[action.kind] ?? 'neutral') as 'brand' | 'good' | 'bad' | 'neutral' | 'info'}>{titleCase(action.kind)}</Chip>
-        <span className="action-qty">{Math.round(qty)}</span>
+        <Chip tone={(skillTone[action.kind] ?? 'neutral') as 'brand' | 'good' | 'bad' | 'neutral' | 'info'}>
+          {titleCase(action.kind)}
+        </Chip>
+        <span className="action-qty">{quantity}</span>
       </div>
       <p>{action.summary}</p>
       {action.kind === 'reallocate' ? (
@@ -313,7 +445,12 @@ function ActionCard({ action, snapshot }: { action: RecoveryAction; snapshot: Ne
           <em>{Math.round(action.qty)} units</em>
         </div>
       ) : null}
-      {action.kind === 'acquire' ? <div className="action-route"><span>Draft only</span><em>Buyer review required</em></div> : null}
+      {action.kind === 'acquire' ? (
+        <div className="action-route">
+          <span>Draft only</span>
+          <em>Buyer review required</em>
+        </div>
+      ) : null}
       <div className="action-meta">
         <Chip tone={riskTone as 'bad' | 'warn' | 'good'}>{titleCase(action.risk)} risk</Chip>
         <span>cost {action.cost}</span>
@@ -321,7 +458,6 @@ function ActionCard({ action, snapshot }: { action: RecoveryAction; snapshot: Ne
         <span>{action.resourceClaims.length} claims</span>
         <span>{action.evidenceIds.length} evidence</span>
       </div>
-      <Meter value={action.risk === 'high' ? 1 : action.risk === 'medium' ? 0.55 : 0.2} height={4} />
     </div>
   );
 }
