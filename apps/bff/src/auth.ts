@@ -8,6 +8,14 @@ export interface UserRecord extends User {
 
 const DEMO_USERS: UserRecord[] = [
   {
+    id: 'Asha',
+    name: 'Asha',
+    role: 'driver',
+    email: 'driver@sc.local',
+    password: 'driver',
+    permissions: ROLE_PERMISSIONS.driver,
+  },
+  {
     id: 'u-admin',
     name: 'Ada Admin',
     email: 'admin@sc.local',
@@ -67,7 +75,7 @@ const DEMO_USERS: UserRecord[] = [
 
 /** Demo identities are an explicit simulation boundary; set BFF_USERS to replace them. */
 export function userStore(env: NodeJS.ProcessEnv = process.env): UserRecord[] {
-  if (!env.BFF_USERS) return DEMO_USERS;
+  if (!env.BFF_USERS) return env.NODE_ENV === 'production' ? [] : DEMO_USERS;
   const parsed = JSON.parse(env.BFF_USERS) as UserRecord[];
   return parsed.map((user) => ({ ...user, permissions: ROLE_PERMISSIONS[user.role as Role] ?? [] }));
 }

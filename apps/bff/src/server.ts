@@ -111,6 +111,25 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
   }));
 
   const attempts = new Map<string, { until: number; count: number }>();
+  app.get('/api/auth/options', async () => ({
+    demo: process.env.NODE_ENV !== 'production' && !options.users && !process.env.BFF_USERS,
+  }));
+  for (const method of ['GET', 'POST'] as const) {
+    app.route({
+      method,
+      url: method === 'GET' ? '/api/delivery' : '/api/delivery/issues',
+      handler: async (request, reply) => {
+        const user = requirePermission(request, reply, 'delivery:own');
+        if (!user) return;
+        if (user.role !== 'driver') return reply.code(403).send({ error: 'driver only' });
+        if (!options.api.delivery) return reply.code(503).send({ error: 'Delivery service unavailable' });
+        reply.header('Cache-Control', 'private, no-store');
+        const actor = actorOf(user);
+        if (method === 'POST') return command(reply, () => options.api.delivery!(actor, request.body ?? {}));
+        return options.api.delivery(actor);
+      },
+    });
+  }
   app.post('/api/auth/login', async (request, reply) => {
     const now = Date.now();
     for (const [ip, value] of attempts) if (value.until <= now) attempts.delete(ip);
@@ -282,6 +301,10 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
     const payload = token ? verifyToken(token, secret) : undefined;
     if (!payload) {
       socket.close(4401, 'authentication required');
+      return;
+    }
+    if (!payload.permissions.includes('read')) {
+      socket.close(4403, 'network access required');
       return;
     }
     const client = { socket, role: payload.role };

@@ -542,6 +542,17 @@ export function authorizePlan(
   actor: { id: string; role: Role; permissions: string[]; scope?: string[] },
 ): AuthorizationResult {
   const at = snapshot.now;
+  if (actor.role === 'driver') {
+    return {
+      planId: plan.id,
+      decision: 'denied',
+      actor: actor.id,
+      role: actor.role,
+      reason: 'drivers cannot authorize recovery',
+      scope: [],
+      at,
+    };
+  }
   if (
     !plan.validation?.passed ||
     plan.snapshotVersion !== snapshot.version ||

@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import { DELIVERY_ISSUES, type Delivery } from '@sc/contracts';
 import { z } from 'zod';
 import type { Permission, RawTelemetryEvent } from '@sc/contracts';
 import {
@@ -49,6 +50,11 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     throw new Error('API_SERVICE_KEY and TELEMETRY_API_KEY required');
   }
   app.addHook('onRequest', async (request, reply) => {
+    if (
+      request.headers['x-actor-role'] === 'driver' &&
+      !['/api/v1/delivery', '/api/v1/delivery/issues'].includes(request.url.split('?')[0])
+    )
+      return reply.code(403).send({ error: 'delivery access only' });
     if (
       serviceKey &&
       request.url !== '/health' &&
@@ -355,6 +361,55 @@ export function buildServer(options: ServerOptions): FastifyInstance {
         'investigate_verify',
       ],
     };
+  });
+
+  // Only a server-authenticated subject can match the shipment's driver key.
+  // Never accept an assignment or a driver name from the browser.
+  app.get('/api/v1/delivery', { preHandler: requirePermission('delivery:own') }, async (request, reply) => {
+    const actor = actorFrom(request);
+    if (actor.role !== 'driver') return reply.code(403).send({ error: 'driver only' });
+    const s = await store.loadSnapshot();
+    const site = (id: string) => s.locations.find((x) => x.id === id)?.name ?? id;
+    const deliveries: Delivery[] = s.shipments
+      .filter((x) => x.driver === actor.id)
+      .map((x) => ({
+        id: x.id,
+        vehicle: x.vehicleId,
+        origin: site(x.originLocationId),
+        destination: site(x.destinationLocationId),
+        status: x.status,
+        etaAt: x.etaAt,
+        distanceKm: x.distanceKm,
+        temperatureC: x.temperatureC,
+        lastPingAt: x.lastPingAt,
+        held: Boolean(x.qualityHold),
+        cargo: x.cargo.map((c) => {
+          const p = s.products.find((p) => p.id === c.productId);
+          return {
+            name: p?.name ?? c.productId,
+            qty: c.qty,
+            unit: p?.unit ?? 'units',
+            min: p?.tempMinC ?? s.policy.coldLowerC,
+            max: p?.tempMaxC ?? s.policy.coldUpperC,
+          };
+        }),
+      }));
+    return { deliveries, now: s.now };
+  });
+  app.post('/api/v1/delivery/issues', { preHandler: requirePermission('delivery:own') }, async (request, reply) => {
+    const actor = actorFrom(request);
+    if (actor.role !== 'driver') return reply.code(403).send({ error: 'driver only' });
+    const parsed = z
+      .object({ shipmentId: z.string().min(1).max(128), issue: z.enum(DELIVERY_ISSUES) })
+      .strict()
+      .safeParse(request.body);
+    if (!parsed.success) return reply.code(400).send({ error: 'Invalid delivery issue' });
+    const { shipmentId, issue } = parsed.data;
+    const s = await store.loadSnapshot();
+    if (!s.shipments.some((x) => x.driver === actor.id && x.id === shipmentId))
+      return reply.code(404).send({ error: 'Delivery not assigned' });
+    await store.audit(actor, 'driver.issue', shipmentId, { issue });
+    return { recorded: true };
   });
 
   app.get('/api/v1/audit', { preHandler: requirePermission('audit:read') }, async () => {

@@ -429,7 +429,7 @@ export interface AuthorizationResult {
   planId: ID;
   decision: 'authorized' | 'denied' | 'conditional';
   actor: string;
-  role: AuthorityRole;
+  role: Role;
   reason: string;
   scope: string[];
   at: ISODateTime;
@@ -614,8 +614,24 @@ export interface OutboxRecord {
 // Auth + API
 // ---------------------------------------------------------------------------
 
-export type Role = AuthorityRole;
+export type Role = AuthorityRole | 'driver';
+export const DELIVERY_ISSUES = ['Delay', 'Temperature concern', 'Vehicle problem', 'Delivery blocked'] as const;
+export type DeliveryIssue = (typeof DELIVERY_ISSUES)[number];
+export interface Delivery {
+  id: string;
+  vehicle: string;
+  origin: string;
+  destination: string;
+  etaAt: string;
+  status: ShipmentStatus;
+  distanceKm: number;
+  temperatureC?: number;
+  lastPingAt?: string;
+  held: boolean;
+  cargo: { name: string; qty: number; unit: string; min: number; max: number }[];
+}
 export type Permission =
+  | 'delivery:own'
   | 'read'
   | 'alert:ack'
   | 'plan:authorize'
@@ -627,6 +643,7 @@ export type Permission =
   | 'admin';
 
 export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
+  driver: ['delivery:own'],
   operator: ['read', 'alert:ack', 'plan:replan'],
   dispatcher: ['read', 'alert:ack', 'plan:authorize', 'plan:execute', 'plan:replan'],
   supervisor: [

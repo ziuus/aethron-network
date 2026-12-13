@@ -235,6 +235,15 @@ describe('reservation and authorization', () => {
   });
   const plan = planFor(snapshot);
 
+  it('never grants recovery authority to a driver, even with an incorrect permission claim', () => {
+    const actor = { id: 'driver-1', role: 'driver' as const, permissions: ['plan:authorize'] };
+    expect(authorizePlan(snapshot, plan, actor)).toMatchObject({
+      decision: 'denied',
+      scope: [],
+      reason: 'drivers cannot authorize recovery',
+    });
+  });
+
   it('rejects reservations above available stock', () => {
     const p: RecoveryPlan = JSON.parse(JSON.stringify(plan));
     (p.actions[0] as any).qty = 150;

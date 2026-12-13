@@ -12,6 +12,7 @@ export class UpstreamError extends Error {
 }
 
 export interface ApiClient {
+  delivery?(actor: Actor, report?: unknown): Promise<unknown>;
   observations?(): Promise<{ store: string; metrics: Record<string, number> }>;
   snapshot(): Promise<NetworkSnapshot>;
   scenario(name: string, actor: Actor): Promise<unknown>;
@@ -75,6 +76,11 @@ export class HttpApiClient implements ApiClient {
     return body as T;
   }
 
+  delivery(actor: Actor, report?: unknown) {
+    return report === undefined
+      ? this.call('/api/v1/delivery', { method: 'GET' }, actor)
+      : this.call('/api/v1/delivery/issues', { method: 'POST', body: JSON.stringify(report) }, actor);
+  }
   snapshot(): Promise<NetworkSnapshot> {
     return this.call<NetworkSnapshot>('/api/v1/network', { method: 'GET' });
   }

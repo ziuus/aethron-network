@@ -268,7 +268,8 @@ export class MemoryStore implements ApiStore {
   }
 
   auditEntries(): AuditEntry[] {
-    return clone(this.auditLog);
+    // Match the persistent store, including entries sharing a simulation timestamp.
+    return clone(this.auditLog.slice(-100).reverse());
   }
 
   async close(): Promise<void> {}

@@ -3,7 +3,16 @@ import { ROLE_PERMISSIONS } from '@sc/contracts';
 
 export { ROLE_PERMISSIONS as PERMISSIONS };
 
-const ROLES = new Set<Role>(['operator', 'dispatcher', 'supervisor', 'buyer', 'quality', 'demand_owner', 'admin']);
+const ROLES = new Set<Role>([
+  'driver',
+  'operator',
+  'dispatcher',
+  'supervisor',
+  'buyer',
+  'quality',
+  'demand_owner',
+  'admin',
+]);
 
 export interface Actor {
   id: string;
