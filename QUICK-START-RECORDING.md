@@ -146,3 +146,10 @@ For complete details, see:
 **You have everything you need. The technical work is complete. Record confidently.**
 
 **Status:** ✅ READY TO RECORD
+
+---
+
+## Phone PWA & Network Reconfiguration Walkthrough
+
+- **Install on Phone (PWA):** With `adb reverse tcp:4601 tcp:4601`, open `http://localhost:4601` in Chrome on Android and tap **Install app** (manifest + service worker served from `apps/web/public/`, BFF bound to `0.0.0.0`).
+- **Highlight Primary Innovation (Recovery tab):** After injecting Cold Breach (and optional Demand Surge), open **Recovery** → **Adaptive network reconfiguration** → toggle **Compare alternatives** to show disrupted red dashed paths (`Held · 0 credit`) vs reallocated orange/teal donor paths, `donorFloor` protection, rejected gate reasons, and explicit unmet shortfalls.

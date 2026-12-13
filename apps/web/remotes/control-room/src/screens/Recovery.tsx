@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import type { NetworkSnapshot, RecoveryAction, RecoveryPlan } from '@sc/contracts';
 import { recommended, nextPlanAction, clockTime, titleCase } from '@sc/ui';
 import { ArrowRight, Check, ChevronRight, GitBranch, ShieldCheck, X } from 'lucide-react';
 import { Card, Chip, Empty, PageHead, Segmented, Stat } from './parts';
 import type { ScreenContext } from '@sc/ui';
+
+const NetworkReconfigGraph = lazy(() => import('../NetworkReconfigGraph'));
 
 const skillTone: Record<string, string> = {
   reallocate: 'brand',
@@ -94,6 +96,17 @@ export function RecoveryScreen({ ctx }: { ctx: ScreenContext }) {
           icon={<ShieldCheck size={14} />}
         />
       </div>
+
+      {selected && (
+        <Card
+          title="Adaptive network reconfiguration"
+          meta={`Plan ${selected.id} · ${selected.actions.map((a) => titleCase(a.kind)).join(' + ')}`}
+        >
+          <Suspense fallback={<p style={{ color: 'var(--muted)', padding: 12 }}>Loading network graph…</p>}>
+            <NetworkReconfigGraph snapshot={s} selectedPlan={selected} allPlans={plans} />
+          </Suspense>
+        </Card>
+      )}
 
       <div className="recovery-layout">
         <Card

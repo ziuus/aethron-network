@@ -278,3 +278,23 @@ Versions below come from the lockfile and local Compose images. Alternatives des
 **What if a demo breaks?** If a connector is starting, check its task and wait for readiness. If another consumer has the topic, inspect group assignment. For a stale session sign out, return to the correct port and sign in again. If no plan appears, check the current requirement and stock. If an offline map falls back, demonstrate the recorded coordinates. If a check requires an empty Live database, use a fresh installation, never a destructive reset. The UI reset affects only Simulation.
 
 **Finish the recording.** Present all slides, switch to the product, narrate the business outcome and trace, show the actual CI run and disclose remaining limitations. Review the video for passwords, JWTs and browser history. Upload the editable presentation, your narrated video and the accessible repository link. Verify access in a signed-out browser. Confirm the applicable deadline with the organizer. The handbook specifies November 13 at 5 PM and disallows later changes, with no year printed.
+
+---
+
+## Adaptive Supply-Chain Network Reconfiguration (Primary Innovation)
+
+Aethron Network's core innovation is **deterministic, requirement-centric network reconfiguration** — not just shipment tracking or isolated route alerts:
+
+1. **Existing Deterministic Engine (`packages/domain/src/engine.ts`, `candidates.ts`):**
+   - `runCycle()` (`engine.ts:72-160`) dynamically runs `detectAll()` → `buildPlanCandidates()` → `validatePlan()` → `competes()` across up to 12 incidents × 20 candidates with zero scenario-name hardcoding.
+   - `buildPlanCandidates()` dynamically scans non-held batches, enforces `donorSurplus()` reserve floors, matches available vehicles (`findVehicle()`), and composes multi-skill plans (`reallocate`, `reroute`, `reschedule`, `acquire`, `split_combine`, `protect_restrict`, `reconcile`, `investigate`).
+   - Secondary disruptions increment `snapshot.version` and trigger network-wide replanning across competing requirements (`incidentOrder()`).
+2. **Newly Implemented Interactive Visualization (`apps/web/remotes/control-room/src/NetworkReconfigGraph.tsx`):**
+   - Rendered directly inside the **Recovery** workspace above plan comparison (`Recovery.tsx`).
+   - Visualizes disrupted shipments (`Held · 0 credit`, dashed red), eligible donor hubs with allocated quantities and protected `donorFloor`, composed actions (`Selected Action` vs `Alternative` vs `Rejected Alternative`), destination requirements, verified vs explicit unmet shortfalls, and failed-gate explanations (`Compare alternatives` toggle).
+3. **Newly Added Installable PWA Support (`apps/web/public/manifest.webmanifest`, `sw.js`, `BFF_HOST=0.0.0.0`):**
+   - Allows instant standalone installation on Android/iOS browsers (`http://localhost:4601` via `adb reverse` or LAN IP) with full WebGL MapLibre 3D Driver navigation alongside `apps/native` (Expo).
+4. **Honest Scope & Boundaries:**
+   - **Verified runtime:** Compound workflow executed in Simulation (`Reserve → Authorize → Dispatch → Demand surge`, `plans=22`, `incidents=8`, `outbox=486`, Mongo `history_simulation=486`), `npm run check` (`68/68` Vitest + `tsc` + `eslint`), and `npm run build:web`.
+   - **Theoretical / future:** Criteria 9–10 peak-scaling & legacy ERP/WMS adapter diagrams in `submission/Aethron-Network.pptx`.
+   - **Explicit boundaries:** External ERP/carrier dispatch returns `409` in Live Operations; iOS bundle exports cleanly on Linux but native iOS runtime execution is unverified without macOS/Xcode hardware.

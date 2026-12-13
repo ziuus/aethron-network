@@ -34,7 +34,7 @@ provision live
 if [[ ! -s $secrets/live-password ]];then openssl rand -hex 16 >$secrets/live-password;fi
 echo "Live local login: supervisor@localhost. Password stored in $secrets/live-password"
 launch(){
-  export OPERATING_MODE=$1 API_PORT=$2 BFF_PORT=$3 OTHER_BFF_ORIGIN=http://127.0.0.1:$4
+  export OPERATING_MODE=$1 API_PORT=$2 BFF_PORT=$3 BFF_HOST=${BFF_HOST:-0.0.0.0} OTHER_BFF_ORIGIN=http://127.0.0.1:$4
   export CDC_GROUP="aethron-$prefix"
   export CONNECT_STATUS_URL=http://127.0.0.1:38083/connectors/${prefix}_$1/status
   export API_BASE_URL=http://127.0.0.1:$2 DATABASE_URL=postgres://postgres@127.0.0.1:35432/${prefix}_$1

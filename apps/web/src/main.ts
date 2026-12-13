@@ -77,4 +77,12 @@ async function activate(id: string): Promise<void> {
 
 retry.addEventListener('click', () => void activate(active));
 
+if ('serviceWorker' in navigator && !import.meta.env.DEV) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('/sw.js').catch(() => {
+      /* service worker is progressive enhancement */
+    });
+  });
+}
+
 void activate(active);
