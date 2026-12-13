@@ -8,6 +8,7 @@ import {
   buildDispatchSequence,
   detectAll,
   detectColdChain,
+  detectStockRisk,
   donorSurplus,
   dispatchGate,
   evaluatePreemption,
@@ -330,4 +331,19 @@ describe('determinism', () => {
     expect(destDraft?.source).toBe('HUB-COLD');
     expect(destDraft?.qty).toBe(30); // 50 - 10 local - 10 (20% donor reserve floor) = 30
   });
+});
+
+it('keeps separate clinic orders distinct across consecutive low-stock assessments', () => {
+  const state = testSnapshot({
+    shipments: [], holdings: [],
+    requirements: [testRequirement({ id: 'order-A', qtyRequested: 30 })],
+  });
+  state.incidents = detectStockRisk(state);
+  state.requirements.push(testRequirement({ id: 'order-B', qtyRequested: 12 }));
+  const next = detectStockRisk(state);
+  expect(next.map(i => [i.id, i.affectedRequirementIds])).toEqual([
+    ['inc:stock:order-A', ['order-A']],
+    ['inc:stock:order-B', ['order-B']],
+  ]);
+  expect(next.find(i => i.id === 'inc:stock:order-B')?.summary).toContain('12 more');
 });

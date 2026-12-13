@@ -238,7 +238,7 @@ function PlanDetail({ ctx, plan }: { ctx: ScreenContext; plan: RecoveryPlan }) {
               {busy ? 'Working…' : titleCase(next)} <ArrowRight size={15} />
             </button>
           ) : (
-            <p className="note">No action available for this role and plan state.</p>
+            <p className="note">{s.mode==='live' && plan.status==='authorized' ? 'Approved. No physical dispatch adapter is connected.' : 'No action available for this role and plan state.'}</p>
           )}
           <button className="link-button" type="button" onClick={() => setDetails(!details)}>
             {details ? 'Hide decision details' : 'Decision details'}

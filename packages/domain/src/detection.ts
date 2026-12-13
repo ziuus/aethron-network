@@ -51,6 +51,7 @@ function incident(
   const existing = snapshot.incidents.find(
     (i) =>
       i.kind === seed.kind &&
+      (seed.kind !== 'stockout_risk' || i.id === seed.id) &&
       i.shipmentId === seed.shipmentId &&
       i.locationId === seed.locationId &&
       i.productId === seed.productId &&
