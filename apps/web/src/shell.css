@@ -1215,8 +1215,8 @@ button:active,
     margin: 0;
   }
   .studio .split:has(.geo) aside,
-  .studio section:has(.geo) > .tools,
-  .studio section:has(.geo) > small {
+  .studio section:has(.geo) .tools,
+  .studio section:has(.geo) small {
     position: absolute;
     z-index: 3;
     background: color-mix(in srgb, var(--panel) 95%, transparent);
@@ -1235,20 +1235,20 @@ button:active,
     max-height: calc(100% - 68px);
     min-height: 180px;
   }
-  .studio section:has(.geo) > .tools {
+  .studio section:has(.geo) .tools {
     left: 16px;
     max-width: calc(100% - 330px);
     border-radius: 17px;
     padding: 6px;
   }
-  .studio section:has(.geo) > .tools:first-child {
+  .studio section:has(.geo) .tools:first-child {
     top: 16px;
   }
-  .studio section:has(.geo) > .tools:last-child {
+  .studio section:has(.geo) .tools:last-child {
     bottom: 46px;
     width: min(590px, 65%);
   }
-  .studio section:has(.geo) > small {
+  .studio section:has(.geo) small {
     bottom: 12px;
     left: 16px;
     border-radius: 20px;
@@ -1258,13 +1258,13 @@ button:active,
   }
 }
 @media (max-width: 1100px) {
-  .studio section:has(.geo) > .tools {
+  .studio section:has(.geo) .tools {
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
   }
-  .studio section:has(.geo) > .tools::-webkit-scrollbar {
+  .studio section:has(.geo) .tools::-webkit-scrollbar {
     display: none;
   }
   .studio .tools.views {
