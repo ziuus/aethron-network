@@ -122,7 +122,7 @@ export function AssuranceApp({ apiBase }: { apiBase: string }) {
             <i />
           </span>
           <div>
-            <b>Sentinel</b>
+            <b>Aethron</b>
             <span>Assurance · {snapshot?.mode==='live'?'Live Operations':snapshot?'Simulation':'Connecting'}</span>
           </div>
         </div>

@@ -1,4 +1,4 @@
-# AGENTS.md — supply chain recovery platform
+# AGENTS.md — Aethron Network supply chain intelligence platform
 
 ## Product objective
 Hackathon Brief #15 application: a requirement-centric, time-sensitive, closed-loop

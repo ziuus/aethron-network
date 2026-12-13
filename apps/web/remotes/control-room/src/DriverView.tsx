@@ -530,9 +530,9 @@ export function DriverView({
     <div className="drv-shell">
       <header className="drv-header">
         <div className="drv-brand">
-          <div className="drv-mark">S</div>
+          <div className="drv-mark">A</div>
           <div>
-            <strong>Sentinel Driver</strong>
+            <strong>Aethron Driver</strong>
             <div className="drv-sub">
               <span>{name}</span>
               <span>·</span>

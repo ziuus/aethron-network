@@ -105,7 +105,7 @@ export function DeliveryScreen({ client, name, logout,modeLabel }: { modeLabel:s
       <View style={{ width: '100%', maxWidth: 590, gap: 15 }}>
         <Row style={{ justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
           <T variant="heading">
-            <T style={{ color: colors.limeDim, fontWeight: '900', fontSize: 22 }}>/// </T>Sentinel
+            <T style={{ color: colors.limeDim, fontWeight: '900', fontSize: 22 }}>/// </T>Aethron
           </T>
           <Row style={{ gap: 8 }}>
             {Platform.OS === 'web' && (

@@ -1,13 +1,13 @@
 {
   "expo": {
-    "name": "Sentinel",
-    "slug": "sentinel-recovery",
+    "name": "Aethron",
+    "slug": "aethron-network",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "backgroundColor": "#F8FAFC",
     "splash": { "backgroundColor": "#F8FAFC" },
     "ios": { "supportsTablet": true },
-    "android": { "package": "dev.sentinel.recovery", "adaptiveIcon": { "backgroundColor": "#F8FAFC" } }
+    "android": { "package": "network.aethron.app", "adaptiveIcon": { "backgroundColor": "#F8FAFC" } }
   }
 }

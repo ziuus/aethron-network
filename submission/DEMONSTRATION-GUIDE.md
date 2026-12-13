@@ -1,7 +1,7 @@
-# SupplyChain Sentinel — Complete Presentation & Demonstration Guide
+# Aethron Network — Complete Presentation & Demonstration Guide
 
 > **Authoritative Participant Guide** for Hackathon Brief #15 (*Shipment Delay, Cold-Storage Temperature, and Restock Alert*).  
-> This guide covers the product model, all four roles, Live vs. Simulation parity, slide narration ([Sentinel.pptx](Sentinel.pptx)), click-by-click live walkthrough, architecture, judge Q&A, honest gaps, and reset instructions.
+> This guide covers the product model, all four roles, Live vs. Simulation parity, slide narration ([Aethron-Network.pptx](Aethron-Network.pptx)), click-by-click live walkthrough, architecture, judge Q&A, honest gaps, and reset instructions.
 
 ---
 
@@ -9,13 +9,13 @@
 
 **The Problem:** Conventional logistics trackers celebrate when a truck's wheels stop at a hospital dock. If vaccines cooked at `10 °C` in transit, a blind "Delivered" badge creates false confidence while clinics still run dry. Meanwhile, panicking dispatchers strip regional donor clinics below emergency reserves or double-book the same cold truck twice.
 
-**What Sentinel Does:** SupplyChain Sentinel shifts logistics from shipment-centric ("where is truck 1?") to **requirement-centric closed-loop recovery** ("how many usable doses will reach Kozhikode Clinic within its deadline, and what safe fallback recovers the gap?"). Physical arrival earns **zero credit** until cold-chain integrity and dock receipt inspection pass. When delays, temperature excursions, stock shortages, demand surges, or vehicle breakdowns strike, Sentinel's deterministic recovery engine evaluates all feasible alternatives across hubs, protects donor reserve floors, enforces 4-gate execution (`Validate → Reserve → Authorize → Dispatch/Execute`), verifies dock receipts, and replans dynamically if a backup fails.
+**What Aethron Does:** Aethron Network shifts logistics from shipment-centric ("where is truck 1?") to **requirement-centric closed-loop recovery** ("how many usable doses will reach Kozhikode Clinic within its deadline, and what safe fallback recovers the gap?"). Physical arrival earns **zero credit** until cold-chain integrity and dock receipt inspection pass. When delays, temperature excursions, stock shortages, demand surges, or vehicle breakdowns strike, Aethron's deterministic recovery engine evaluates all feasible alternatives across hubs, protects donor reserve floors, enforces 4-gate execution (`Validate → Reserve → Authorize → Dispatch/Execute`), verifies dock receipts, and replans dynamically if a backup fails.
 
 ---
 
 ## 2. 30-Second Elevator Pitch
 
-> *"SupplyChain Sentinel is a requirement-centric cold-chain recovery platform built on a unified cross-platform UI, isolated Vite microfrontends, Fastify BFF, Redis cache, PostgreSQL + MongoDB persistence, and Debezium/Redpanda CDC. Unlike blind GPS trackers, Sentinel never counts compromised cargo as fulfilled demand. When a temperature excursion or delay occurs, an 8-skill deterministic recovery engine computes validated, donor-safe recovery plans in ~3 milliseconds, enforces role-gated approvals and PostgreSQL exclusion locks, and continuously replans through verified dock receipt—with identical workflows across Live Operations and an isolated Simulation sandbox."*
+> *"Aethron Network is a requirement-centric cold-chain recovery platform built on a unified cross-platform UI, isolated Vite microfrontends, Fastify BFF, Redis cache, PostgreSQL + MongoDB persistence, and Debezium/Redpanda CDC. Unlike blind GPS trackers, Aethron never counts compromised cargo as fulfilled demand. When a temperature excursion or delay occurs, an 8-skill deterministic recovery engine computes validated, donor-safe recovery plans in ~3 milliseconds, enforces role-gated approvals and PostgreSQL exclusion locks, and continuously replans through verified dock receipt—with identical workflows across Live Operations and an isolated Simulation sandbox."*
 
 ---
 
@@ -48,7 +48,7 @@ Sentinel runs the **exact same codebase, UI workspaces, RBAC rules, recovery eng
 
 ## 5. Slide-by-Slide Presentation Narration (`submission/Sentinel.pptx`, Slides 1–17)
 
-1. **Slide 1 (Title):** "SupplyChain Sentinel is Brief #15's requirement-centric cold-chain and supply-recovery platform — unifying Live Operations and an isolated Simulation sandbox behind a single codebase."
+1. **Slide 1 (Title):** "Aethron Network is Brief #15's requirement-centric cold-chain and supply-recovery platform — unifying Live Operations and an isolated Simulation sandbox behind a single codebase."
 2. **Slide 2 (Problem Statement):** "We protect perishable healthcare and grocery deliveries against shipment delays, GPS loss, cold-chain excursions, stock shortages, and supervisor escalation gaps."
 3. **Slide 3 (Why Existing Tools Fail):** "Traditional tracking celebrates wheel-stop arrival even on spoiled loads, risks stripping donor clinics during panic reallocation, and allows concurrent double-booking."
 4. **Slide 4 (Proposed Solution):** "Sentinel closes the loop: `Telemetry -> Detection -> Feasibility Projection -> 8-Skill Recovery -> 4-Gate Execution -> Dock Verification -> Adaptive Replan`, using actual Kerala logistics coordinates."

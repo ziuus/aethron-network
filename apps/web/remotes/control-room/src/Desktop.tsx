@@ -210,7 +210,7 @@ export function Desktop(w: Workspace) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'sentinel-live-manifest-template.json';
+    a.download = 'aethron-live-manifest-template.json';
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -407,7 +407,7 @@ export function Desktop(w: Workspace) {
         {menu && <button className="veil" aria-label="Close navigation" onClick={() => toggle(false)} />}
         <nav aria-label="Workspaces" data-fold={fold}>
           <div className="wordmark">
-            <b>///</b> Sentinel
+            <b>///</b> Aethron
           </div>
           {nav.map(({ label, key, open }) => {
             const Icon = icons[key];

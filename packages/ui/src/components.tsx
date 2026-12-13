@@ -257,13 +257,13 @@ const styles = StyleSheet.create({
 export function Brand() {
   return (
     <Row style={{ gap: 10 }}>
-      <Row style={{ gap: 3, transform: [{ skewX: '-20deg' }], marginHorizontal: 3 }}>
-        {[16, 24, 16].map((height, i) => (
+      <Row style={{ gap: 3, transform: [{ skewX: '-8deg' }], marginHorizontal: 3 }}>
+        {[16, 24, 32].map((height, i) => (
           <View key={i} style={{ height, width: 6, borderRadius: 1.5, backgroundColor: '#EA580C' }} />
         ))}
       </Row>
       <T variant="heading" style={{ letterSpacing: -0.7, fontSize: 21, lineHeight: 28 }}>
-        Sentinel
+        Aethron
       </T>
     </Row>
   );

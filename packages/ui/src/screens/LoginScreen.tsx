@@ -92,13 +92,13 @@ export function LoginScreen({ onLogin, onDemoLogin, onSwitchEnv, busy, error, mo
               </Body>
             </View>
             <Caption style={{ color: colors.orange600, fontWeight: '700', fontSize: 15, letterSpacing: -0.3 }}>
-              Sentinel
+              Aethron Network
             </Caption>
           </View>
 
           {/* Header */}
           <View style={{ gap: spacing.sm }}>
-            <H1 style={{ fontSize: 36, letterSpacing: -1.5 }}>Control room</H1>
+            <H1 style={{ fontSize: 36, letterSpacing: -1.5 }}>Control Room</H1>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
               <Body style={{ color: colors.textMuted, lineHeight: 24 }}>
                 {modeLabel} · {credentials ? 'Sign in' : 'One-click sandbox'}

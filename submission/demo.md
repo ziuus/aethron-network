@@ -1,4 +1,4 @@
-# SupplyChain Sentinel — Presentation & Live Demonstration Script
+# Aethron Network — Presentation & Live Demonstration Script
 
 > **Full Participant & Judging Guide:** See [submission/DEMONSTRATION-GUIDE.md](DEMONSTRATION-GUIDE.md) for the complete architecture walkthrough, 30-second pitch, Q&A, criteria mapping, and troubleshooting.
 
@@ -32,7 +32,7 @@ cat .sentinel/live-password
 
 ## Part A: PowerPoint Narration (`submission/Sentinel.pptx`, Slides 1–17)
 
-1. **Slide 1 (Title)**: "SupplyChain Sentinel is a requirement-centric cold-chain and supply-recovery platform built for Hackathon Brief #15. It protects clinical and grocery deliveries under delay, temperature breach, stock shortage, and vehicle loss."
+1. **Slide 1 (Title)**: "Aethron Network is a requirement-centric cold-chain and supply-recovery platform built for Hackathon Brief #15. It protects clinical and grocery deliveries under delay, temperature breach, stock shortage, and vehicle loss."
 2. **Slide 2 (Problem Statement)**: "Physical arrival does not guarantee usable supply. A truck can arrive on time with spoiled 10 °C vaccines. Sentinel tracks shipment delays, GPS, cold-chain excursions, supervisor escalations, and nearest-hub reorder drafts."
 3. **Slide 3 (Challenges & Guarantees)**: "Ordinary trackers count arrival, risk stripping donor clinics, and allow concurrent double-booking. Sentinel enforces zero phantom credit, donor reserve floors, PostgreSQL exclusion locks, and four execution gates."
 4. **Slide 4 (Closed-Loop Solution)**: "Our pure TypeScript engine runs deterministically with zero LLM dependencies, turning telemetry and ledger state into validated recovery actions."

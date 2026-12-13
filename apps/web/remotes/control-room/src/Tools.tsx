@@ -24,7 +24,7 @@ export function Tools({ tabs }: { tabs: { label: string; open: () => void }[] })
     <div className="controls">
       <button onClick={show} title="Go to workspace (Ctrl / ⌘ K)">
         <Search size={17} />
-        <span>Search Sentinel</span>
+        <span>Search Aethron</span>
         <kbd>⌘ K</kbd>
       </button>
       <button

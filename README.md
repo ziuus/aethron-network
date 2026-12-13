@@ -1,6 +1,8 @@
-# SupplyChain Sentinel
+# Aethron Network
 
-A truck can arrive on time and still leave a clinic without usable medicine. Sentinel tracks refrigerated deliveries, flags temperature and delay risks, drafts replenishment, and measures what is still due after a simulated recovery. Challenge 15 covers medicine and grocery logistics.
+**Intelligence in motion.**
+
+Aethron Network is an adaptive supply chain intelligence platform that protects fulfilment commitments through continuous anomaly detection and composable recovery skills. The system tracks refrigerated deliveries, flags temperature and delay risks, drafts replenishment plans, and measures outstanding demand after verified execution.
 
 ## Run the sandbox
 
