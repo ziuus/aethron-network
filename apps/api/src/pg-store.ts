@@ -379,7 +379,7 @@ export class PgStore implements ApiStore {
         const b = data as unknown as Batch;
         await client.query(
           `INSERT INTO products (id,name,unit,category,temp_min_c,temp_max_c,shelf_life_hours,unit_value,substitute_for)
-           VALUES ($1,$2,$3,'pharma',2,8,72,1000,'{}') ON CONFLICT (id) DO NOTHING`,
+           VALUES ($1,$2,$3,'pharma',2,8,72,1000,'[]'::jsonb) ON CONFLICT (id) DO NOTHING`,
           [b.productId, String((data as { productName?: string }).productName ?? b.productId), String((data as { unit?: string }).unit ?? 'units')],
         );
         await client.query(
@@ -397,9 +397,9 @@ export class PgStore implements ApiStore {
         const r = data as unknown as Requirement;
         await client.query(
           `INSERT INTO requirements (id,demand_owner,customer,location_id,product_id,qty_requested,earliest_at,latest_at,priority,protected,served_qty,late_served_qty,historical_miss_qty,backlog_qty,status,allowed_substitute_product_ids,source,unit_value,notes)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,0,0,0,$6,'open','{}','order',1000,$11)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,0,0,0,$6,'open','[]'::jsonb,'order',1000,$11)
            ON CONFLICT (id) DO UPDATE SET qty_requested=EXCLUDED.qty_requested, latest_at=EXCLUDED.latest_at, priority=EXCLUDED.priority`,
-          [r.id, r.demandOwner ?? actor.id, r.customer, r.locationId, r.productId, r.qtyRequested, r.earliestAt, r.latestAt, r.priority, Boolean(r.protected), r.notes ?? null],
+          [r.id, r.demandOwner ?? actor.id, r.customer, r.locationId, r.productId, r.qtyRequested, r.earliestAt ?? new Date().toISOString(), r.latestAt, r.priority, Boolean(r.protected), r.notes ?? null],
         );
       } else if (kind === 'shipment') {
         const sh = data as unknown as Shipment;
@@ -415,6 +415,11 @@ export class PgStore implements ApiStore {
           [sh.id, sh.vehicleId, sh.originLocationId, sh.destinationLocationId, sh.departAt, sh.etaAt, sh.status, Boolean(sh.reefer), sh.distanceKm, sh.driver, sh.notes ?? null],
         );
         for (const c of sh.cargo) {
+          await client.query(
+            `INSERT INTO products (id,name,unit,category,temp_min_c,temp_max_c,shelf_life_hours,unit_value,substitute_for)
+             VALUES ($1,$1,'units','pharma',2,8,72,1000,'[]'::jsonb) ON CONFLICT (id) DO NOTHING`,
+            [c.productId],
+          );
           await client.query(
             `INSERT INTO shipment_cargo (shipment_id,batch_id,product_id,qty,verified_qty) VALUES ($1,$2,$3,$4,0)
              ON CONFLICT (shipment_id,batch_id) DO UPDATE SET qty=EXCLUDED.qty, product_id=EXCLUDED.product_id`,

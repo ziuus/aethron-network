@@ -715,7 +715,18 @@ export function replenishmentDrafts(snapshot: NetworkSnapshot) {
     const destination = locationOf(snapshot, req.locationId);
     if (!destination || !gap) return [];
     const hubs = snapshot.locations
-      .filter((l) => l.id !== destination.id && ['hub', 'warehouse'].includes(l.kind))
+      .filter(
+        (l) =>
+          l.id !== destination.id &&
+          (['hub', 'warehouse'].includes(l.kind) ||
+            (['cold_store', 'farm'].includes(l.kind) &&
+              snapshot.holdings.some(
+                (h) =>
+                  h.locationId === l.id &&
+                  h.onHand > 0 &&
+                  snapshot.batches.some((b) => b.id === h.batchId && b.productId === req.productId),
+              ))),
+      )
       .sort((a, b) => roadKm(a, destination) - roadKm(b, destination) || a.id.localeCompare(b.id));
     const skipped: string[] = [];
     for (const hub of hubs) {

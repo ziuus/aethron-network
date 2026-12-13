@@ -341,6 +341,27 @@ describe('operating mode isolation and production hardening', () => {
       expect((await liveBff.app.inject({ method: 'POST', url: '/api/plans/p1/dispatch', headers: supHeaders })).statusCode).toBe(409);
       expect((await liveBff.app.inject({ method: 'POST', url: '/api/plans/p1/execute', headers: dispHeaders })).statusCode).toBe(409);
 
+      // Live Postgres incremental record creation (tests jsonb array encoding & schema compatibility)
+      const addReq = await liveBff.app.inject({
+        method: 'POST',
+        url: '/api/records',
+        headers: supHeaders,
+        payload: {
+          kind: 'requirement',
+          record: {
+            id: 'R-LIVE-2',
+            customer: 'Regional Depot',
+            locationId: 'CLI-1',
+            productId: 'P-VAX',
+            qtyRequested: 25,
+            earliestAt: nowIso,
+            latestAt: new Date(Date.now() + 7200_000).toISOString(),
+            priority: 'critical',
+          },
+        },
+      });
+      expect(addReq.statusCode).toBe(200);
+
       // Simulation DB stays untouched by live operations
       const simDash = (await simBff.app.inject({ url: '/api/dashboard', headers: { authorization: `Bearer ${simLogin.token}` } })).json();
       expect(simDash.shipments.some((s: { id: string }) => s.id === 'SH-LIVE-1')).toBe(false);

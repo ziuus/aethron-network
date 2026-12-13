@@ -13,6 +13,7 @@ import {
   evaluatePreemption,
   latestStart,
   projectNetwork,
+  replenishmentDrafts,
   runCycle,
   simulateReservation,
   stableHash,
@@ -23,10 +24,12 @@ import {
   testBatch,
   testHolding,
   testIncident,
+  testLocation,
   testPolicy,
   testRequirement,
   testShipment,
   testSnapshot,
+  testVehicle,
 } from './fixtures';
 
 function planFor(snapshot = testSnapshot(), incident = testIncident({ id: 'i1', affectedRequirementIds: ['R1'] })): RecoveryPlan {
@@ -305,5 +308,26 @@ describe('determinism', () => {
     expect(result.selected.length).toBe(1);
     expect(result.selected[0].worstObjective.unmetDemand).toBeLessThanOrEqual(result.baseline.unmetDemand);
     expect(result.selected[0].validation?.passed).toBe(true);
+  });
+
+  it('replenishmentDrafts selects nearest eligible cold_store or farm hub while protecting donor floor', () => {
+    const snap = testSnapshot({
+      locations: [
+        testLocation('HUB-COLD', 10.1, 76.1, { kind: 'cold_store' }),
+        testLocation('CLI-DEST', 10.3, 76.3, { kind: 'retail' }),
+      ],
+      batches: [testBatch({ id: 'b-cold', locationId: 'HUB-COLD', qty: 50 })],
+      holdings: [testHolding({ batchId: 'b-cold', locationId: 'HUB-COLD', onHand: 50 })],
+      resources: [testVehicle({ id: 'V1', locationId: 'HUB-COLD' })],
+      requirements: [
+        testRequirement({ id: 'REQ-LOCAL', locationId: 'HUB-COLD', qtyRequested: 10, priority: 'life_safety', protected: true }),
+        testRequirement({ id: 'REQ-DEST', locationId: 'CLI-DEST', qtyRequested: 40, priority: 'critical' }),
+      ],
+    });
+    const drafts = replenishmentDrafts(snap);
+    const destDraft = drafts.find((d) => d.requirementId === 'REQ-DEST');
+    expect(destDraft).toBeDefined();
+    expect(destDraft?.source).toBe('HUB-COLD');
+    expect(destDraft?.qty).toBe(30); // 50 - 10 local - 10 (20% donor reserve floor) = 30
   });
 });

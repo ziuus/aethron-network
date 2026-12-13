@@ -20,17 +20,17 @@ node_modules/@expo/fingerprint/node_modules/minimatch
 
 To address all issues (including breaking changes), run:
   npm audit fix --force
-[90m10:05AM[0m [32mINF[0m [1mscanned ~15667442 bytes (15.67 MB) in 3.91s[0m
-[90m10:05AM[0m [32mINF[0m [1mno leaks found[0m
-[90m10:05AM[0m [32mINF[0m [1mscanned ~313181 bytes (313.18 KB) in 79.5ms[0m
-[90m10:05AM[0m [32mINF[0m [1mno leaks found[0m
-[90m10:05AM[0m [32mINF[0m [1mscanned ~53766 bytes (53.77 KB) in 21.4ms[0m
-[90m10:05AM[0m [32mINF[0m [1mno leaks found[0m
-[90m10:05AM[0m [32mINF[0m [1mscanned ~16447 bytes (16.45 KB) in 13.3ms[0m
-[90m10:05AM[0m [32mINF[0m [1mno leaks found[0m
-[90m10:05AM[0m [32mINF[0m [1mscanned ~76538 bytes (76.54 KB) in 34.4ms[0m
-[90m10:05AM[0m [32mINF[0m [1mno leaks found[0m
-[90m10:05AM[0m [32mINF[0m [1mscanned ~110224 bytes (110.22 KB) in 84.4ms[0m
-[90m10:05AM[0m [32mINF[0m [1mno leaks found[0m
-[90m10:05AM[0m [32mINF[0m [1mscanned ~490 bytes (490 bytes) in 10.5ms[0m
-[90m10:05AM[0m [32mINF[0m [1mno leaks found[0m
+[90m10:41AM[0m [32mINF[0m [1mscanned ~15704315 bytes (15.70 MB) in 4.15s[0m
+[90m10:41AM[0m [32mINF[0m [1mno leaks found[0m
+[90m10:41AM[0m [32mINF[0m [1mscanned ~316746 bytes (316.75 KB) in 97.6ms[0m
+[90m10:41AM[0m [32mINF[0m [1mno leaks found[0m
+[90m10:41AM[0m [32mINF[0m [1mscanned ~53766 bytes (53.77 KB) in 23.6ms[0m
+[90m10:41AM[0m [32mINF[0m [1mno leaks found[0m
+[90m10:41AM[0m [32mINF[0m [1mscanned ~16447 bytes (16.45 KB) in 16.1ms[0m
+[90m10:41AM[0m [32mINF[0m [1mno leaks found[0m
+[90m10:41AM[0m [32mINF[0m [1mscanned ~81473 bytes (81.47 KB) in 55.8ms[0m
+[90m10:41AM[0m [32mINF[0m [1mno leaks found[0m
+[90m10:41AM[0m [32mINF[0m [1mscanned ~111894 bytes (111.89 KB) in 104ms[0m
+[90m10:41AM[0m [32mINF[0m [1mno leaks found[0m
+[90m10:41AM[0m [32mINF[0m [1mscanned ~490 bytes (490 bytes) in 11.2ms[0m
+[90m10:41AM[0m [32mINF[0m [1mno leaks found[0m

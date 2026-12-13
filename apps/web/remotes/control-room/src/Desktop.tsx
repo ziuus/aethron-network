@@ -118,7 +118,6 @@ const LIVE_TEMPLATE = {
       tempMaxC: 8,
       shelfLifeHours: 72,
       unitValue: 2200,
-      substituteFor: [],
     },
   ],
   batches: [
@@ -129,7 +128,7 @@ const LIVE_TEMPLATE = {
       qty: 120,
       locationId: 'HUB-LIVE',
       producedAt: '2026-11-12T06:00:00.000Z',
-      expiresAt: '2026-11-15T06:00:00.000Z',
+      expiresAt: '2028-11-15T06:00:00.000Z',
       state: 'available',
       unitCost: 2200,
     },
@@ -142,21 +141,26 @@ const LIVE_TEMPLATE = {
       locationId: 'HOSP-LIVE',
       productId: 'vaccine',
       qtyRequested: 80,
-      earliestAt: '2026-11-12T08:00:00.000Z',
-      latestAt: '2026-11-12T18:00:00.000Z',
+      earliestAt: '2026-12-13T00:00:00.000Z',
+      latestAt: '2026-12-20T00:00:00.000Z',
       priority: 'critical',
       protected: true,
-      servedQty: 0,
-      lateServedQty: 0,
-      historicalMissQty: 0,
-      backlogQty: 80,
-      status: 'open',
-      allowedSubstituteProductIds: [],
       source: 'contract',
       unitValue: 2200,
     },
   ],
-  resources: [],
+  vehicles: [
+    {
+      id: 'VEH-LIVE-01',
+      name: 'Cold Van LIVE-01',
+      locationId: 'HUB-LIVE',
+      reefer: true,
+      capacityKg: 1200,
+      costPerKm: 90,
+      availableFrom: '2026-12-13T00:00:00.000Z',
+      availableTo: '2026-12-20T00:00:00.000Z',
+    },
+  ],
   shipments: [],
 };
 
@@ -170,13 +174,15 @@ export function Desktop(w: Workspace) {
   const [importError, setImportError] = useState('');
   const [importBusy, setImportBusy] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
-  const [quickKind, setQuickKind] = useState<'location' | 'batch' | 'requirement' | 'telemetry'>('location');
+  const [quickKind, setQuickKind] = useState<'location' | 'batch' | 'requirement' | 'shipment' | 'telemetry'>('location');
   const [quickId, setQuickId] = useState('');
   const [quickName, setQuickName] = useState('');
   const [quickLoc, setQuickLoc] = useState('');
+  const [quickDest, setQuickDest] = useState('');
   const [quickProduct, setQuickProduct] = useState('vaccine');
   const [quickQty, setQuickQty] = useState('60');
   const [quickTemp, setQuickTemp] = useState('4.2');
+  const [quickDriver, setQuickDriver] = useState('Asha');
   const [quickBusy, setQuickBusy] = useState(false);
   const [quickMsg, setQuickMsg] = useState('');
   const [notifications, setNotifications] = useState(false);
@@ -261,6 +267,26 @@ export function Desktop(w: Workspace) {
           unitCost: 1500,
         });
         setQuickMsg(`Batch ${id} added at ${locationId}.`);
+      } else if (quickKind === 'shipment') {
+        const id = quickId.trim() || `SH-${Date.now().toString().slice(-4)}`;
+        const originLocationId = quickLoc.trim() || s?.locations[0]?.id;
+        const destinationLocationId = quickDest.trim() || s?.locations[1]?.id;
+        if (!originLocationId || !destinationLocationId) throw new Error('Origin and destination locations required.');
+        const batchId = s?.batches.find((b) => b.locationId === originLocationId)?.id ?? `BATCH-${originLocationId}`;
+        await w.client.record('shipment', {
+          id,
+          vehicleId: `VEH-${id}`,
+          originLocationId,
+          destinationLocationId,
+          departAt: nowIso,
+          etaAt: new Date(Date.now() + 3 * 3_600_000).toISOString(),
+          status: 'planned',
+          reefer: true,
+          distanceKm: 95,
+          driver: quickDriver.trim() || 'Asha',
+          cargo: [{ batchId, productId: quickProduct.trim() || 'vaccine', qty: Math.max(1, Number(quickQty) || 40), verifiedQty: 0 }],
+        });
+        setQuickMsg(`Shipment ${id} scheduled (${originLocationId} → ${destinationLocationId}).`);
       } else {
         const id = quickId.trim() || `REQ-${Date.now().toString().slice(-4)}`;
         const locationId = quickLoc.trim() || s?.locations[0]?.id;
@@ -445,7 +471,7 @@ export function Desktop(w: Workspace) {
               >
                 <div className="quick-intake">
                   <div className="stage-tabs">
-                    {(['location', 'batch', 'requirement', 'telemetry'] as const)
+                    {(['location', 'batch', 'requirement', 'shipment', 'telemetry'] as const)
                       .filter((k) => supervisor || k === 'telemetry')
                       .map((k) => (
                         <button
@@ -472,14 +498,30 @@ export function Desktop(w: Workspace) {
                       onChange={(e) => setQuickName(e.target.value)}
                     />
                   )}
-                  {(quickKind === 'batch' || quickKind === 'requirement') && (
+                  {(quickKind === 'batch' || quickKind === 'requirement' || quickKind === 'shipment') && (
                     <>
                       <input
                         type="text"
-                        placeholder={`Location ID (${s?.locations[0]?.id ?? 'HUB-LIVE'})`}
+                        placeholder={quickKind === 'shipment' ? `Origin Location (${s?.locations[0]?.id ?? 'HUB-LIVE'})` : `Location ID (${s?.locations[0]?.id ?? 'HUB-LIVE'})`}
                         value={quickLoc}
                         onChange={(e) => setQuickLoc(e.target.value)}
                       />
+                      {quickKind === 'shipment' && (
+                        <>
+                          <input
+                            type="text"
+                            placeholder={`Destination Location (${s?.locations[1]?.id ?? 'HOSP-LIVE'})`}
+                            value={quickDest}
+                            onChange={(e) => setQuickDest(e.target.value)}
+                          />
+                          <input
+                            type="text"
+                            placeholder="Driver name (e.g. Asha)"
+                            value={quickDriver}
+                            onChange={(e) => setQuickDriver(e.target.value)}
+                          />
+                        </>
+                      )}
                       <input
                         type="text"
                         placeholder="Product ID (vaccine / insulin / milk / ors)"
