@@ -412,7 +412,7 @@ export default function Geo({
             ))}
           </svg>
         )}
-        {pins.map((p, idx) => {
+        {pins.map((p) => {
           const [x, y] = project(p.xy);
           const active = p.id === selected;
           return (
@@ -423,14 +423,15 @@ export default function Geo({
               style={{
                 left: x + '%',
                 top: y + '%',
-                marginTop: p.truck ? -26 - (active ? 8 : (idx % 3) * 4) : 0,
+                marginTop: p.truck ? -18 : 0,
+                padding: p.truck && !active ? '4px 7px' : undefined,
                 zIndex: active ? 9 : p.truck ? 5 : 2,
               }}
               aria-pressed={active}
               onClick={() => select(p.id)}
             >
-              {p.truck ? <Truck size={15} /> : <Warehouse size={14} />}
-              {p.truck ? (active ? p.name : p.name.split(' · ')[0]) : p.id}
+              {p.truck ? <Truck size={14} /> : <Warehouse size={13} />}
+              {p.truck ? (active ? p.name : null) : active ? p.id : null}
             </button>
           );
         })}
