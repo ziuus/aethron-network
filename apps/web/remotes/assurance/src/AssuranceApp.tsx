@@ -123,7 +123,7 @@ export function AssuranceApp({ apiBase }: { apiBase: string }) {
           </span>
           <div>
             <b>Sentinel</b>
-            <span>Assurance</span>
+            <span>Assurance · {snapshot?.mode==='live'?'Live Operations':snapshot?'Simulation':'Connecting'}</span>
           </div>
         </div>
         <div className="assurance-actions">
@@ -204,7 +204,7 @@ export function AssuranceApp({ apiBase }: { apiBase: string }) {
               <ArrowRight size={14} /> Dispatch intents
             </div>
             <div className="stat-value">{plans.reduce((sum, p) => sum + (p.dispatch?.length ?? 0), 0)}</div>
-            <div className="stat-hint">Simulated external sends</div>
+            <div className="stat-hint">{snapshot?.mode==='live'?'Physical adapter unavailable':'Simulated external sends'}</div>
           </div>
         </div>
 

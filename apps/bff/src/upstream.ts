@@ -12,6 +12,7 @@ export class UpstreamError extends Error {
 }
 
 export interface ApiClient {
+  manifest?(actor:Actor,input:unknown):Promise<unknown>;
   delivery?(actor: Actor, report?: unknown): Promise<unknown>;
   observations?(): Promise<{ store: string; metrics: Record<string, number> }>;
   snapshot(): Promise<NetworkSnapshot>;
@@ -31,6 +32,7 @@ export class HttpApiClient implements ApiClient {
   constructor(
     private readonly baseUrl = process.env.API_BASE_URL ?? 'http://localhost:4400',
     private readonly fetchImpl: typeof fetch = fetch,
+    private readonly mode: 'live' | 'simulation' = (process.env.OPERATING_MODE as 'live' | 'simulation') ?? 'simulation',
   ) {}
 
   async observations() {
@@ -48,7 +50,7 @@ export class HttpApiClient implements ApiClient {
   }
 
   private headers(actor?: Actor): Record<string, string> {
-    const headers: Record<string, string> = {};
+    const headers: Record<string, string> = {'x-operating-mode': this.mode};
     if (actor) {
       headers['x-actor-id'] = actor.id;
       headers['x-actor-role'] = actor.role;
@@ -62,7 +64,7 @@ export class HttpApiClient implements ApiClient {
   private async call<T>(path: string, init: RequestInit, actor?: Actor): Promise<T> {
     const response = await this.fetchImpl(`${this.baseUrl}${path}`, {
       signal: AbortSignal.timeout(10000),
-      ...init,
+      ...init,redirect:'error',
       headers: {
         ...this.headers(actor),
         ...(init.body ? { 'content-type': 'application/json' } : {}),
@@ -76,6 +78,7 @@ export class HttpApiClient implements ApiClient {
     return body as T;
   }
 
+  manifest(actor:Actor,input:unknown){return this.call('/api/v1/manifest',{method:'POST',body:JSON.stringify(input)},actor)}
   delivery(actor: Actor, report?: unknown) {
     return report === undefined
       ? this.call('/api/v1/delivery', { method: 'GET' }, actor)

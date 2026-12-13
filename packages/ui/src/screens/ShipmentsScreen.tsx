@@ -47,7 +47,7 @@ export function ShipmentsScreen({ snapshot }: { snapshot: NetworkSnapshot }) {
       {/* Header */}
       <View style={{ gap: spacing.sm }}>
         <H1 style={{ fontSize: wide ? 25 : 22 }}>Fleet status</H1>
-        <Body style={{ color: colors.textMuted }}>Simulation · {clockTime(snapshot.now)}</Body>
+        <Body style={{ color: colors.textMuted }}>{snapshot.mode==='live'?'Live Operations':'Simulation'} · {clockTime(snapshot.now)}</Body>
       </View>
 
       {/* Metrics */}

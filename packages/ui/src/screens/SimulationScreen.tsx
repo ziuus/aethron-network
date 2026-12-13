@@ -16,12 +16,13 @@ export function SimulationScreen({
 }) {
   const [stage, setStage] = useState('initial');
   const [busy, setBusy] = useState(false);
+  const [replace,setReplace]=useState(false);
   const [confirm, setConfirm] = useState(false);
   const [message, setMessage] = useState('');
   const [results, setResults] = useState<DemoResult['results']>();
   const [audit, setAudit] = useState<Awaited<ReturnType<UiClient['audit']>>['entries']>([]);
   async function run(name: string) {
-    setConfirm(false);
+    setReplace(false);setConfirm(false);
     setBusy(true);
     setMessage('');
     try {
@@ -37,7 +38,7 @@ export function SimulationScreen({
       setAudit([]);
       if (!result.results)
         setMessage(
-          result.reset
+          result.now&&!result.reset? 'Sandbox updated · '+clockTime(result.now)+' UTC':result.reset
             ? 'Demo reset.'
             : result.accepted
               ? 'Readings received. Review alerts and recovery.'
@@ -56,7 +57,9 @@ export function SimulationScreen({
       <Panel style={{ gap: 16 }}>
         <T variant="heading">Shipment faults</T>
         <Row style={{ gap: 10, flexWrap: 'wrap' }}>
-          <Button label="Temperature rise" disabled={busy} onPress={() => run('cold')} />
+          {['start','pause','resume','advance','delay','shortage','failure'].map(x=><Button key={x} label={x==='advance'?'+15 min':x==='failure'?'Fleet failure':x==='delay'?'Shipment delay':x} disabled={busy} onPress={()=>run(x)}/>)}
+          <Button label={replace?'Confirm sandbox replacement':'Hospital disruption'} onPress={()=>replace?run('hospital'):setReplace(true)} disabled={busy}/>
+          <Button label="Temperature rise"  disabled={busy} onPress={() => run('cold')} />
           <Button label="Stationary GPS" disabled={busy} variant="quiet" onPress={() => run('stall')} />
           {snapshot.demoReset && (
             <Button
@@ -67,7 +70,7 @@ export function SimulationScreen({
             />
           )}
         </Row>
-        {confirm && <T variant="small">This clears the shared in-memory demo. The audit stays available.</T>}
+        {confirm && <T variant="small">This clears the simulation ledger. The audit stays available.</T>}
       </Panel>
       {message ? <T>{message}</T> : null}
       <Panel style={{ gap: 16 }}>

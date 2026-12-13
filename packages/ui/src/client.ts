@@ -17,10 +17,12 @@ export interface DemoResult {
     donorsProtected: boolean;
   }[];
   accepted?: number;
-  reset?: boolean;
+  now?:string;running?:boolean;reset?: boolean;
 }
 export interface UiClient {
-  authOptions(): Promise<{ demo: boolean }>;
+  manifest(input: unknown): Promise<{ locations: number; shipments: number; requirements: number }>;
+  switchEnvironment():Promise<{mode:'live'|'simulation';origin:string}>;
+  authOptions(): Promise<{ demo: boolean;mode:'live'|'simulation';paired:boolean }>;
   delivery(): Promise<{ deliveries: Delivery[]; now: string }>;
   report(shipmentId: string, issue: DeliveryIssue): Promise<{ recorded: true }>;
   scenario(name: string): Promise<DemoResult>;
@@ -59,6 +61,8 @@ export function createHttpClient(baseUrl: string, getToken: () => string | undef
   const post = <T>(path: string, payload?: unknown) =>
     call<T>(path, { method: 'POST', body: JSON.stringify(payload ?? {}) });
   return {
+    manifest: (input) => post('/api/manifest', input),
+    switchEnvironment:()=>post('/api/environment/switch'),
     authOptions: () => call('/api/auth/options'),
     delivery: () => call('/api/delivery'),
     report: (shipmentId, issue) => post('/api/delivery/issues', { shipmentId, issue }),

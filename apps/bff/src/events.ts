@@ -10,6 +10,9 @@ export interface PushedEvent {
 
 export interface EventPublisher {
   readonly lag?: number;
+  readonly connected?:boolean;
+  readonly failures?:number;
+  archiveReady?():Promise<boolean>;
   readonly kind: string;
   start(handler: (event: PushedEvent) => void): Promise<void>;
   stop(): Promise<void>;
@@ -45,6 +48,9 @@ export function parseCdcMessage(value: Buffer | string | null): PushedEvent | un
  */
 export class KafkaCdcPublisher implements EventPublisher {
   readonly kind = 'debezium';
+  connected=false;
+  failures=0;
+  async archiveReady(){if(!this.archive)return false;await this.archive.db().command({ping:1});return true}
   private readonly backlog = new Map<number, number>();
   get lag() {
     return [...this.backlog.values()].reduce((n, v) => n + v, 0);
@@ -57,28 +63,32 @@ export class KafkaCdcPublisher implements EventPublisher {
 
   constructor(
     private readonly brokers: string[] = (process.env.KAFKA_BROKERS ?? 'localhost:9092').split(','),
-    private readonly topic = process.env.CDC_TOPIC ?? 'supplychain.public.outbox',
-    private readonly groupId = process.env.CDC_GROUP ?? 'sc-bff-cdc',
+    private readonly topic = process.env.OPERATING_MODE ? 'sentinel_'+process.env.OPERATING_MODE+'.public.outbox':process.env.CDC_TOPIC ?? 'supplychain.public.outbox',
+    private readonly groupId = (process.env.CDC_GROUP ?? 'sc-bff-cdc')+':'+(process.env.OPERATING_MODE??'simulation'),
   ) {}
 
   async start(handler: (event: PushedEvent) => void): Promise<void> {
+    if(this.archive)await this.archive.db().command({ping:1});
     this.handler = handler;
     const kafka = new Kafka({ clientId: 'sc-bff', brokers: this.brokers, retry: { retries: 5 } });
     this.consumer = kafka.consumer({ groupId: this.groupId });
     this.consumer.on(this.consumer.events.END_BATCH_PROCESS, ({ payload }) =>
       this.backlog.set(payload.partition, Math.max(0, Number(payload.offsetLag))),
     );
+    this.consumer.on(this.consumer.events.DISCONNECT,()=>{this.connected=false});
+    this.consumer.on(this.consumer.events.CRASH,()=>{this.connected=false;this.failures++});
+    this.consumer.on(this.consumer.events.GROUP_JOIN,()=>{this.connected=true});
     await this.consumer.connect();
     await this.consumer.subscribe({ topic: this.topic, fromBeginning: true });
     await this.consumer.run({
       eachMessage: async ({ topic, partition, message }) => {
         const event = parseCdcMessage(message.value);
-        if (!event) return;
+        if(!event){if(message.value)this.failures++;return}
         if (this.archive) {
           const _id = `${topic}:${partition}:${message.offset}`;
           await this.archive
             .db()
-            .collection<PushedEvent & { _id: string }>('history')
+            .collection<PushedEvent & { _id: string }> (process.env.OPERATING_MODE?'history_'+process.env.OPERATING_MODE:'history')
             .updateOne({ _id }, { $setOnInsert: event }, { upsert: true });
         }
         this.handler?.(event);

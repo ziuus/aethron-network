@@ -105,7 +105,13 @@ export default function Analysis({ s, plan, sh, req, panel, dark, pick, focus }:
     const samples = s.readings?.[sh.id] ?? [],
       products = s.products.filter((p) => sh.cargo.some((c) => c.productId === p.id)),
       p = products.find((p) => p.id === sku) ?? products[0];
-    if (!p || !samples.length) return <p>No recorded readings for {sh.id}. Run a shipment scenario in Demo.</p>;
+    if (!p || !samples.length)
+      return (
+        <p>
+          No recorded readings for {sh.id}.{' '}
+          {s.mode === 'live' ? 'Send authenticated telemetry to /api/v1/telemetry.' : 'Run a shipment scenario in Demo.'}
+        </p>
+      );
     const outside = (t: number) => t > p.tempMaxC || t < p.tempMinC;
     return (
       <>

@@ -18,6 +18,7 @@ const flag = (name: string): string | undefined => {
 const api = flag('--api') ?? process.env.API_URL ?? 'http://127.0.0.1:4400';
 if (process.env.API_URL && new URL(api).origin !== new URL(process.env.API_URL).origin)
   throw new Error('Set API_URL for a different API origin');
+if((await (await fetch(api+'/health')).json() as {mode?:string}).mode!=='simulation')throw new Error('Simulator requires sandbox');
 const stall = args.includes('--stall');
 const autoDispatch = !stall && !args.includes('--no-dispatch');
 const actor = { 'x-actor-role': 'dispatcher', 'x-actor-id': 'scenario-driver' };
@@ -28,7 +29,7 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     ...init,
     headers: {
       ...(init.body ? { 'content-type': 'application/json' } : {}),
-      ...actor,
+      ...actor,'x-operating-mode':'simulation',
       ...(process.env.API_SERVICE_KEY ? { 'x-service-key': process.env.API_SERVICE_KEY } : {}),
       ...(telemetryKey ? { 'x-api-key': telemetryKey } : {}),
       ...(init.headers as Record<string, string> | undefined),

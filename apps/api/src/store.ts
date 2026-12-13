@@ -47,6 +47,8 @@ export interface ApiStore {
   acknowledgeIncident(id: string, actor: Actor): Promise<boolean>;
   audit(actor: Actor, action: string, subject: string, detail: Record<string, unknown>): Promise<void>;
   auditEntries(): unknown[] | Promise<unknown[]>;
+  initialize?(s:NetworkSnapshot,expected:'live'|'simulation'):Promise<void>;
+  sandbox?(action:'reset'|'advance'|'shortage'|'failure'|'delay',baseline?:NetworkSnapshot):Promise<void>;
   resetDemo?(): void;
   close(): Promise<void>;
 }

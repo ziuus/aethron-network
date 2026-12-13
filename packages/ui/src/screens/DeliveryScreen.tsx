@@ -36,7 +36,7 @@ function Action({
     </Pressable>
   );
 }
-export function DeliveryScreen({ client, name, logout }: { client: UiClient; name: string; logout: () => void }) {
+export function DeliveryScreen({ client, name, logout,modeLabel }: { modeLabel:string;client: UiClient; name: string; logout: () => void }) {
   const [state, set] = useState<Awaited<ReturnType<UiClient['delivery']>>>(),
     [selected, pick] = useState(''),
     [issue, choose] = useState<DeliveryIssue>(),
@@ -107,7 +107,7 @@ export function DeliveryScreen({ client, name, logout }: { client: UiClient; nam
           </Row>
         </Row>
         <View style={{ gap: 5, paddingVertical: 7 }}>
-          <T variant="small">{name} · Driver · Simulation</T>
+          <T variant="small">{name} · Driver · {modeLabel}</T>
           <T variant="title" style={{ fontSize: 32, lineHeight: 40, letterSpacing: -1 }}>
             My delivery
           </T>

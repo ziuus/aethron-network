@@ -425,7 +425,7 @@ export default function Geo({
       <small>
         {mode === 'Vector' ? 'OpenFreeMap' : mode === 'Loading' ? 'Basemap loading' : 'Offline schematic'} ·{' '}
         {road ? 'Road advisory · ' + road.km.toFixed(1) + ' km · ' + road.minutes + ' min' : 'Schematic routes'} ·{' '}
-        {gps ? (samples.length > 1 ? 'Simulated GPS' : 'Simulated position · No trail') : 'No GPS'}
+        {gps ? s.mode==='live'?'Recorded GPS': (samples.length > 1 ? 'Simulated GPS' : 'Simulated position · No trail') : 'No GPS'}
       </small>
       {samples.length > 1 && (
         <div className="tools">

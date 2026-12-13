@@ -33,6 +33,7 @@ describe('postgres ledger', () => {
     const client = pg.getPgClient('supplychain');
     await client.connect();
     await client.query(schema);
+    await client.query("INSERT INTO operating_environment(mode,simulated_at) VALUES('simulation',$1)",[NOW]);
     await client.end();
     store = await createPgStore(URL, () => NOW);
     await store.seed(demoSnapshot(NOW));

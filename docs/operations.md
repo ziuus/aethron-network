@@ -32,7 +32,7 @@
 
 **Static analysis**: Configured Semgrep rules detect dynamic code execution (eval, Function constructor), disabled TLS validation, SQL concatenation without parameters, unsafe innerHTML assignments. Run via `scripts/scan.sh` or CI workflow.
 
-**Dependency scanning**: `npm audit` checks against npm advisory database, reports high+ severity vulnerabilities. Expo dependency findings are moderate and tracked separately.
+**Dependency scanning**: `npm audit` checks against npm advisory database, reports high+ severity vulnerabilities (`0` critical, `0` high). Three moderate advisories exist via `expo` → `@expo/fingerprint` → `minimatch` (ReDoS via globparts amplification and `minimatch.escape()` mismatch in `node_modules/@expo/fingerprint/node_modules/minimatch`); runtime API, BFF, and web bundles do not load `@expo/fingerprint`. Kept pinned without `--force` to avoid breaking Expo SDK 58.
 
 **Secret detection**: Gitleaks scans all committed files for hardcoded credentials, API keys, private keys. No secrets detected in source tree. Environment variables isolated in .env (gitignored).
 
@@ -79,5 +79,11 @@ This is a hackathon demonstration with **simulated execution** only:
 - Database migrations manual (would use Flyway/Liquibase in production)
 - No disaster recovery tested (backup/restore procedures needed)
 - Deployment configuration incomplete (Kubernetes manifests, Terraform, CI/CD pipelines required)
+
+**Backup and restore**:
+- **PostgreSQL (authoritative ledger)**: Separate logical dumps per bound database (`pg_dump -Fc -d sentinel_live -f sentinel_live.dump`, `pg_dump -Fc -d sentinel_simulation -f sentinel_simulation.dump`). Restore only into an empty database (`pg_restore -d sentinel_live sentinel_live.dump`) and verify `SELECT mode FROM operating_environment` equals the target service's `OPERATING_MODE` before starting API/BFF.
+- **MongoDB (CDC event archive)**: `mongodump --db sentinel_live --collection history_live` and `mongorestore` per environment collection (`history_live` vs `history_simulation`).
+- **Redis (ephemeral cache)**: Cache-aside only with 5s TTL; safe to flush (`FLUSHDB`) or rebuild automatically on miss.
+- **Debezium offsets**: Stored in Kafka Connect internal topics; if restoring PostgreSQL to an earlier point in time, re-register the connector (`PUT /connectors/sentinel_live/config`) with a fresh slot/offset or `snapshot.mode=initial`.
 
 **Next steps for production**: Replace simulation boundaries with real integrations, implement robust retry/circuit breaker patterns for external calls, add comprehensive load testing (sustained 10,000 req/s target), establish SLOs and alerting runbooks, security audit by external firm, penetration testing, disaster recovery drills, compliance certification (SOC 2, HIPAA if applicable).

@@ -56,7 +56,7 @@ export function OverviewScreen({ snapshot: s, busy, onReplan, onOpenPlan, onOpen
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
         <View style={{ gap: 4 }}>
           <H1 style={{ fontSize: wide ? 32 : 25, letterSpacing: -1 }}>Overview</H1>
-          <Small color={colors.textMuted}>Simulation · {time(s.now)}</Small>
+          <Small color={colors.textMuted}>{s.mode==='live'?'Live Operations':'Simulation'} · {time(s.now)}</Small>
         </View>
         {onReplan && (
           <Button onPress={onReplan} disabled={busy} loading={busy} size="md">

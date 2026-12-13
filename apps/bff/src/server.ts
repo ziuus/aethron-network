@@ -10,6 +10,7 @@ import type { ApiClient } from './upstream.js';
 import { UpstreamError } from './upstream.js';
 
 export interface BffOptions {
+  mode?:'live'|'simulation';
   api: ApiClient;
   cache?: Cache;
   events?: EventPublisher;
@@ -31,8 +32,12 @@ const bearer = (request: FastifyRequest): string | undefined => {
 };
 
 export async function buildBff(options: BffOptions): Promise<Bff> {
-  const secret = options.secret ?? process.env.JWT_SECRET ?? 'dev-only-secret-change-me';
-  if (secret === 'dev-only-secret-change-me' && process.env.NODE_ENV === 'production') {
+  const mode=options.mode??'simulation';
+  const live=mode==='live';
+  const rawSecret = options.secret ?? process.env.JWT_SECRET ?? 'dev-only-secret-change-me';
+  if(live&&(!options.users&&!process.env.BFF_USERS||rawSecret.length<32))throw new Error('Live credentials required');
+  const secret=mode+':'+rawSecret;
+  if (rawSecret === 'dev-only-secret-change-me' && process.env.NODE_ENV === 'production') {
     throw new Error('JWT_SECRET is required in production');
   }
   if (process.env.NODE_ENV === 'production' && !process.env.BFF_USERS && !options.users)
@@ -40,9 +45,15 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
   const users = options.users ?? userStore();
   const cache = options.cache ?? new MemoryCache();
   const events: EventPublisher = options.events ?? new NoopPublisher();
+  if(live&&!users.length)throw new Error('No live accounts configured');
   const ttl = options.dashboardTtlSeconds ?? 5;
 
   const app = Fastify({ logger: options.logger ? { redact: ['req.url', 'req.headers.authorization'] } : false });
+  app.addHook('onSend',async(request,reply,payload)=>{
+   reply.header('X-Content-Type-Options','nosniff').header('Referrer-Policy','no-referrer').header('X-Frame-Options','DENY');
+   if(request.url.startsWith('/api/'))reply.header('Cache-Control','private, no-store');
+   return payload;
+  });
   await app.register(cors, { origin: process.env.CORS_ORIGIN ?? false, credentials: true });
   await app.register(websocket);
 
@@ -78,6 +89,7 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
       reply.code(401).send({ error: 'authentication required' });
       return undefined;
     }
+    if (live) payload.permissions = payload.permissions.filter((p) => !['plan:execute', 'simulator:run'].includes(p));
     return payload;
   };
 
@@ -102,8 +114,23 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
     permissions: payload.permissions,
   });
 
+  app.get('/ready',async(_,reply)=>{
+    const checks={api:false,cache:false,consumer:events.kind!=='disabled'&&events.connected!==false,connector:false,archive:false};
+    try{
+      const key='bff:'+mode+':readiness';await cache.set(key,'ok',5);checks.cache=await cache.get(key)==='ok'&&cache.kind==='redis';
+      const metrics=await options.api.observations?.();checks.api=!!metrics;
+      checks.archive=await events.archiveReady?.()??false;
+      if(process.env.CONNECT_STATUS_URL){
+        const r=await fetch(process.env.CONNECT_STATUS_URL,{signal:AbortSignal.timeout(2500)});
+        const data=await r.json() as {connector:{state:string};tasks:{state:string}[]};
+        checks.connector=r.ok&&data.connector.state==='RUNNING'&&data.tasks.length>0&&data.tasks.every(t=>t.state==='RUNNING');
+      }
+    }catch{ /* an unverified dependency stays false */ }
+    const ready=Object.values(checks).every(Boolean);
+    return reply.code(ready?200:503).send({mode,ready,checks,processingFailures:events.failures??0})
+  });
   app.get('/health', async () => ({
-    status: 'ok',
+    status: 'ok',mode,
     cache: cache.kind,
     cdc: events.kind,
     lastObservedLag: events.lag,
@@ -112,7 +139,7 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
 
   const attempts = new Map<string, { until: number; count: number }>();
   app.get('/api/auth/options', async () => ({
-    demo: process.env.NODE_ENV !== 'production' && !options.users && !process.env.BFF_USERS,
+    mode,paired:!!process.env.OTHER_BFF_ORIGIN,demo: !live&&process.env.NODE_ENV !== 'production' && !options.users && !process.env.BFF_USERS,
   }));
   for (const method of ['GET', 'POST'] as const) {
     app.route({
@@ -130,6 +157,25 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
       },
     });
   }
+  if(live)app.post('/api/manifest',async(request,reply)=>{
+    const user=requirePermission(request,reply,'audit:read');
+    if(!user)return;
+    if(!options.api.manifest)return reply.code(503).send({error:'Intake unavailable'});
+    return command(reply,()=>options.api.manifest!(actorOf(user),request.body));
+  });
+  app.post('/api/environment/switch',async(request,reply)=>{
+    const user=authenticate(request,reply);
+    if(!user)return;
+    if(!['supervisor','admin'].includes(user.role))return reply.code(403).send({error:'Supervisor required'});
+    const url=process.env.OTHER_BFF_ORIGIN;
+    if(!url)return reply.code(503).send({error:'Second environment is not configured'});
+    const target=new URL(url);
+    if(!['http:','https:'].includes(target.protocol)||target.origin!==url)return reply.code(503).send({error:'Invalid environment origin'});
+    const expected=live?'simulation':'live';
+    const health=await fetch(target.origin+'/health',{redirect:'error',signal:AbortSignal.timeout(3000)}).catch(()=>null);
+    if(!health?.ok||(await health.json() as {mode?:string}).mode!==expected)return reply.code(503).send({error:'Destination unavailable'});
+    return {mode:expected,origin:target.origin};
+  });
   app.post('/api/auth/login', async (request, reply) => {
     const now = Date.now();
     for (const [ip, value] of attempts) if (value.until <= now) attempts.delete(ip);
@@ -138,6 +184,7 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
     if (++bucket.count > 30) return reply.code(429).send({ error: 'Try again in one minute' });
     const result = login(users, request.body as LoginRequest, secret);
     if (!result) return reply.code(401).send({ error: 'invalid credentials' });
+    if(live)result.user.permissions=result.user.permissions.filter(p=>!['plan:execute','simulator:run'].includes(p));
     return result;
   });
 
@@ -147,6 +194,7 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
     const observation = await options.api.observations();
     return {
       ...observation,
+      mode,
       hits,
       misses,
       cache: cache.kind,
@@ -155,6 +203,11 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
       archive: events.kind === 'debezium' && !!process.env.MONGO_URL,
       clients: sockets.size,
       recent,
+      integrations: {
+        telemetryGateway: !live || process.env.TELEMETRY_API_KEY ? 'configured' : 'unconfigured',
+        dispatchAdapter: live ? 'unavailable' : 'simulated',
+        receiptAdapter: live ? 'unavailable' : 'simulated',
+      },
     };
   });
 
@@ -164,18 +217,18 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
     return options.api.audit(actorOf(user));
   });
 
-  if (process.env.NODE_ENV !== 'production') {
+  if (!live) {
     app.post('/api/simulator/:name', async (request, reply) => {
       const user = requirePermission(request, reply, 'simulator:run');
       if (!user) return;
       const { name } = request.params as { name: string };
-      if (!['cold', 'stall', 'compound', 'reset'].includes(name))
+      if (!['cold','stall','delay','hospital','compound','reset','start','pause','resume','advance','shortage','failure'].includes(name))
         return reply.code(400).send({ error: 'Unknown scenario' });
       const actor = actorOf(user);
       return command(reply, async () => {
-        if (name === 'compound' || name === 'reset') return options.api.scenario(name, actor);
+        if (name !== 'cold' && name !== 'stall') return options.api.scenario(name, actor);
         const s = await options.api.snapshot();
-        const target = s.shipments.find((x) => x.reefer && x.status === 'in_transit');
+        const target = s.shipments.find((x) => x.reefer && ['in_transit', 'delayed'].includes(x.status));
         if (!target) throw new UpstreamError(409, 'No active refrigerated shipment');
         const result = await options.api.telemetry({ events: readings(target.id, s.now, name === 'stall') });
         await options.api.cycle(actor);
@@ -187,7 +240,7 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
   app.get('/api/dashboard', async (request, reply) => {
     const payload = requirePermission(request, reply, 'read');
     if (!payload) return;
-    const key = `bff:dashboard:${payload.role}:${version}`;
+    const key = `bff:${mode}:dashboard:${payload.role}:${version}`;
     const cached = await cache.get(key);
     if (cached) {
       hits++;
@@ -196,9 +249,10 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
     }
     const generation = version;
     const snapshot = await options.api.snapshot();
+    if(snapshot.mode&&snapshot.mode!==mode)return reply.code(503).send({error:'Wrong environment'});
     if (generation !== version) return options.api.snapshot();
     if (version === 0) version = snapshot.version;
-    const fullKey = `bff:dashboard:${payload.role}:${version}`;
+    const fullKey = `bff:${mode}:dashboard:${payload.role}:${version}`;
     await cache.set(fullKey, JSON.stringify(snapshot), ttl);
     misses++;
     reply.header('x-cache', 'MISS').header('x-snapshot-version', String(version));
@@ -218,6 +272,7 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
     app.get(path, async (request, reply) => {
       if (!requirePermission(request, reply, 'read')) return;
       const snapshot = await options.api.snapshot();
+      if (snapshot.mode && snapshot.mode !== mode) return reply.code(503).send({ error: 'Wrong environment' });
       return pick(snapshot);
     });
   }
@@ -225,6 +280,7 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
   app.get('/api/shipments/:id/telemetry', async (request, reply) => {
     if (!requirePermission(request, reply, 'read')) return;
     const snapshot = await options.api.snapshot();
+    if (snapshot.mode && snapshot.mode !== mode) return reply.code(503).send({ error: 'Wrong environment' });
     const shipment = snapshot.shipments.find((s) => s.id === (request.params as { id: string }).id);
     if (!shipment) return reply.code(404).send({ error: 'unknown shipment' });
     return {
@@ -235,13 +291,24 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
     };
   });
 
-  for (const action of ['reserve', 'dispatch'] as const) {
-    app.post(`/api/plans/:id/${action}`, async (request, reply) => {
-      const payload = requirePermission(request, reply, action === 'reserve' ? 'plan:authorize' : 'plan:execute');
+  app.post('/api/plans/:id/reserve', async (request, reply) => {
+    const payload = requirePermission(request, reply, 'plan:authorize');
+    if (!payload) return;
+    return command(reply, () => options.api.reserve((request.params as { id: string }).id, actorOf(payload)));
+  });
+
+  app.post('/api/plans/:id/dispatch', async (request, reply) => {
+    if (live) {
+      const payload = authenticate(request, reply);
       if (!payload) return;
-      return command(reply, () => options.api[action]((request.params as { id: string }).id, actorOf(payload)));
-    });
-  }
+      if (!['dispatcher', 'supervisor', 'admin'].includes(payload.role))
+        return reply.code(403).send({ error: 'missing permission plan:execute' });
+      return reply.code(409).send({ error: 'Physical dispatch and receipt adapters are not configured' });
+    }
+    const payload = requirePermission(request, reply, 'plan:execute');
+    if (!payload) return;
+    return command(reply, () => options.api.dispatch((request.params as { id: string }).id, actorOf(payload)));
+  });
 
   app.post('/api/plans/:id/authorize', async (request, reply) => {
     const payload = requirePermission(request, reply, 'plan:authorize');
@@ -250,6 +317,13 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
   });
 
   app.post('/api/plans/:id/execute', async (request, reply) => {
+    if (live) {
+      const payload = authenticate(request, reply);
+      if (!payload) return;
+      if (!['dispatcher', 'supervisor', 'admin'].includes(payload.role))
+        return reply.code(403).send({ error: 'missing permission plan:execute' });
+      return reply.code(409).send({ error: 'Physical dispatch and receipt adapters are not configured' });
+    }
     const payload = requirePermission(request, reply, 'plan:execute');
     if (!payload) return;
     return command(reply, () =>
@@ -293,7 +367,9 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
   }
 
   app.setErrorHandler((error, _request, reply) => {
-    reply.code((error as { statusCode?: number }).statusCode ?? 500).send({ error: (error as Error).message });
+    const status=(error as {statusCode?:number}).statusCode??500;
+    if(status>=500)_request.log.error(error);
+    reply.code(status).send({error:status>=500?'Service unavailable':(error as Error).message});
   });
 
   app.get('/ws', { websocket: true }, (socket, request) => {

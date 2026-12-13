@@ -237,3 +237,11 @@ CREATE TABLE IF NOT EXISTS network_revision (
 );
 INSERT INTO network_revision(singleton) VALUES (true) ON CONFLICT DO NOTHING;
 ALTER TABLE shipments ADD COLUMN IF NOT EXISTS quality_hold boolean NOT NULL DEFAULT false;
+
+-- Bind a database once at provisioning. The application never changes its mode.
+CREATE TABLE IF NOT EXISTS operating_environment (
+ singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+ mode text NOT NULL CHECK(mode IN ('simulation','live')),
+ simulated_at timestamptz,
+ CHECK(mode='simulation' OR simulated_at IS NULL)
+);

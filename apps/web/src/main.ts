@@ -1,6 +1,10 @@
 import '@fontsource-variable/manrope/index.css';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import 'reactflow/dist/style.css';
+if(location.hash==='#enter'){
+ localStorage.removeItem('sentinel.session');sessionStorage.removeItem('sentinel.session');
+ history.replaceState(null,'',location.pathname);
+}
 document.documentElement.dataset.mode = localStorage.getItem('sentinel.mode') ?? 'light';
 interface RemoteProps {
   apiBase: string;

@@ -2,7 +2,7 @@ import { demoSnapshot, projectNetwork, runCycle } from '@sc/domain';
 import { MemoryStore } from '../../api/src/memory-store.js';
 
 // Isolated simulated network. Times are UTC, quantities are doses.
-export async function compound(stage: 'initial' | 'backup' | 'short') {
+export function compoundInputs(stage: 'initial' | 'backup' | 'short') {
   const s = structuredClone(demoSnapshot());
   const at = (time: string) => '2026-11-12T' + time + ':00.000Z';
   s.now = at(stage === 'initial' ? '10:30' : '10:45');
@@ -50,20 +50,26 @@ export async function compound(stage: 'initial' | 'backup' | 'short') {
     if (capacity)
       s.resources.push({ ...truck, locationId, id: locationId + '-' + capacity, capacityKg: capacity, costPerKm: 20 });
   }
-  const store = new MemoryStore(s);
-  await store.ingestTelemetry([
+  const events = [
     {
       eventId: 'breach',
       shipmentId: 'SH-1',
       observedAt: at('10:30'),
       recordedAt: at('10:30'),
       seq: 1,
-      source: 'device',
+      source: 'device' as const,
       lat: 10,
       lon: 76,
       tempC: 11,
     },
-  ]);
+  ];
+  return {s,events,hospital};
+}
+
+export async function compound(stage:'initial'|'backup'|'short'){
+  const {s,events,hospital}=compoundInputs(stage);
+  const store=new MemoryStore(s);
+  await store.ingestTelemetry(events);
   const before = await store.loadSnapshot();
   const cycle = runCycle(before, await store.telemetryHistory());
   await store.saveCycle(cycle);

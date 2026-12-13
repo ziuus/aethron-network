@@ -28,7 +28,7 @@ export function NetworkScreen({ s, open }: { s: NetworkSnapshot; open: (id: stri
   return (
     <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 50 }}>
       <T variant="title">Network</T>
-      <T variant="small">Simulation · Schematic · {utc(s.now)} UTC</T>
+      <T variant="small">{s.mode==='live'?'Live Operations':'Simulation'} · Schematic · {utc(s.now)} UTC</T>
       <Row style={{ flexWrap: 'wrap', gap: 8 }}>
         {s.shipments.map((t) => (
           <Button

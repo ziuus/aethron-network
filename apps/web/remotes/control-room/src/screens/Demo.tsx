@@ -24,13 +24,14 @@ export function DemoScreen({ ctx }: { ctx: ScreenContext }) {
   const s = ctx.snapshot;
   const [stage, setStage] = useState('initial');
   const [busy, setBusy] = useState(false);
+  const [replace,setReplace]=useState(false);
   const [confirm, setConfirm] = useState(false);
   const [message, setMessage] = useState('');
   const [results, setResults] = useState<DemoResult['results']>();
   const [audit, setAudit] = useState<Awaited<ReturnType<ScreenContext['client']['audit']>>['entries']>([]);
 
   async function run(name: string) {
-    setConfirm(false);
+    setReplace(false);setConfirm(false);
     setBusy(true);
     setMessage('');
     try {
@@ -46,7 +47,7 @@ export function DemoScreen({ ctx }: { ctx: ScreenContext }) {
       setAudit([]);
       if (!result.results) {
         setMessage(
-          result.reset
+          result.now&&!result.reset? 'Sandbox updated · '+clockTime(result.now)+' UTC':result.reset
             ? 'Demo reset. Baseline restored.'
             : result.accepted
               ? 'Readings received. Review alerts and recovery.'
@@ -72,6 +73,12 @@ export function DemoScreen({ ctx }: { ctx: ScreenContext }) {
         }
       />
 
+      <div className="sandbox-clock">
+        <TimerReset size={19}/><strong>{clockTime(s.now)} UTC</strong>
+        <span>{s.simulationRunning?'Running · +15 min every 30s':'Clock paused'}</span>
+        {s.simulationRunning?<button disabled={busy} onClick={()=>run('pause')}>Pause</button>:<button disabled={busy} onClick={()=>run(s.version>2?'resume':'start')}>{s.version>2?'Resume':'Start simulation'}</button>}
+        <button disabled={busy} onClick={()=>run('advance')}>+15 min</button>
+      </div>
       <div className="stat-row">
         <Stat
           label="Snapshot version"
@@ -100,11 +107,15 @@ export function DemoScreen({ ctx }: { ctx: ScreenContext }) {
 
       <div className="demo-grid">
         <Card
-          title="Shipment faults"
+          title="Disruptions"
           meta="Reefers, GPS and dispatch telemetry"
           action={<Chip tone="neutral">Ingest path</Chip>}
         >
           <div className="scenario-grid">
+            <Scenario icon={<FlaskConical size={18}/>} title={replace?'Confirm replacement':'Hospital disruption'} text="Replace sandbox with the compound case. Review plans in Recovery." onRun={()=>replace?run('hospital'):setReplace(true)} busy={busy} tone="brand"/>
+            <Scenario icon={<TimerReset size={18}/>} title="Shipment delay" text="Push an active ETA past deadline." onRun={()=>run('delay')} busy={busy} tone="warn"/>
+            <Scenario icon={<TrendingDown size={18}/>} title="Stock shortage" text="Block uncommitted stock." onRun={()=>run('shortage')} busy={busy} tone="warn"/>
+            <Scenario icon={<Truck size={18}/>} title="Fleet outage" text="Withdraw transport capacity." onRun={()=>run('failure')} busy={busy} tone="bad"/>
             <Scenario
               icon={<Snowflake size={18} />}
               title="Temperature rise"
@@ -124,7 +135,7 @@ export function DemoScreen({ ctx }: { ctx: ScreenContext }) {
             <Scenario
               icon={<Truck size={18} />}
               title="Compound recovery"
-              text="Hospital A · 500 doses due by 14:00 UTC · compares backup supply options."
+              text="Isolated comparison · does not change the ledger."
               onRun={() => run('compound')}
               busy={busy}
               tone="brand"
@@ -134,7 +145,7 @@ export function DemoScreen({ ctx }: { ctx: ScreenContext }) {
               title={confirm ? 'Confirm reset' : 'Reset demo'}
               text={
                 confirm
-                  ? 'Clears the shared in-memory demo. Audit history stays available.'
+                  ? 'Clears the simulation ledger. Audit history stays available.'
                   : `Restore the baseline snapshot${s.demoReset ? '' : ' (unavailable on this dataset)'}.`
               }
               onRun={() => (confirm ? run('reset') : setConfirm(true))}
@@ -146,7 +157,7 @@ export function DemoScreen({ ctx }: { ctx: ScreenContext }) {
           {message ? <p className="demo-message">{message}</p> : null}
         </Card>
 
-        <Card title="Compound outcome" meta="Verified service against the 500-dose demand">
+        <Card title="Compound outcome" meta="Isolated comparison · 500 doses">
           {results?.length ? (
             <>
               <div className="stage-tabs">

@@ -537,8 +537,17 @@ export interface Policy {
 // Snapshot fed to the pure engine
 // ---------------------------------------------------------------------------
 
+export interface IntegrationStatus {
+  telemetryGateway: 'configured' | 'unconfigured';
+  dispatchAdapter: 'simulated' | 'unavailable';
+  receiptAdapter: 'simulated' | 'unavailable';
+}
+
 export interface NetworkSnapshot {
+  mode?:'live'|'simulation';
+  simulationRunning?:boolean;
   demoReset?: boolean;
+  integrations?: IntegrationStatus;
   outlook?: Record<string, { onTimeQty: number; gapAtDeadline: number }>;
   restocks?: { requirementId: string; source: string; km: number; qty: number; skipped: string[] }[];
   transferable?: Record<string, number>;
@@ -579,6 +588,7 @@ export interface RawTelemetryEvent {
 }
 
 export type DomainEventType =
+  | 'simulation.changed'
   | 'telemetry.ingested'
   | 'shipment.updated'
   | 'incident.detected'

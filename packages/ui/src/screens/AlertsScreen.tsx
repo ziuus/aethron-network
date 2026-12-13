@@ -8,10 +8,10 @@ import { clockTime, titleCase } from '../format';
 interface Props {
   snapshot: NetworkSnapshot;
   busyId?: string;
-  onAck: (incidentId: string) => void;
+  supervisor?:boolean;onAck: (incidentId: string) => void;
 }
 
-export function AlertsScreen({ snapshot, busyId, onAck }: Props) {
+export function AlertsScreen({ snapshot, busyId, onAck,supervisor }: Props) {
   const [filter, setFilter] = useState<'active' | 'all' | 'critical'>('active');
   const incidents = useMemo(
     () =>
@@ -85,7 +85,7 @@ export function AlertsScreen({ snapshot, busyId, onAck }: Props) {
                     Awaiting evidence
                   </T>
                 ) : null}
-                {!closed && incident.status !== 'investigating' ? (
+                {!closed && (supervisor||incident.severity!=='critical')&& incident.status !== 'investigating' ? (
                   <View style={{ marginLeft: 'auto' }}>
                     <Button
                       label={busyId === incident.id ? 'Acknowledging…' : 'Acknowledge'}

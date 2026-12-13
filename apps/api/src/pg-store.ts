@@ -20,7 +20,7 @@ import type {
 } from '@sc/contracts';
 import type { CycleResult } from '@sc/domain';
 import {
-  authorizePlan,
+  demoSnapshot,authorizePlan,
   buildDispatchSequence,
   detectAll,
   executePlan,
@@ -37,13 +37,16 @@ const num = (value: unknown): number => (value == null ? 0 : Number(value));
 const json = (value: unknown): string => JSON.stringify(value ?? null);
 const iso = (value: unknown): string => new Date(value as string).toISOString();
 
-export async function createPgStore(connectionString: string, clock?: () => string): Promise<PgStore> {
+export async function createPgStore(connectionString: string, clock?: () => string,mode:'live'|'simulation'='simulation'): Promise<PgStore> {
   const pool = new pg.Pool({ connectionString, max: 10, idleTimeoutMillis: 30_000 });
   pool.on('error', (error: Error) => {
     if ((error as { code?: string }).code !== '57P01') console.error('postgres pool error', error);
   });
-  await pool.query('SELECT 1');
-  return new PgStore(pool, clock);
+  try{
+    const binding=await pool.query('SELECT mode FROM operating_environment');
+    if(binding.rows[0]?.mode!==mode)throw new Error('Database environment mismatch. Provision an explicitly bound database.');
+    return new PgStore(pool,clock,mode);
+  }catch(error){await pool.end();throw error}
 }
 
 export class PgStore implements ApiStore {
@@ -52,6 +55,7 @@ export class PgStore implements ApiStore {
   constructor(
     private readonly pool: pg.Pool,
     private readonly clock: () => string = () => new Date().toISOString(),
+    private readonly mode:'live'|'simulation'='simulation',
   ) {}
 
   private async q<T extends Row = Row>(client: Client, text: string, values: unknown[] = []): Promise<T[]> {
@@ -88,7 +92,7 @@ export class PgStore implements ApiStore {
     const incidents = await this.q(client, 'SELECT * FROM incidents ORDER BY id');
     const plans = await this.q(client, 'SELECT * FROM plans ORDER BY id');
     const meta = await this.q(client, 'SELECT version FROM network_revision');
-    const now = this.clock();
+    const now=this.mode==='live'?this.clock():iso((await this.q(client,'SELECT simulated_at FROM operating_environment'))[0].simulated_at??demoSnapshot().now);
     return {
       now,
       version: Math.max(1, num(meta[0]?.version)),
@@ -135,12 +139,41 @@ export class PgStore implements ApiStore {
     };
   }
 
+  async sandbox(action:'reset'|'advance'|'shortage'|'failure'|'delay',baseline?:NetworkSnapshot){
+    if(this.mode!=='simulation')throw new Error('Sandbox only');
+    const client=await this.pool.connect();
+    try{
+      await client.query('BEGIN');
+      await client.query('SELECT version FROM network_revision FOR UPDATE');
+      if((await this.q(client,'SELECT mode FROM operating_environment FOR UPDATE'))[0]?.mode!=='simulation')throw new Error('Not a sandbox');
+      if(action==='reset'){
+        await client.query('DELETE FROM resource_claims; DELETE FROM telemetry; DELETE FROM shipment_cargo; DELETE FROM plans; DELETE FROM incidents; DELETE FROM evidence; DELETE FROM holdings; DELETE FROM requirements; DELETE FROM shipments; DELETE FROM batches; DELETE FROM resources; DELETE FROM products; DELETE FROM locations; DELETE FROM processed_events; DELETE FROM cycle_runs');
+        await this.persistSnapshot(client,baseline??demoSnapshot());
+        await client.query('UPDATE operating_environment SET simulated_at=$1',[(baseline??demoSnapshot()).now]);
+      }
+      await this.advanceRevision(client);
+      await this.appendEvent(client,{id:'sandbox:'+action+':'+Date.now(),type:'simulation.changed',aggregate:{type:'sandbox',id:'simulation'},version:1,occurredAt:new Date().toISOString(),payload:{action}} as DomainEvent);
+      if(action==='advance')await client.query("UPDATE operating_environment SET simulated_at=coalesce(simulated_at,$1::timestamptz)+interval '15 minutes'",[demoSnapshot().now]);
+      if(action==='shortage')await client.query('UPDATE holdings SET unavailable=on_hand-encumbered-reserved');
+      if(action==='failure')await client.query("UPDATE resources SET available_from=available_to WHERE kind='vehicle'");
+      if(action==='delay')await client.query("UPDATE shipments SET status='delayed', eta_at=eta_at+interval '90 minutes' WHERE id=(SELECT id FROM shipments WHERE status='in_transit' ORDER BY id LIMIT 1)");
+      await client.query('COMMIT');
+    }catch(e){await client.query('ROLLBACK');throw e}finally{client.release()}
+  }
+
   async seed(snapshot: NetworkSnapshot): Promise<void> {
+    if(this.mode!=='simulation')throw new Error('Cannot seed live operations');
+    return this.initialize(snapshot,'simulation');
+  }
+  async initialize(snapshot: NetworkSnapshot,expected:'live'|'simulation'): Promise<void> {
+    if(expected!==this.mode)throw new Error('Wrong database mode');
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
       await client.query('SELECT version FROM network_revision FOR UPDATE');
+      if((await this.q(client,'SELECT mode FROM operating_environment FOR UPDATE'))[0]?.mode!==expected||(await this.q(client,'SELECT id FROM locations LIMIT 1')).length)throw new Error('Requires an empty bound database');
       await this.persistSnapshot(client, snapshot);
+      await this.advanceRevision(client);
       await client.query('COMMIT');
     } catch (error) {
       await client.query('ROLLBACK');
@@ -288,7 +321,7 @@ export class PgStore implements ApiStore {
       if (!rows[0]) throw new Error(`unknown plan ${planId}`);
       const plan = rows[0].plan as RecoveryPlan;
       const snapshot = await this.loadSnapshotWith(client);
-      const result = authorizePlan({ ...snapshot, now: this.clock() }, plan, actor);
+      const result = authorizePlan(snapshot, plan, actor);
       plan.authorization = result;
       if (result.decision === 'authorized') plan.status = 'authorized';
       await this.upsertPlan(client, plan);
@@ -304,6 +337,7 @@ export class PgStore implements ApiStore {
   }
 
   async dispatch(planId: string): Promise<DispatchIntent[]> {
+    if(this.mode==='live')throw new Error('Dispatch adapter unavailable');
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
@@ -312,7 +346,7 @@ export class PgStore implements ApiStore {
       if (!rows[0]) throw new Error(`unknown plan ${planId}`);
       const plan = rows[0].plan as RecoveryPlan;
       const snapshot = await this.loadSnapshotWith(client);
-      const intents = buildDispatchSequence({ ...snapshot, now: this.clock() }, plan);
+      const intents = buildDispatchSequence(snapshot, plan);
       if (plan.dispatch?.length || !intents.length) {
         await client.query('ROLLBACK');
         return [];
@@ -352,8 +386,9 @@ export class PgStore implements ApiStore {
         return { reports: [], reconciliations: [], events: [], duplicates: [`execute:${planId}`] };
       }
       const snapshot = await this.loadSnapshotWith(client);
-      const inputs = simulateCompletion({ ...snapshot, now: this.clock() }, plan, options);
-      const result = executePlan({ ...snapshot, now: this.clock() }, plan, inputs);
+      if(this.mode==='live')throw new Error('Receipt adapter unavailable');
+      const inputs = simulateCompletion(snapshot, plan, options);
+      const result = executePlan(snapshot, plan, inputs);
       if (result.reports.length === 0) {
         await client.query('ROLLBACK');
         return { reports: [], reconciliations: [], events: [], duplicates: [] };
@@ -670,9 +705,9 @@ export class PgStore implements ApiStore {
     }
     for (const shipment of snapshot.shipments) {
       await client.query(
-        `INSERT INTO shipments (id,vehicle_id,origin_location_id,destination_location_id,depart_at,eta_at,arrived_at,status,reefer,temperature_c,last_ping_at,distance_km,driver,source,notes)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
-         ON CONFLICT (id) DO UPDATE SET eta_at=EXCLUDED.eta_at, arrived_at=EXCLUDED.arrived_at, status=EXCLUDED.status, temperature_c=EXCLUDED.temperature_c`,
+        `INSERT INTO shipments (id,vehicle_id,origin_location_id,destination_location_id,depart_at,eta_at,arrived_at,status,reefer,quality_hold,temperature_c,last_ping_at,distance_km,driver,source,notes)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+         ON CONFLICT (id) DO UPDATE SET eta_at=EXCLUDED.eta_at, arrived_at=EXCLUDED.arrived_at, status=EXCLUDED.status, quality_hold=EXCLUDED.quality_hold, temperature_c=EXCLUDED.temperature_c, last_ping_at=EXCLUDED.last_ping_at`,
         [
           shipment.id,
           shipment.vehicleId,
@@ -683,6 +718,7 @@ export class PgStore implements ApiStore {
           shipment.arrivedAt ?? null,
           shipment.status,
           shipment.reefer,
+          Boolean(shipment.qualityHold),
           shipment.temperatureC ?? null,
           shipment.lastPingAt ?? null,
           shipment.distanceKm,

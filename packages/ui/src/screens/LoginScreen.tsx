@@ -14,12 +14,12 @@ import { colors, spacing, radius, shadows } from '../design-system/tokens';
 
 interface Props {
   onLogin: (email: string, password: string) => void;
-  demo?: boolean;
+  modeLabel:string;demo?: boolean;
   busy: boolean;
   error?: string;
 }
 
-export function LoginScreen({ onLogin, busy, error, demo = false }: Props) {
+export function LoginScreen({ onLogin, busy, error, modeLabel,demo = false }: Props) {
   const wide = useWindowDimensions().width > 820 && Platform.OS === 'web';
   const [credentials, setCredentials] = useState(!demo);
   const [email, setEmail] = useState('');
@@ -90,7 +90,7 @@ export function LoginScreen({ onLogin, busy, error, demo = false }: Props) {
           <View style={{ gap: spacing.sm }}>
             <H1 style={{ fontSize: 36, letterSpacing: -1.5 }}>Control room</H1>
             <Body style={{ color: colors.textMuted, lineHeight: 24 }}>
-              {credentials ? 'Enter your operator credentials.' : 'Choose a demo role.'}
+              {modeLabel} · {credentials ? 'Sign in' : 'Choose a demo role'}
             </Body>
           </View>
 

@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { LoginRequest, LoginResponse, Role, TokenPayload, User } from '@sc/contracts';
 import { ROLE_PERMISSIONS } from '@sc/contracts';
 
@@ -75,8 +75,10 @@ const DEMO_USERS: UserRecord[] = [
 
 /** Demo identities are an explicit simulation boundary; set BFF_USERS to replace them. */
 export function userStore(env: NodeJS.ProcessEnv = process.env): UserRecord[] {
-  if (!env.BFF_USERS) return env.NODE_ENV === 'production' ? [] : DEMO_USERS;
+  if (!env.BFF_USERS) return env.NODE_ENV === 'production'||env.OPERATING_MODE==='live' ? [] : DEMO_USERS;
   const parsed = JSON.parse(env.BFF_USERS) as UserRecord[];
+  if(!Array.isArray(parsed)||parsed.some(u=>!u?.id||!Object.hasOwn(ROLE_PERMISSIONS,u.role))||new Set(parsed.map(u=>u.id)).size!==parsed.length)throw new Error('Invalid configured account');
+  if((env.NODE_ENV==='production'||env.OPERATING_MODE==='live')&&(!parsed.length||parsed.some(u=>typeof u.password!=='string'||u.password.length<16||!u.email||!u.name)))throw new Error('Missing account details or weak credential');
   return parsed.map((user) => ({ ...user, permissions: ROLE_PERMISSIONS[user.role as Role] ?? [] }));
 }
 
@@ -120,11 +122,13 @@ export function verifyToken(token: string, secret: string): TokenPayload | undef
   return { ...payload, permissions: ROLE_PERMISSIONS[payload.role] };
 }
 
+const digest = (value: string): Buffer => createHash('sha256').update(value, 'utf8').digest();
+
 export function login(users: UserRecord[], request: LoginRequest, secret: string): LoginResponse | undefined {
   if (typeof request?.email !== 'string' || typeof request.password !== 'string') return undefined;
   const email = request.email.trim().toLowerCase();
   const user = users.find((candidate) => candidate.email.toLowerCase() === email || candidate.id === request.email);
-  if (!user || user.password !== request.password) return undefined;
+  if (!user || !timingSafeEqual(digest(user.password), digest(request.password))) return undefined;
   const { password: _password, ...publicUser } = user;
   return { token: signToken(publicUser, secret), user: publicUser };
 }

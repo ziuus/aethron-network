@@ -1,4 +1,4 @@
-import { Clock3 } from 'lucide-react';
+import { Clock3,ChevronDown } from 'lucide-react';
 import { recommended } from '@sc/ui';
 import { Selection, type Target } from './selection';
 import { useState, useEffect, type ReactNode } from 'react';
@@ -87,6 +87,11 @@ export function Desktop(w: Workspace) {
   const { tabs, tab, role, connected, snapshot: s } = w;
   const [fold, set] = useState(localStorage.getItem('rail') === 'closed'),
     [menu, toggle] = useState(false);
+  const [choosing,chooseMode]=useState(false);
+  const [importing, setImporting] = useState(false);
+  const [manifestText, setManifestText] = useState('');
+  const [importError, setImportError] = useState('');
+  const [importBusy, setImportBusy] = useState(false);
   const [notifications, setNotifications] = useState(false);
   const [target, setTarget] = useState<Target>();
   useEffect(() => {
@@ -223,10 +228,17 @@ export function Desktop(w: Workspace) {
               <Menu />
             </button>
             <h1>{title}</h1>
-            <span className="context" title={connected ? 'Connected' : 'Polling'}>
-              <i data-live={connected} />
-              Simulation · {s ? utc(s.now) : '—'} UTC
-            </span>
+            <div className="environment" data-env={s?.mode}>
+              <button type="button" disabled={!w.switchMode} aria-label={'Environment · '+w.modeLabel} title={connected?'WebSocket connected':'Polling'} aria-expanded={choosing} onClick={()=>chooseMode(!choosing)}>
+                {s?.mode==='live'?<ShieldCheck size={16}/>:<FlaskConical size={16}/>} {w.modeLabel}
+                {w.switchMode&&<ChevronDown size={14}/>}
+              </button>
+              {choosing&&<><button className="mode-dismiss" aria-label="Close environment menu" onClick={()=>chooseMode(false)}/><div className="mode-pop" onKeyDown={e=>{if(e.key==='Escape')chooseMode(false)}}>
+              <strong>Switch environment</strong>
+              <p>Sign in again. Work stays in {w.modeLabel}.</p>
+              <button onClick={()=>{chooseMode(false);void w.switchMode?.()}}>{s?.mode==='live'?'Open simulation':'Open Live Operations'} <ArrowUpRight size={16}/></button></div></>}
+              <small title={connected?'WebSocket connected':'Polling'}><i data-live={connected}/>{s?utc(s.now):'—'} UTC</small>
+            </div>
             <Tools tabs={commands} />
             <Drawer
               key={tab}
@@ -288,6 +300,64 @@ export function Desktop(w: Workspace) {
                 <div className="skeleton" role="status">
                   Synchronising ledger
                 </div>
+              ) : s.mode==='live'&&!s.locations.length?(
+                <section className="empty-network"><Boxes size={34}/><h2>No operational records yet</h2>
+                <p>Import locations, inventory and demand to start monitoring.</p>
+                <small>Telemetry API {s.integrations?.telemetryGateway === 'configured' ? 'enabled' : 'unconfigured'} · No readings received</small>
+                <small>Physical dispatch ({s.integrations?.dispatchAdapter ?? 'unavailable'}) · Receipt ({s.integrations?.receiptAdapter ?? 'unavailable'})</small>
+                <div className="empty-actions">
+                  {w.importManifest && (
+                    <button type="button" onClick={() => { setImporting(!importing); setImportError(''); }}>
+                      {importing ? 'Hide manifest import' : 'Import operational manifest'}
+                    </button>
+                  )}
+                  {w.switchMode && <button type="button" onClick={w.switchMode}>Open simulation <ArrowUpRight size={16}/></button>}
+                </div>
+                {importing && w.importManifest && (
+                  <div className="manifest-box">
+                    <label>
+                      <span>Upload manifest JSON or paste below</span>
+                      <input
+                        type="file"
+                        accept="application/json,.json"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          setManifestText(await file.text());
+                          setImportError('');
+                        }}
+                      />
+                    </label>
+                    <textarea
+                      aria-label="Operational manifest JSON"
+                      rows={6}
+                      placeholder='{"locations":[...],"products":[...],"batches":[],"requirements":[],"vehicles":[],"shipments":[]}'
+                      value={manifestText}
+                      onChange={(e) => { setManifestText(e.target.value); setImportError(''); }}
+                    />
+                    {importError && <p className="manifest-err" role="alert">{importError}</p>}
+                    <button
+                      type="button"
+                      disabled={importBusy || !manifestText.trim()}
+                      onClick={async () => {
+                        setImportBusy(true);
+                        setImportError('');
+                        try {
+                          const parsed = JSON.parse(manifestText);
+                          await w.importManifest!(parsed);
+                          setImporting(false);
+                        } catch (error) {
+                          setImportError(error instanceof Error ? error.message : 'Invalid manifest');
+                        } finally {
+                          setImportBusy(false);
+                        }
+                      }}
+                    >
+                      {importBusy ? 'Importing…' : 'Validate & import manifest'}
+                    </button>
+                  </div>
+                )}
+                </section>
               ) : tab === 'overview' ? (
                 <Overview {...w} snapshot={s} activity={activity} go={go} explore={explore} />
               ) : (

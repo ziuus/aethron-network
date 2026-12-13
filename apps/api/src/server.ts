@@ -1,3 +1,4 @@
+import {operationalSnapshot} from './onboard.js';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import { DELIVERY_ISSUES, type Delivery } from '@sc/contracts';
 import { z } from 'zod';
@@ -31,6 +32,7 @@ const telemetrySchema = z.object({
 const executeSchema = z.object({ partialQty: z.number().int().nonnegative().optional() }).default({});
 
 export interface ServerOptions {
+  mode?:'live'|'simulation';
   store: ApiStore;
   logger?: boolean;
 }
@@ -44,25 +46,33 @@ export interface ApiMetrics {
 
 export function buildServer(options: ServerOptions): FastifyInstance {
   const { store } = options;
+  const mode=options.mode??'simulation',live=mode==='live';
+  if(live&&store.kind!=='postgres')throw new Error('Live requires PostgreSQL');
+  let timer:ReturnType<typeof setInterval>|undefined;
+  let ticking=false;
+  function pause(){clearInterval(timer);timer=undefined}
   const app = Fastify({ logger: options.logger ?? false, bodyLimit: 1_000_000 });
   const serviceKey = process.env.API_SERVICE_KEY;
   if (process.env.NODE_ENV === 'production' && (!serviceKey || !process.env.TELEMETRY_API_KEY)) {
     throw new Error('API_SERVICE_KEY and TELEMETRY_API_KEY required');
   }
   app.addHook('onRequest', async (request, reply) => {
-    if (
-      request.headers['x-actor-role'] === 'driver' &&
-      !['/api/v1/delivery', '/api/v1/delivery/issues'].includes(request.url.split('?')[0])
-    )
-      return reply.code(403).send({ error: 'delivery access only' });
+    const path=request.url.split('?')[0];
     if (
       serviceKey &&
-      request.url !== '/health' &&
+      !(live&&path==='/api/v1/telemetry'&&request.method==='POST') && request.url !== '/health' &&
       request.url !== '/metrics' &&
       request.headers['x-service-key'] !== serviceKey
     ) {
       return reply.code(401).send({ error: 'service authentication required' });
     }
+    if(path.startsWith('/api/')&&(live||request.headers['x-operating-mode'])&&request.headers['x-operating-mode']!==mode)return reply.code(409).send({error:'Operating mode mismatch'});
+    if(live&&(path.includes('/simulator/')||/\/(execute|dispatch)$/.test(path)))return reply.code(409).send({error:'Live physical adapters unavailable'});
+    if (
+      request.headers['x-actor-role'] === 'driver' &&
+      !['/api/v1/delivery', '/api/v1/delivery/issues'].includes(path)
+    )
+      return reply.code(403).send({ error: 'delivery access only' });
   });
   const metrics: ApiMetrics = { cycles: 0, telemetry: 0, dispatches: 0, executions: 0 };
 
@@ -87,18 +97,19 @@ export function buildServer(options: ServerOptions): FastifyInstance {
 
   const requireTelemetryKey = async (request: FastifyRequest, reply: FastifyReply) => {
     const expected = process.env.TELEMETRY_API_KEY;
-    if (!expected) return;
+    if (!expected){ if(live)return reply.code(503).send({error:'Telemetry gateway unavailable'});return;}
     if (request.headers['x-api-key'] !== expected) return reply.code(401).send({ error: 'invalid telemetry key' });
   };
 
   app.setErrorHandler((error, _request, reply) => {
     const err = error as { statusCode?: number; message?: string };
-    reply.code(err.statusCode ?? 500).send({ error: err.message ?? 'internal error' });
+    if(!err.statusCode||err.statusCode>=500){_request.log.error(error);return reply.code(500).send({error:'Operation failed'})}
+    reply.code(err.statusCode).send({error:err.message});
   });
 
   app.get('/health', async () => {
     const snapshot = await store.loadSnapshot();
-    return { status: 'ok', store: store.kind, version: snapshot.version, now: snapshot.now };
+    return { status: 'ok',mode, store: store.kind, version: snapshot.version, now: snapshot.now };
   });
 
   app.get('/metrics', async (_request, reply) => {
@@ -143,7 +154,14 @@ export function buildServer(options: ServerOptions): FastifyInstance {
 
   app.get('/api/v1/network', async () => {
     const snapshot = await store.loadSnapshot();
-    snapshot.demoReset = !!store.resetDemo && process.env.NODE_ENV !== 'production';
+    snapshot.mode=mode;
+    snapshot.simulationRunning=Boolean(timer);
+    snapshot.demoReset=!live&&!!store.sandbox;
+    snapshot.integrations = {
+      telemetryGateway: !live || process.env.TELEMETRY_API_KEY ? 'configured' : 'unconfigured',
+      dispatchAdapter: live ? 'unavailable' : 'simulated',
+      receiptAdapter: live ? 'unavailable' : 'simulated',
+    };
     snapshot.restocks = replenishmentDrafts(snapshot);
     snapshot.outlook = Object.fromEntries(
       projectNetwork(snapshot).requirements.map(({ requirementId, onTimeQty, gapAtDeadline }) => [
@@ -175,8 +193,19 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     return plan;
   });
 
-  app.post('/api/v1/cycle', { preHandler: requirePermission('plan:replan') }, async (request) => {
-    const actor = actorFrom(request);
+  if(live)app.post('/api/v1/manifest',{preHandler:requirePermission('audit:read')},async(request,reply)=>{
+    const actor=actorFrom(request);
+    if(!store.initialize||!['supervisor','admin'].includes(actor.role))return reply.code(403).send({error:'Supervisor required'});
+    const s=await store.loadSnapshot();
+    if(s.locations.length)return reply.code(409).send({error:'Initial manifest already accepted'});
+    const data=operationalSnapshot(request.body,s);
+    await store.initialize(data,'live');
+    await planCycle(actor);
+    return {locations:data.locations.length,shipments:data.shipments.length,requirements:data.requirements.length};
+  });
+
+  app.post('/api/v1/cycle', { preHandler: requirePermission('plan:replan') }, async (request) => planCycle(actorFrom(request)));
+  async function planCycle(actor:ReturnType<typeof actorFrom>){
     const snapshot = await store.loadSnapshot();
     const history = await store.telemetryHistory();
     const start = performance.now();
@@ -200,7 +229,7 @@ export function buildServer(options: ServerOptions): FastifyInstance {
       notes: result.notes,
       kpis: dashboard.kpis,
     };
-  });
+  }
 
   app.post('/api/v1/plans/:id/validate', { preHandler: requirePermission('plan:replan') }, async (request, reply) => {
     const { id } = request.params as { id: string };
@@ -299,7 +328,9 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     ) {
       return reply.code(400).send({ error: 'unknown shipment or invalid event time' });
     }
+    if(live&&events.some(e=>e.apiKeyId==='scenario-driver'||e.eventId.startsWith('sim-')||Date.parse(e.recordedAt)>Date.now()+30000))return reply.code(400).send({error:'Invalid live telemetry provenance or time'});
     const result = await store.ingestTelemetry(events);
+    if(live&&result.accepted)await planCycle({id:'telemetry-cycle',role:'operator',permissions:['plan:replan']});
     if (result.accepted && result.incidentIds.length)
       app.log.warn({ incidentIds: result.incidentIds }, 'Telemetry requires review');
     metrics.telemetry += result.accepted;
@@ -335,7 +366,10 @@ export function buildServer(options: ServerOptions): FastifyInstance {
 
   app.post('/api/v1/incidents/:id/ack', { preHandler: requirePermission('alert:ack') }, async (request, reply) => {
     const { id } = request.params as { id: string };
-    const ok = await store.acknowledgeIncident(id, actorFrom(request));
+    const actor=actorFrom(request);
+    const incident=(await store.loadSnapshot()).incidents.find(i=>i.id===id);
+    if(incident?.severity==='critical'&&!['supervisor','admin'].includes(actor.role))return reply.code(403).send({error:'Supervisor review required'});
+    const ok = await store.acknowledgeIncident(id,actor);
     if (!ok) return reply.code(404).send({ error: 'incident not found' });
     return { incidentId: id, acknowledged: true };
   });
@@ -416,17 +450,45 @@ export function buildServer(options: ServerOptions): FastifyInstance {
     return { entries: await store.auditEntries() };
   });
 
-  if (process.env.NODE_ENV !== 'production') {
+  app.addHook('onClose',async()=>pause());
+  if (!live) {
     app.post(
       '/api/v1/simulator/:scenario',
       { preHandler: requirePermission('simulator:run') },
       async (request, reply) => {
         const { scenario } = request.params as { scenario: string };
-        if (scenario === 'reset') {
-          if (!store.resetDemo) return reply.code(409).send({ error: 'Only the in-memory simulation can reset' });
-          store.resetDemo();
-          await store.audit(actorFrom(request), 'demo.reset', 'sandbox', {});
-          return { reset: true };
+        if(scenario==='hospital'){
+          if(!store.sandbox||ticking)return reply.code(409).send({error:'Sandbox unavailable'});
+          pause();ticking=true;
+          try{
+            const {compoundInputs}=await import('../../simulator/src/compound.js');
+            const {s,events}=compoundInputs('backup');
+            await store.sandbox('reset',s);await store.ingestTelemetry(events);
+            await planCycle(actorFrom(request));
+            return {now:s.now};
+          }finally{ticking=false}
+        }
+        if(['start','resume','pause','advance','reset','shortage','failure','delay'].includes(scenario)){
+          if(!store.sandbox||ticking)return reply.code(409).send({error:'Sandbox busy or unavailable'});
+          const actor=actorFrom(request);
+          if(scenario==='delay' && !(await store.loadSnapshot()).shipments.some((x)=>x.status==='in_transit'))
+            return reply.code(409).send({error:'No active in-transit shipment to delay'});
+          const step=async(action:'advance'|'failure'|'shortage'|'delay'|'reset')=>{
+            if(ticking)return;
+            ticking=true;
+            try{
+              await store.sandbox!(action);
+              if(action!=='reset')await planCycle(actor);
+            }finally{ticking=false}
+          };
+          if(scenario==='pause'||scenario==='reset')pause();
+          if(scenario==='start'||scenario==='resume'){
+            if(!(await store.loadSnapshot()).locations.length)await step('reset');
+            timer??=setInterval(()=>void step('advance').catch(e=>{pause();app.log.error(e)}),30000);
+            timer.unref();
+          }else if(scenario==='advance'||scenario==='reset'||scenario==='shortage'||scenario==='failure'||scenario==='delay')await step(scenario);
+          await store.audit(actor,'simulation.'+scenario,'sandbox',{});
+          return {reset:scenario==='reset',running:!!timer,now:(await store.loadSnapshot()).now};
         }
         if (scenario !== 'compound') return reply.code(400).send({ error: 'Unknown scenario' });
         const { compound } = await import('../../simulator/src/compound.js');

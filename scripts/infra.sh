@@ -10,6 +10,7 @@ case "${1:-up}" in
       sleep 1
     done
     docker compose exec -T pg psql -v ON_ERROR_STOP=1 -U postgres -d sentinel <infra/db/schema.sql
+    docker compose exec -T pg psql -v ON_ERROR_STOP=1 -U postgres -d sentinel -c "INSERT INTO operating_environment(mode) VALUES ('simulation') ON CONFLICT DO NOTHING"
     docker compose up -d connect
     curl --retry 40 --retry-delay 2 --retry-all-errors -fsS -X PUT -H 'Content-Type: application/json' --data @infra/connector.json http://127.0.0.1:38083/connectors/sentinel/config >/dev/null
     for _ in {1..60}; do

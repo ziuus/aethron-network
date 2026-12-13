@@ -146,7 +146,7 @@ function AlertDetail({ ctx, incident }: { ctx: ScreenContext; incident: Incident
     .map((id) => s.evidence.find((item) => item.id === id))
     .filter((item): item is NonNullable<typeof item> => Boolean(item));
   const busy = ctx.busyIncidentId === incident.id;
-  const canAck = incident.status === 'open';
+  const canAck = incident.status === 'open'&&(incident.severity!=='critical'||['admin','supervisor'].includes(ctx.role));
 
   return (
     <div className="alert-rail">
@@ -200,8 +200,7 @@ function AlertDetail({ ctx, incident }: { ctx: ScreenContext; incident: Incident
         </div>
         {incident.severity === 'critical' && (incident.status === 'open' || incident.status === 'investigating') ? (
           <p className="supervisor-note">
-            <ShieldAlert size={14} /> Critical incidents require supervisor review; operator acknowledgement is not
-            sufficient.
+            <ShieldAlert size={14} /> Critical incidents require supervisor review.
           </p>
         ) : null}
         <div className="ack-row">

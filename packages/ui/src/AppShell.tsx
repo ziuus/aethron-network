@@ -50,6 +50,9 @@ export interface Workspace {
   tab: Tab;
   connected: boolean;
   role: LoginResponse['user']['role'];
+  modeLabel:string;
+  switchMode? :()=>Promise<void>;
+  importManifest?: (input: unknown) => Promise<{ locations: number; shipments: number; requirements: number }>;
   canReplan: boolean;
   reports: { subject: string; at: string; issue: string }[];
   logout: () => void;
@@ -79,7 +82,7 @@ function storage(): StorageLike | undefined {
 }
 
 export function AppShell({
-  apiBase,
+  apiBase:initialBase,
   studio,
   tools,
   frame,
@@ -92,6 +95,8 @@ export function AppShell({
   /** Optional richer per-tab implementations, resolved before the shared RN screens. */
   screens?: ScreenSlots;
 }) {
+  const [apiBase,setBase]=useState(initialBase);
+  const [environment,setEnvironment]=useState<Awaited<ReturnType<UiClient['authOptions']>>>();
   const { width } = useWindowDimensions();
   const compact = width < 1240;
   const [session, setSession] = useState<Session | undefined>(() => {
@@ -131,7 +136,7 @@ export function AppShell({
     client
       .authOptions()
       .then((options) => {
-        if (live) setDemo(options.demo === true);
+        if(live){setEnvironment(options);setDemo(options.demo===true)}
       })
       .catch(() => {
         if (live) setDemo(false);
@@ -293,9 +298,27 @@ export function AppShell({
     }
   };
 
-  if (driver && session) return <DeliveryScreen client={client} name={session.user.name} logout={logout} />;
+  const modeLabel=environment?.mode==='live'?'Live Operations':environment?.mode==='simulation'?'Simulation':'Connecting';
+  const switchMode=environment?.paired&&['admin','supervisor'].includes(session?.user.role??'')?async()=>{
+    try{
+      const target=await client.switchEnvironment();
+      logout();
+      if(Platform.OS==='web')window.location.assign(target.origin+'/#enter');
+      else{setEnvironment(undefined);setDemo(false);setBase(target.origin)}
+    }catch(error){notify(error instanceof Error?error.message:'Environment unavailable')}
+  }:undefined;
+  const importManifest =
+    environment?.mode === 'live' && ['supervisor', 'admin'].includes(session?.user.role ?? '')
+      ? async (input: unknown) => {
+          const result = await client.manifest(input);
+          await refresh();
+          notify(`Imported ${result.locations} locations, ${result.shipments} shipments, ${result.requirements} requirements.`);
+          return result;
+        }
+      : undefined;
+  if (driver && session) return <DeliveryScreen modeLabel={modeLabel} client={client} name={session.user.name} logout={logout} />;
   if (!session)
-    return <LoginScreen key={String(demo)} demo={demo} onLogin={login} busy={loginBusy} error={loginError} />;
+    return <LoginScreen modeLabel={modeLabel} key={String(demo)} demo={demo} onLogin={login} busy={loginBusy} error={loginError} />;
 
   let tabs: { key: Tab; label: string }[] = [
     { key: 'overview', label: 'Overview' },
@@ -306,7 +329,7 @@ export function AppShell({
     { key: 'alerts', label: 'Alerts' },
   ];
   if (studio || Platform.OS !== 'web') tabs.splice(3, 0, { key: 'studio', label: 'Explore' });
-  if (session.user.permissions.includes('simulator:run')) tabs.push({ key: 'simulation', label: 'Demo' });
+  if (environment?.mode==='simulation'&&session.user.permissions.includes('simulator:run')) tabs.push({ key: 'simulation', label: 'Demo' });
   const order: Tab[] | undefined =
     session.user.role === 'dispatcher'
       ? ['studio', 'shipments', 'alerts', 'plans', 'requirements']
@@ -358,6 +381,8 @@ export function AppShell({
           <T variant="label">Synchronising ledger</T>
           <T variant="small">Loading…</T>
         </View>
+      ) : snapshot.mode==='live'&&!snapshot.locations.length ? (
+        <View style={styles.loading}><T>No operational records yet</T><T variant="small">Import locations and stock to start monitoring.</T></View>
       ) : screens?.[tab] ? (
         screens[tab]({
           snapshot,
@@ -426,7 +451,7 @@ export function AppShell({
       ) : tab === 'shipments' ? (
         <ShipmentsScreen snapshot={snapshot} />
       ) : (
-        <AlertsScreen snapshot={snapshot} busyId={busyIncidentId} onAck={acknowledge} />
+        <AlertsScreen supervisor={['supervisor','admin'].includes(session.user.role)} snapshot={snapshot} busyId={busyIncidentId} onAck={acknowledge} />
       )}
     </View>
   );
@@ -444,7 +469,7 @@ export function AppShell({
           tab,
           connected,
           role: session.user.role,
-          reports,
+          reports,modeLabel,switchMode,importManifest,
           canReplan: session.user.permissions.includes('plan:replan'),
           logout,
           snapshot,
@@ -478,6 +503,10 @@ export function AppShell({
               <Button label="Sign out" variant="quiet" compact onPress={logout} />
             </Row>
           </View>
+          <Row style={{paddingHorizontal:16,backgroundColor:colors.panel,justifyContent:'space-between'}}>
+           <T variant="small">{modeLabel}</T>
+           {switchMode&&<Button compact label="Switch environment" onPress={switchMode}/>}
+          </Row>
           {compact && (
             <View style={{ backgroundColor: colors.panel, padding: 8 }}>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>

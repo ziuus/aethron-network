@@ -187,3 +187,13 @@ groups:
         annotations:
           summary: "Critical fulfilment rate"
           description: "Only {{ $value | humanizePercentage }} fulfilled (<80% threshold). Review capacity and recovery effectiveness."
+  - name: sentinel_target_health
+    interval: 5s
+    rules:
+      - alert: SentinelApiUnavailable
+        expr: up{job="sentinel-api"} == 0
+        for: 10s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Sentinel API scrape failed on {{ $labels.instance }}"

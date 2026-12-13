@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 type Observation = {
+  mode?: 'live' | 'simulation';
   store: string;
   metrics: Record<string, number>;
   hits: number;
@@ -10,6 +11,11 @@ type Observation = {
   archive: boolean;
   clients: number;
   recent: { type: string; version: number; received: string }[];
+  integrations?: {
+    telemetryGateway: 'configured' | 'unconfigured';
+    dispatchAdapter: 'simulated' | 'unavailable';
+    receiptAdapter: 'simulated' | 'unavailable';
+  };
 };
 export function Topology({ base, token }: { base: string; token: string }) {
   const [data, set] = useState<Observation>(),
@@ -64,6 +70,9 @@ export function Topology({ base, token }: { base: string; token: string }) {
     Cache: data.cache,
     MongoDB: data.archive ? 'Event archive configured' : 'Archive disabled',
     WebSocket: data.clients + ' connected clients',
+    Telemetry: data.integrations?.telemetryGateway === 'configured' ? 'Gateway enabled' : 'Gateway unconfigured',
+    Dispatch: data.integrations?.dispatchAdapter === 'simulated' ? 'Simulated sandbox adapter' : 'Physical adapter unavailable',
+    Receipts: data.integrations?.receiptAdapter === 'simulated' ? 'Simulated receipt adapter' : 'Physical adapter unavailable',
   };
   return (
     <div className="studio" style={{ height: 'auto', padding: 0 }}>
@@ -84,7 +93,7 @@ export function Topology({ base, token }: { base: string; token: string }) {
           ))}
         </div>
         <div className="tools">
-          {['Planner', 'Cache', ...(data.archive ? ['MongoDB'] : []), 'WebSocket'].map((name) => (
+          {['Planner', 'Cache', ...(data.archive ? ['MongoDB'] : []), 'WebSocket', 'Telemetry', 'Dispatch', 'Receipts'].map((name) => (
             <button key={name} aria-pressed={selected === name} onClick={() => select(name)}>
               {name === 'Cache' ? data.cache : name}
             </button>

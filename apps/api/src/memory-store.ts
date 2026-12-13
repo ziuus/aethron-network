@@ -49,6 +49,20 @@ export class MemoryStore implements ApiStore {
     for (const plan of seed.plans) this.plans.set(plan.id, clone(plan));
   }
 
+  async sandbox(action:'reset'|'advance'|'shortage'|'failure'|'delay',baseline?:NetworkSnapshot){
+    if(action==='reset'){this.resetDemo();if(baseline)this.snapshot=clone({...baseline,version:this.snapshot.version});return}
+    this.releaseUnsent();
+    const s=this.snapshot;
+    if(action==='advance')s.now=new Date(Date.parse(s.now)+900000).toISOString();
+    if(action==='failure')for(const r of s.resources)if(r.kind==='vehicle')r.availableFrom=r.availableTo;
+    if(action==='shortage')for(const h of s.holdings)h.unavailable=h.onHand-h.encumbered-h.reserved;
+    if(action==='delay'){
+      const sh=s.shipments.find((x)=>x.status==='in_transit');
+      if(sh){sh.status='delayed';sh.etaAt=new Date(Date.parse(sh.etaAt)+5_400_000).toISOString();}
+    }
+    s.version++;
+  }
+
   resetDemo(): void {
     const version = this.snapshot.version + 1;
     this.snapshot = clone({ ...demoSnapshot(), version });
