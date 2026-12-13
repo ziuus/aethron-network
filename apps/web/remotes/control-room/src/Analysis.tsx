@@ -55,11 +55,16 @@ function Chart({
   useEffect(() => {
     const el = ref.current!;
     const chart = init(el);
-    const observer = new ResizeObserver(() => chart.resize());
+    let raf = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => chart.resize());
+    });
     observer.observe(el);
     instance.current = chart;
     chart.on('click', (e) => inspect.current?.(e.name));
     return () => {
+      cancelAnimationFrame(raf);
       observer.disconnect();
       chart.dispose();
     };

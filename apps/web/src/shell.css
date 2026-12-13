@@ -504,9 +504,21 @@ body,
 }
 .desk nav {
   flex: none;
+  width: 210px;
   padding: 0 14px 22px 18px;
   overflow: auto;
   gap: 5px;
+  transition: width 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.desk nav[data-fold='true'] {
+  width: 82px;
+}
+.work {
+  animation: workIn 0.13s ease-out;
+}
+@keyframes workIn {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
 }
 .desk :is(header, nav, .bento) button,
 .drawer button {
@@ -851,6 +863,7 @@ body,
   display: block;
   height: 100%;
   background: var(--success);
+  transition: width 0.22s ease-out;
 }
 .notice i {
   display: grid;
@@ -902,15 +915,13 @@ body,
 }
 .desk button:not(.pin),
 [role='button'],
-.desk,
 .tile,
 [data-testid='panel'] {
   transition:
-    background-color 0.24s,
-    color 0.2s,
-    box-shadow 0.2s,
-    translate 0.2s,
-    scale 0.16s;
+    background-color 0.16s,
+    color 0.14s,
+    box-shadow 0.16s,
+    transform 0.14s;
 }
 .desk .bento button.tile:hover,
 .desk header .orb:hover,
@@ -1215,8 +1226,7 @@ button:active,
   .studio section:has(.geo) > small {
     position: absolute;
     z-index: 3;
-    background: color-mix(in srgb, var(--panel) 92%, transparent);
-    backdrop-filter: blur(18px);
+    background: color-mix(in srgb, var(--panel) 95%, transparent);
     box-shadow:
       0 5px 22px #16191a1a,
       inset 0 0 0 1px #ffffff24;
@@ -2278,8 +2288,7 @@ body:has(.assurance-shell),
   justify-content: space-between;
   gap: 18px;
   padding: 16px clamp(18px, 3vw, 40px);
-  background: color-mix(in srgb, var(--bg) 86%, transparent);
-  backdrop-filter: blur(18px);
+  background: color-mix(in srgb, var(--bg) 96%, transparent);
   border-bottom: 1px solid var(--borderSoft);
 }
 .assurance-brand {

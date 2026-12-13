@@ -39,11 +39,11 @@ const icons = {
   simulation: FlaskConical,
   assurance: ShieldCheck,
 };
-const spring = { type: 'spring', stiffness: 410, damping: 36 } as const;
+const spring = { type: 'spring', stiffness: 520, damping: 38 } as const;
 // Magic UI Number Ticker, adapted for live changes and reduced motion (magicui.LICENSE)
 function Count({ n }: { n: number }) {
   const reduced = useReducedMotion(),
-    v = useSpring(reduced ? n : 0, { stiffness: 155, damping: 24 }),
+    v = useSpring(n, { stiffness: 220, damping: 28 }),
     label = useTransform(v, (x) => Math.round(x).toLocaleString());
   useEffect(() => {
     if (reduced) v.jump(n);
@@ -187,7 +187,7 @@ export function Desktop(w: Workspace) {
         }}
       >
         {menu && <button className="veil" aria-label="Close navigation" onClick={() => toggle(false)} />}
-        <motion.nav aria-label="Workspaces" initial={false} animate={{ width: fold ? 82 : 210 }} data-fold={fold}>
+        <nav aria-label="Workspaces" data-fold={fold}>
           <div className="wordmark">
             <b>///</b> Sentinel
           </div>
@@ -221,7 +221,7 @@ export function Desktop(w: Workspace) {
             <PanelLeft />
             Collapse
           </button>
-        </motion.nav>
+        </nav>
         <main inert={menu}>
           <header>
             <button className="hamb" aria-label="Navigation" onClick={() => toggle(true)}>
@@ -241,7 +241,6 @@ export function Desktop(w: Workspace) {
             </div>
             <Tools tabs={commands} />
             <Drawer
-              key={tab}
               name="Notifications"
               open={notifications}
               onOpenChange={setNotifications}
@@ -289,13 +288,7 @@ export function Desktop(w: Workspace) {
             </Drawer>
           </header>
           <Selection.Provider value={target}>
-            <motion.div
-              key={tab}
-              className="work"
-              data-tab={tab}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-            >
+            <div key={tab} className="work" data-tab={tab}>
               {!s ? (
                 <div className="skeleton" role="status">
                   Synchronising ledger
@@ -390,7 +383,7 @@ export function Desktop(w: Workspace) {
                   {w.children}
                 </>
               )}
-            </motion.div>
+            </div>
           </Selection.Provider>
         </main>
       </div>
@@ -444,15 +437,12 @@ function Overview({
         <small>Open requirements</small>
         <svg className="gauge" viewBox="0 0 120 120" aria-hidden>
           {Array.from({ length: 48 }, (_, i) => (
-            <motion.path
+            <path
               key={i}
               d="M60 5v14"
               transform={'rotate(' + i * 7.5 + ' 60 60)'}
               strokeWidth="4"
               strokeLinecap="round"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ delay: i * 0.009 }}
               stroke={i < Math.round((48 * risk) / (demand.length || 1)) ? '#ff7037' : 'var(--borderSoft)'}
             />
           ))}
@@ -531,10 +521,7 @@ function Overview({
                 <small>Verified on time</small>
               </span>
               <span className="track">
-                <motion.i
-                  initial={{ width: 0 }}
-                  animate={{ width: Math.min(100, (100 * r.servedQty) / Math.max(1, r.qtyRequested)) + '%' }}
-                />
+                <i style={{ width: Math.min(100, (100 * r.servedQty) / Math.max(1, r.qtyRequested)) + '%' }} />
               </span>
               <span>
                 {r.latestAt.slice(0, 10) === s.now.slice(0, 10) ? 'Due' : r.latestAt.slice(5, 10)} {utc(r.latestAt)}

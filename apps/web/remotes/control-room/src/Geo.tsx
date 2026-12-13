@@ -100,7 +100,7 @@ export default function Geo({
   const [west, south, east, north] = pins.length
     ? bbox({ type: 'MultiPoint', coordinates: pins.map((p) => p.xy) })
     : [0, 0, 1, 1];
-  const fit = () => {
+  const fit = (duration?: number) => {
     scale(1);
     if (pins.length)
       map.current?.fitBounds(
@@ -115,33 +115,35 @@ export default function Geo({
               : innerWidth < 746
                 ? { left: 38, right: 62, top: 62, bottom: 86 }
                 : 65,
-          duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 480,
+          duration: duration ?? (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 480),
           maxZoom: 13,
         },
       );
   };
   useEffect(() => {
     if (mode !== 'Vector' || !map.current) return;
-    const settle = setTimeout(fit, 220);
+    const settle = setTimeout(() => fit(), 160);
     return () => clearTimeout(settle);
   }, [mode]);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     let width = el.clientWidth;
+    let raf = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const observer = new ResizeObserver(() => {
+      if (!el.clientWidth) return;
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => map.current?.resize());
       if (Math.abs(el.clientWidth - width) < 80) return;
       width = el.clientWidth;
       clearTimeout(timer);
-      timer = setTimeout(() => {
-        map.current?.resize();
-        fit();
-      }, 240);
+      timer = setTimeout(() => fit(0), 120);
     });
     observer.observe(el);
     return () => {
       observer.disconnect();
+      cancelAnimationFrame(raf);
       clearTimeout(timer);
     };
   }, [mode, pins.length]);
@@ -345,7 +347,7 @@ export default function Geo({
   return (
     <>
       <div className="tools">
-        <button onClick={fit}>Fit network</button>
+        <button onClick={() => fit()}>Fit network</button>
         {[1, -1].map((n) => (
           <button
             key={n}
