@@ -14,7 +14,7 @@ import { colors, spacing, radius } from '../design-system/tokens';
 
 type DemoRoleKey = 'supervisor' | 'dispatcher' | 'buyer' | 'driver';
 
-interface Props {
+export interface LoginScreenProps {
   onLogin: (email: string, password: string) => void;
   onDemoLogin?: (role: DemoRoleKey) => void;
   onSwitchEnv?: () => void;
@@ -24,7 +24,7 @@ interface Props {
   error?: string;
 }
 
-export function LoginScreen({ onLogin, onDemoLogin, onSwitchEnv, busy, error, modeLabel, demo = false }: Props) {
+export function LoginScreen({ onLogin, onDemoLogin, onSwitchEnv, busy, error, modeLabel, demo = false }: LoginScreenProps) {
   const wide = useWindowDimensions().width > 820 && Platform.OS === 'web';
   const [credentials, setCredentials] = useState(!demo);
   const [email, setEmail] = useState('');

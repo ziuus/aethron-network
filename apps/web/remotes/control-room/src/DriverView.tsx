@@ -15,6 +15,7 @@ import {
   Thermometer,
   Truck,
 } from 'lucide-react';
+import { fetchCachedRoad, type Road } from './routing';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DELIVERY_ISSUES, type Delivery, type DeliveryIssue, type DeliveryStatusAction } from '@sc/contracts';
 import type { DemoRoleKey, UiClient } from '@sc/ui';
@@ -48,6 +49,7 @@ function DriverMap({
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<GLMap | null>(null);
   const [mapMode, setMapMode] = useState<'Loading' | 'Vector' | 'Schematic'>('Loading');
+  const [road, setRoad] = useState<Road>();
   const [offline, setOffline] = useState(false);
   const [zoomScale, setZoomScale] = useState(1);
 
@@ -166,6 +168,32 @@ function DriverMap({
         if (disposed || !m) return;
         clearTimeout(timeout);
         const routeFull = origin && dest ? [[origin.lon, origin.lat], [dest.lon, dest.lat]] : [];
+        if (origin && dest) {
+          fetchCachedRoad('/osrm', location.origin, [origin.lon, origin.lat], [dest.lon, dest.lat], controller.signal)
+            .then((r) => {
+              if (!r || disposed || !m) return;
+              setRoad(r);
+              const src = m.getSource('assigned-route') as import('maplibre-gl').GeoJSONSource | undefined;
+              src?.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: r.path }, properties: {} });
+              const remSrc = m.getSource('remaining-route') as import('maplibre-gl').GeoJSONSource | undefined;
+              if (remSrc && pos) {
+                const nearestIdx = r.path.reduce(
+                  (best, pt, idx) =>
+                    Math.hypot(pt[0] - pos.lon, pt[1] - pos.lat) <
+                    Math.hypot(r.path[best][0] - pos.lon, r.path[best][1] - pos.lat)
+                      ? idx
+                      : best,
+                  0,
+                );
+                remSrc.setData({
+                  type: 'Feature',
+                  geometry: { type: 'LineString', coordinates: [[pos.lon, pos.lat], ...r.path.slice(nearestIdx)] },
+                  properties: {},
+                });
+              }
+            })
+            .catch(() => {});
+        }
         const trailCoords =
           delivery.trail && delivery.trail.length > 1
             ? delivery.trail.map((p) => [p.lon, p.lat])
@@ -425,7 +453,9 @@ function DriverMap({
       <div className="drv-map-attr">
         <span>
           {mapMode === 'Vector'
-            ? '© OpenStreetMap · OpenFreeMap · Schematic routes (not actual roads)'
+            ? road
+              ? `© OpenStreetMap · OpenFreeMap · OSRM road route (${road.km.toFixed(0)} km · ${road.minutes} min)`
+              : '© OpenStreetMap · OpenFreeMap · Schematic routes (routing unavailable)'
             : 'Schematic GPS corridor · Offline fallback'}
         </span>
       </div>

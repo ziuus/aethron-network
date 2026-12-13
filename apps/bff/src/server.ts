@@ -441,6 +441,29 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
     }
   }
 
+  const osrmCache = new Map<string, { ts: number; body: unknown }>();
+  app.get('/osrm/route/v1/driving/:coords', async (request, reply) => {
+    const { coords } = request.params as { coords: string };
+    if (!/^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?;-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/.test(coords)) {
+      return reply.code(400).send({ error: 'Invalid coordinates' });
+    }
+    const hit = osrmCache.get(coords);
+    if (hit && Date.now() - hit.ts < 3_600_000) return hit.body;
+    try {
+      const upstream = await fetch(
+        `https://router.project-osrm.org/route/v1/driving/${coords}?overview=full&geometries=geojson`,
+        { signal: AbortSignal.timeout(4000), redirect: 'error' },
+      );
+      if (!upstream.ok) return reply.code(502).send({ error: 'Routing service unavailable' });
+      const body = await upstream.json();
+      if (osrmCache.size > 200) osrmCache.clear();
+      osrmCache.set(coords, { ts: Date.now(), body });
+      return body;
+    } catch {
+      return reply.code(502).send({ error: 'Routing service unreachable' });
+    }
+  });
+
   app.setErrorHandler((error, _request, reply) => {
     const status=(error as {statusCode?:number}).statusCode??500;
     if(status>=500)_request.log.error(error);

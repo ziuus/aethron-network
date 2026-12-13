@@ -72,12 +72,12 @@ export const colors = {
   focus: '#EA580C', // Orange focus ring
 };
 
-// Typography Scale — Inter + JetBrains Mono
+// Typography Scale — Quicksand + JetBrains Mono
 export const typography = {
   // Font Families
-  fontSans: '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+  fontSans: '"Quicksand", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
   fontMono: '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace',
-  fontDisplay: '"Inter", sans-serif',
+  fontDisplay: '"Quicksand", sans-serif',
 
   // Font Sizes
   fontSize: {

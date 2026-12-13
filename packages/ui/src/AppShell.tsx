@@ -14,7 +14,7 @@ import { RequirementsScreen } from './screens/RequirementsScreen';
 import { PlansScreen } from './screens/PlansScreen';
 import { ShipmentsScreen } from './screens/ShipmentsScreen';
 import { AlertsScreen } from './screens/AlertsScreen';
-import { LoginScreen } from './screens/LoginScreen';
+import { LoginScreen, type LoginScreenProps } from './screens/LoginScreen';
 
 export type Tab =
   'studio' | 'overview' | 'requirements' | 'plans' | 'shipments' | 'alerts' | 'inventory' | 'simulation';
@@ -94,6 +94,7 @@ export function AppShell({
   frame,
   screens,
   driverScreen,
+  loginScreen,
 }: {
   apiBase: string;
   studio?: (s: NetworkSnapshot, open: (id: string) => void) => React.ReactNode;
@@ -110,6 +111,7 @@ export function AppShell({
     switchMode?: () => Promise<void>;
     switchDemoRole?: (role: DemoRoleKey) => Promise<void>;
   }) => React.ReactNode;
+  loginScreen?: (props: LoginScreenProps) => React.ReactNode;
 }) {
   const [apiBase,setBase]=useState(initialBase);
   const [environment,setEnvironment]=useState<Awaited<ReturnType<UiClient['authOptions']>>>();
@@ -369,19 +371,18 @@ export function AppShell({
       <DeliveryScreen modeLabel={modeLabel} client={client} name={session.user.name} logout={logout} />
     );
   }
-  if (!session)
-    return (
-      <LoginScreen
-        modeLabel={modeLabel}
-        key={String(demo)}
-        demo={demo}
-        onLogin={login}
-        onDemoLogin={demo ? demoLogin : undefined}
-        onSwitchEnv={switchEnvFromLogin}
-        busy={loginBusy}
-        error={loginError}
-      />
-    );
+  if (!session) {
+    const loginProps: LoginScreenProps = {
+      modeLabel,
+      demo,
+      onLogin: login,
+      onDemoLogin: demo ? demoLogin : undefined,
+      onSwitchEnv: switchEnvFromLogin,
+      busy: loginBusy,
+      error: loginError,
+    };
+    return loginScreen ? loginScreen(loginProps) : <LoginScreen key={String(demo)} {...loginProps} />;
+  }
 
   let tabs: { key: Tab; label: string }[] = [
     { key: 'overview', label: 'Overview' },

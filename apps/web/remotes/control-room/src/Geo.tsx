@@ -44,7 +44,7 @@ export default function Geo({
   const src = loc(sh?.originLocationId),
     dst = loc(sh?.destinationLocationId);
   const [road, setRoad] = useState<Road>();
-  const proxy = (window as Window & { __SC_CONFIG__?: { osrmPath?: string } }).__SC_CONFIG__?.osrmPath;
+  const proxy = (window as Window & { __SC_CONFIG__?: { osrmPath?: string } }).__SC_CONFIG__?.osrmPath ?? '/osrm';
   useEffect(() => {
     setRoad(undefined);
     if (!proxy || !src || !dst || offline) return;
@@ -412,21 +412,25 @@ export default function Geo({
             ))}
           </svg>
         )}
-        {pins.map((p) => {
+        {pins.map((p, idx) => {
           const [x, y] = project(p.xy);
+          const active = p.id === selected;
           return (
             <button
               key={p.id}
               title={p.name + ' · ' + p.xy.join(', ')}
-              className={
-                'pin ' + (p.truck ? 'truck ' + p.state : '')
-              }
-              style={{ left: x + '%', top: y + '%', marginTop: p.truck ? -90 : 0 }}
-              aria-pressed={p.id === selected}
+              className={'pin ' + (p.truck ? 'truck ' + p.state : '') + (active ? ' is-active' : '')}
+              style={{
+                left: x + '%',
+                top: y + '%',
+                marginTop: p.truck ? -26 - (active ? 8 : (idx % 3) * 4) : 0,
+                zIndex: active ? 9 : p.truck ? 5 : 2,
+              }}
+              aria-pressed={active}
               onClick={() => select(p.id)}
             >
-              {p.truck ? <Truck size={17} /> : <Warehouse size={15} />}
-              {p.truck ? p.name : p.id}
+              {p.truck ? <Truck size={15} /> : <Warehouse size={14} />}
+              {p.truck ? (active ? p.name : p.name.split(' · ')[0]) : p.id}
             </button>
           );
         })}
