@@ -138,6 +138,100 @@ export async function buildBff(options: BffOptions): Promise<Bff> {
     version,
   }));
 
+  app.get('/proof', async (_, reply) => {
+    const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Aethron Network · Live Technical Proof (${mode})</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Quicksand:wght@600;700&display=swap" rel="stylesheet"/>
+<style>
+  body { margin: 0; background: #0f172a; color: #e2e8f0; font-family: 'JetBrains Mono', monospace; padding: 28px 36px; }
+  h1 { font-family: 'Quicksand', sans-serif; color: #38bdf8; margin: 0 0 6px; font-size: 26px; }
+  .sub { color: #94a3b8; font-size: 13px; margin-bottom: 20px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  button { background: #0284c7; color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font-family: 'Quicksand', sans-serif; font-weight: 700; cursor: pointer; }
+  button:hover { background: #0369a1; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+  .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 16px 18px; }
+  .card h2 { margin: 0 0 10px; font-size: 12px; color: #7dd3fc; text-transform: uppercase; letter-spacing: 0.08em; }
+  pre { margin: 0; font-size: 12px; line-height: 1.55; color: #f8fafc; white-space: pre-wrap; word-break: break-word; }
+  .ok { color: #4ade80; font-weight: 700; }
+  .bad { color: #f87171; font-weight: 700; }
+</style>
+</head>
+<body>
+  <h1>Aethron Network · Live Technical Proof (${mode.toUpperCase()})</h1>
+  <div class="sub">
+    <span>Real-time checks against running BFF, API, Postgres, Debezium, Redpanda, Redis &amp; MongoDB</span>
+    <button id="refreshBtn" type="button">Refresh Live Checks</button>
+    <button id="cacheBtn" type="button">Run Redis Cache Trace</button>
+  </div>
+  <div class="grid">
+    <div class="card"><h2>1. Service Readiness (/ready)</h2><pre id="readyBox">Loading...</pre></div>
+    <div class="card"><h2>2. Cache &amp; CDC State (/health + /api/observations)</h2><pre id="obsBox">Loading...</pre></div>
+    <div class="card"><h2>3. Redis x-cache Live Probe</h2><pre id="cacheBox">Click "Run Redis Cache Trace" (or auto-runs in Simulation)...</pre></div>
+    <div class="card" style="grid-column: 1 / -1;"><h2>4. Recent Committed CDC Events (Postgres WAL → Debezium → Redpanda → BFF)</h2><pre id="eventsBox">Loading...</pre></div>
+  </div>
+<script>
+const isSim = ${JSON.stringify(!live)};
+let token = '';
+async function ensureToken() {
+  if (token) return token;
+  const saved = sessionStorage.getItem('sc_token') || localStorage.getItem('sc_token');
+  if (saved) { token = saved; return token; }
+  if (isSim) {
+    const r = await fetch('/api/auth/demo', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ role: 'supervisor' }) });
+    if (r.ok) { const d = await r.json(); token = d.token; return token; }
+  }
+  return '';
+}
+async function loadAll() {
+  try {
+    const [rReady, rHealth] = await Promise.all([fetch('/ready'), fetch('/health')]);
+    const ready = await rReady.json();
+    const health = await rHealth.json();
+    document.getElementById('readyBox').innerHTML =
+      '<span class="' + (ready.ready ? 'ok' : 'bad') + '">ready: ' + ready.ready + '</span>\\n' + JSON.stringify(ready, null, 2);
+    const tok = await ensureToken();
+    if (!tok) {
+      document.getElementById('obsBox').textContent = JSON.stringify(health, null, 2) + '\\n(Sign in on / first to view authenticated /api/observations)';
+      document.getElementById('eventsBox').textContent = 'Sign in on / first to stream authenticated CDC events.';
+      return;
+    }
+    const rObs = await fetch('/api/observations', { headers: { authorization: 'Bearer ' + tok } });
+    const obs = await rObs.json();
+    const { recent, ...rest } = obs;
+    document.getElementById('obsBox').textContent = JSON.stringify({ health, observations: rest }, null, 2);
+    document.getElementById('eventsBox').textContent = (recent && recent.length)
+      ? recent.slice(0, 10).map(e => JSON.stringify(e)).join('\\n')
+      : 'No recent CDC events in BFF buffer yet — trigger an action in Simulation/Live.';
+  } catch (err) {
+    document.getElementById('readyBox').textContent = 'Error: ' + err;
+  }
+}
+async function testCache() {
+  const tok = await ensureToken();
+  if (!tok) { document.getElementById('cacheBox').textContent = 'Sign in on / first.'; return; }
+  const r1 = await fetch('/api/dashboard', { headers: { authorization: 'Bearer ' + tok } });
+  const r2 = await fetch('/api/dashboard', { headers: { authorization: 'Bearer ' + tok } });
+  document.getElementById('cacheBox').innerHTML =
+    '<span class="ok">Request 1 x-cache: ' + (r1.headers.get('x-cache') || 'n/a') + '</span>\\n' +
+    '<span class="ok">Request 2 x-cache: ' + (r2.headers.get('x-cache') || 'n/a') + '</span>\\n' +
+    'Tested live at ' + new Date().toISOString();
+  await loadAll();
+}
+document.getElementById('refreshBtn').onclick = loadAll;
+document.getElementById('cacheBtn').onclick = testCache;
+loadAll().then(() => { if (isSim) testCache(); });
+</script>
+</body>
+</html>`;
+    return reply.type('text/html; charset=utf-8').send(html);
+  });
+
   const attempts = new Map<string, { until: number; count: number }>();
   const demoEnabled = !live && process.env.NODE_ENV !== 'production' && !options.users && !process.env.BFF_USERS;
   app.get('/api/auth/options', async () => ({
