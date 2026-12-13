@@ -2735,25 +2735,48 @@ kbd,code,.mono,.clock,.metric-num,.badge,.tag,.kpi strong,.tile strong{font-fami
 .wlogin-hero{
   position:relative;
   height:min(760px,calc(100vh - 64px));
-  border-radius:24px;
+  border-radius:28px;
   overflow:hidden;
-  background:#E7E5E4;
+  background:#141210;
+  display:grid;
+  place-items:center;
 }
-.wlogin-hero-img{width:100%;height:100%;object-fit:cover;display:block}
-.wlogin-hero-scrim{
-  position:absolute;inset:0;
-  background:linear-gradient(180deg, rgba(28,25,23,0) 62%, rgba(28,25,23,0.42) 100%);
-  pointer-events:none;
+.wlogin-hero-canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.wlogin-hero-center{
+  position:relative;z-index:2;
+  display:grid;justify-items:center;gap:12px;text-align:center;padding:24px;
 }
+.wlogin-hero-ring{
+  width:72px;height:72px;border-radius:22px;
+  display:grid;place-items:center;
+  background:rgba(255,255,255,0.08);
+  border:1px solid rgba(255,255,255,0.16);
+  backdrop-filter:blur(16px);
+  -webkit-backdrop-filter:blur(16px);
+  box-shadow:0 24px 48px -16px rgba(0,0,0,0.6);
+}
+.wlogin-hero-ring img{width:38px;height:38px}
+.wlogin-hero-heading{font-size:24px;font-weight:700;letter-spacing:-.03em;color:#FAFAF9}
+.wlogin-hero-sub{font-size:13.5px;color:rgba(250,250,249,0.68)}
 .wlogin-hero-caption{
-  position:absolute;left:22px;bottom:22px;
+  position:absolute;left:22px;bottom:22px;z-index:2;
   display:inline-flex;align-items:center;gap:10px;
   padding:8px 14px;border-radius:999px;
-  background:rgba(255,255,255,0.88);
+  background:rgba(255,255,255,0.1);
+  border:1px solid rgba(255,255,255,0.14);
   backdrop-filter:blur(12px);
   -webkit-backdrop-filter:blur(12px);
-  font-size:12.5px;font-weight:600;color:#1C1917;
+  font-size:12.5px;font-weight:600;color:#FAFAF9;
 }
+.wlogin-role-chips{display:flex;flex-wrap:wrap;gap:6px}
+.wlogin-role-chip{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:6px 11px;border-radius:999px;
+  border:1px solid #E7E5E4;background:#FFFFFF;
+  color:#57534E;font:inherit;font-size:12px;font-weight:600;
+  transition:border-color .16s ease,color .16s ease,background .16s ease;
+}
+.wlogin-role-chip.is-active{border-color:#EA580C;background:#FFF7ED;color:#C2410C}
 .wlogin-hud-dot{width:7px;height:7px;border-radius:50%;background:#EA580C}
 @media(max-width:940px){
   .wlogin-frame{grid-template-columns:1fr;min-height:auto}
