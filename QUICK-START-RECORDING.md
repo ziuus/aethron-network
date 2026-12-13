@@ -38,7 +38,8 @@ cat .sentinel/live-password
 - Create: 3 accounts (dispatcher, warehouse manager, driver)
 - As warehouse: add stock (84 kg)
 - As dispatcher: assign shipment (30 kg)
-- As driver: start trip, show map
+- Show: Isometric 3D login (`http://127.0.0.1:4601` / `4611`), `Quicksand` + `JetBrains Mono` UI
+- As driver: start trip, show Driver 3D OSRM turn-by-turn navigation map
 - As warehouse: verify receipt (30 kg served)
 
 ### 3. Simulation (3-4 min)
@@ -108,7 +109,7 @@ curl localhost:38083/connectors/sentinel_simulation/status
 "This 12°C reading generated seven traced events: telemetry ingested → plan proposed → reserved → authorized → dispatched → requirement updated → verified. Each stage persisted to PostgreSQL, streamed through Debezium and Redpanda, archived in MongoDB, and pushed via WebSocket."
 
 **Closing:**
-"67 passing tests, clean-clone verified, published at github.com/ziuus/aethron-network. All 10 hackathon criteria met with disclosed limitations."
+"68 passing tests, clean-clone verified, published at github.com/ziuus/aethron-network. All 10 hackathon criteria met with disclosed limitations."
 
 ---
 

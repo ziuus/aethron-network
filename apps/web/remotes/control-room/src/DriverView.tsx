@@ -53,6 +53,7 @@ function DriverMap({
   const mapRef = useRef<GLMap | null>(null);
   const [mapMode, setMapMode] = useState<'Loading' | 'Vector' | 'Schematic'>('Loading');
   const [road, setRoad] = useState<Road>();
+  const snappedRef = useRef<[number, number] | null>(null);
   const [nav3d, setNav3d] = useState(false);
   const [offline, setOffline] = useState(false);
   const [zoomScale, setZoomScale] = useState(1);
@@ -180,7 +181,9 @@ function DriverMap({
               const src = m.getSource('assigned-route') as import('maplibre-gl').GeoJSONSource | undefined;
               src?.setData({ type: 'Feature', geometry: { type: 'LineString', coordinates: r.path }, properties: {} });
               const remSrc = m.getSource('remaining-route') as import('maplibre-gl').GeoJSONSource | undefined;
-              if (remSrc && pos) {
+              const trailSrc = m.getSource('trail-route') as import('maplibre-gl').GeoJSONSource | undefined;
+              const pinSrc = m.getSource('driver-pins') as import('maplibre-gl').GeoJSONSource | undefined;
+              if (pos && r.path.length > 1) {
                 const nearestIdx = r.path.reduce(
                   (best, pt, idx) =>
                     Math.hypot(pt[0] - pos.lon, pt[1] - pos.lat) <
@@ -189,11 +192,23 @@ function DriverMap({
                       : best,
                   0,
                 );
-                remSrc.setData({
+                const snapped = r.path[nearestIdx];
+                snappedRef.current = snapped;
+                remSrc?.setData({
                   type: 'Feature',
-                  geometry: { type: 'LineString', coordinates: [[pos.lon, pos.lat], ...r.path.slice(nearestIdx)] },
+                  geometry: { type: 'LineString', coordinates: r.path.slice(nearestIdx) },
                   properties: {},
                 });
+                trailSrc?.setData({
+                  type: 'Feature',
+                  geometry: { type: 'LineString', coordinates: r.path.slice(0, Math.max(2, nearestIdx + 1)) },
+                  properties: {},
+                });
+                const updatedFeatures: GeoJSON.Feature[] = [];
+                if (origin) updatedFeatures.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [origin.lon, origin.lat] }, properties: { role: 'origin', label: delivery.origin } });
+                if (dest) updatedFeatures.push({ type: 'Feature', geometry: { type: 'Point', coordinates: [dest.lon, dest.lat] }, properties: { role: 'dest', label: delivery.destination } });
+                updatedFeatures.push({ type: 'Feature', geometry: { type: 'Point', coordinates: snapped }, properties: { role: 'vehicle', label: delivery.vehicle } });
+                pinSrc?.setData({ type: 'FeatureCollection', features: updatedFeatures });
               }
             })
             .catch(() => {});
@@ -460,14 +475,15 @@ function DriverMap({
               const m = mapRef.current;
               if (!m) return;
               if (next) {
+                const focus = snappedRef.current ?? [pos.lon, pos.lat];
                 const target = dest ?? pos;
-                const dLon = ((target.lon - pos.lon) * Math.PI) / 180;
-                const lat1 = (pos.lat * Math.PI) / 180;
+                const dLon = ((target.lon - focus[0]) * Math.PI) / 180;
+                const lat1 = (focus[1] * Math.PI) / 180;
                 const lat2 = (target.lat * Math.PI) / 180;
                 const y = Math.sin(dLon) * Math.cos(lat2);
                 const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
                 const bearing = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
-                m.flyTo({ center: [pos.lon, pos.lat], zoom: 13.8, pitch: 58, bearing, duration: 750 });
+                m.flyTo({ center: focus, zoom: 13.8, pitch: 58, bearing, duration: 750 });
               } else {
                 m.easeTo({ pitch: 0, bearing: 0, duration: 400 });
                 fitMap(450);

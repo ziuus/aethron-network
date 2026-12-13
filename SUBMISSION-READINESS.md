@@ -71,11 +71,11 @@ All comprehensive technical demonstration requirements have been completed and v
 - Applied premium industrial minimalism design
 
 **New Presentation:**
-- 18 slides covering business problem → technical stack → verification
-- Modern logistics aesthetic (warm-white/charcoal/orange)
-- Fresh screenshots from actual running system
+- 18 slides covering business problem → technical stack → verification (including Criterion 9 scaling & Criterion 10 Java/EDI legacy integration)
+- Modern logistics aesthetic (warm-white/charcoal/orange, `Quicksand` + `JetBrains Mono`)
+- Fresh screenshots from actual running system: isometric 3D login (`4601` Sim / `4611` Live), uncluttered Fleet Control OSRM map, and Driver 3D OSRM turn-by-turn navigation
 - Technical narration aligned with demonstration guide
-- File: `submission/Aethron-Network.pptx` (4.0 MB, editable)
+- File: `submission/Aethron-Network.pptx` (editable)
 
 ---
 

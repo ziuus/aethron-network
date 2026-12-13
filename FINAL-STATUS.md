@@ -58,8 +58,9 @@ Action Required:   🎥 RECORD VIDEO
 
 ### Application (All Operational)
 - ✅ 4 Roles: Supervisor, Dispatcher, Warehouse Manager, Driver
-- ✅ 2 Environments: Live Operations, Simulation (full parity)
-- ✅ Cross-Platform: Web (Chromium), Android (API 35), iOS (export)
+- ✅ 2 Environments: Simulation (`http://127.0.0.1:4601`), Live Operations (`http://127.0.0.1:4611`) with full parity
+- ✅ UI & Maps: Isometric 3D login, uncluttered Fleet Control map with OSRM road advisories, Driver 3D OSRM turn-by-turn navigation, `Quicksand` + `JetBrains Mono` typography
+- ✅ Cross-Platform: Web (Chromium), Android (API 35), iOS (export; runtime unverified)
 - ✅ Microfrontends: Vite shell + 2 remotes (Control Room, Assurance)
 - ✅ Real-Time: WebSocket updates, CDC-driven cache invalidation
 

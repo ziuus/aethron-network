@@ -49,7 +49,7 @@ In a separate Live test, a supervisor created staff accounts and assigned wareho
 
 **4. Live Operations and Simulation**
 
-Live uses the system clock. Simulation advances a controlled clock and supplies synthetic events. Each environment has its own database, signing key, cache namespace, outbox topic and archive. External fleet and automatic receipt adapters are unavailable.
+The isometric 3D entry screen separates Simulation (`http://localhost:4601`) and Live Operations (`http://localhost:4611`). Live uses the system clock. Simulation advances a controlled clock and supplies synthetic events. Each environment has its own database, signing key, cache namespace, outbox topic and archive. External fleet and automatic receipt adapters are unavailable.
 
 **5. How the Aethron Engine responds**
 
@@ -77,7 +77,7 @@ This separate hospital exercise changes the availability of backup transport. Th
 
 **11. One client model serves web and mobile**
 
-Criteria 1 to 3. React Native Web and Expo reuse screens, session and data logic. Browser-specific maps stay in the web workspace. The screenshot is Chromium. Web, Android and iOS exports passed. On an Android API 35 emulator, Expo Go opened My Delivery and started SH-2. An iOS runtime remains unverified.
+Criteria 1 to 3. React Native Web and Expo reuse screens, session and data logic. Browser-specific maps stay in the web workspace, including the Driver 3D OSRM turn-by-turn navigation view (`Quicksand` + `JetBrains Mono` typography). The screenshot is Chromium. Web, Android and iOS exports passed. On an Android API 35 emulator, Expo Go opened My Delivery and started SH-2. An iOS runtime remains unverified.
 
 **12. How a committed change reaches the team**
 

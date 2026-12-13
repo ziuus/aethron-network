@@ -14,7 +14,7 @@ Evidence applies to local synthetic runs. Checkboxes track engineering work, nev
 
 ## Frontend acceptance
 
-- [x] Verified both web themes, mobile-width layout, shared selection, real vector tiles and offline fallback.
+- [x] Verified both web themes, mobile-width layout, shared selection, real vector tiles, isometric 3D login, OSRM road routing, Driver 3D turn-by-turn navigation (`Quicksand` + `JetBrains Mono`), and offline fallback.
 - [x] Verified telemetry, case comparison, service readings, Android playback, automated checks and native exports.
 - [ ] Native dark mode and iOS runtime remain unverified. Road geometry needs an approved private OSRM proxy.
 
