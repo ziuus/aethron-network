@@ -194,3 +194,5 @@ Next gate is a fresh final integration run, independent nearest-hub draft verifi
 - [x] e977d1f fixed same-site order identity and the Live dispatch message. Browser retest approved ORD-5 separately, with 12 reserved and zero served. npm run check passed 68 tests across 9 files. Both web remotes built. Rehearsal passed 25 steps. All Expo targets exported. Android API 35 started SH-2 through Expo Go.
 - [x] Replaced the presentation with 18 editable slides and notes. Current commands and captures are indexed in submission/COMPLETE-TECHNICAL-DEMONSTRATION.md and submission/FINAL-ACCEPTANCE-REPORT.md.
 - [ ] External prerequisites remain for iOS runtime, real devices and dispatch adapters, production hardening and the participant’s own narration. Recheck the organizer cutoff before official submission.
+
+The GitHub clone at 22d44b9 passed npm ci, check, web build, pair startup with new credentials, all 25 rehearsal steps and browser verification on existing Compose infrastructure. The multi-commit CI run could not resolve the Gitleaks scan range with a shallow checkout. The workflow now fetches full history. See submission/evidence/CLEAN-CLONE-VERIFICATION.md.

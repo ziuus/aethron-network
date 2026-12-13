@@ -1,4 +1,4 @@
-# Sentinel acceptance checklist
+# Aethron Network acceptance checklist
 
 Evidence applies to local synthetic runs. Checkboxes track engineering work, never a competition score.
 
@@ -17,3 +17,10 @@ Evidence applies to local synthetic runs. Checkboxes track engineering work, nev
 - [x] Verified both web themes, mobile-width layout, shared selection, real vector tiles and offline fallback.
 - [x] Verified telemetry, case comparison, service readings, Android playback, automated checks and native exports.
 - [ ] Native dark mode and iOS runtime remain unverified. Road geometry needs an approved private OSRM proxy.
+
+## Team and release verification
+
+- [x] Provision Live accounts and exercise scoped receiving, dispatch assignment and supervisor approval on isolated QA data.
+- [x] Confirm the direct CDC trace, 68 tests, native exports, API 35 trip start, controlled alert and clean GitHub source installation.
+- [x] Inspect 18 PowerPoint slides and speaker notes. Publish the guide and evidence.
+- [ ] Participant narration and deadline confirmation remain external. See the current acceptance matrix for runtime limitations.
