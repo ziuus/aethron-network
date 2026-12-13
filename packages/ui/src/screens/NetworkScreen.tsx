@@ -110,11 +110,11 @@ export function NetworkScreen({ s, open }: { s: NetworkSnapshot; open: (id: stri
         {plan && <Button label="Review recovery" onPress={() => open(plan.id)} />}
       </Panel>
       <Modal visible={full} animationType="slide" onRequestClose={() => setFull(false)}>
-        <View style={{ flex: 1, backgroundColor: colors.bg, padding: 18, gap: 14 }}>
-          <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-            <View>
+        <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: 48, paddingHorizontal: 18, paddingBottom: 22, gap: 14 }}>
+          <Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+            <View style={{ flex: 1, minWidth: 0 }}>
               <T variant="heading">{sh?.vehicleId ?? 'Fleet'} · Fullscreen Map</T>
-              <T variant="small">{sh?.originLocationId} → {sh?.destinationLocationId} · {current ? `${current.temp} °C` : 'Live'}</T>
+              <T variant="small" numberOfLines={1}>{sh?.originLocationId} → {sh?.destinationLocationId} · {current ? `${current.temp} °C` : 'Live'}</T>
             </View>
             <Button label="Close" compact onPress={() => setFull(false)} />
           </Row>

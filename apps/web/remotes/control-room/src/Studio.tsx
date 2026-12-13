@@ -105,7 +105,7 @@ export default function Studio({ snapshot, open }: { snapshot: NetworkSnapshot; 
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -5 }}
               transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-              style={{ display: 'contents' }}
+              style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, gap: 10 }}
             >
               {panel === 'Incidents' && (
             <>

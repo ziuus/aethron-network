@@ -405,20 +405,7 @@ button {
   min-width: 0;
 }
 .studio .pin.truck::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: calc(50% + 52px);
-  width: 9px;
-  height: 9px;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: #ea6821;
-  border: 2px solid white;
-  box-shadow: 0 1px 5px #0004;
-}
-.studio .pin.truck.hold::after {
-  background: #b33e35;
+  display: none;
 }
 @media (max-width: 540px) {
   .studio .geo button.pin {

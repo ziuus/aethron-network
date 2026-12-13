@@ -423,7 +423,6 @@ export default function Geo({
               style={{
                 left: x + '%',
                 top: y + '%',
-                marginTop: p.truck ? -18 : 0,
                 padding: p.truck && !active ? '4px 7px' : undefined,
                 zIndex: active ? 9 : p.truck ? 5 : 2,
               }}

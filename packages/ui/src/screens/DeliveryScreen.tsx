@@ -184,11 +184,11 @@ export function DeliveryScreen({ client, name, logout,modeLabel }: { modeLabel:s
               )}
             </View>
             <Modal visible={fullMap} animationType="slide" onRequestClose={() => setFullMap(false)}>
-              <View style={{ flex: 1, backgroundColor: '#141210', padding: 20, gap: 16 }}>
-                <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                  <View>
+              <View style={{ flex: 1, backgroundColor: '#141210', paddingTop: 48, paddingHorizontal: 20, paddingBottom: 24, gap: 16 }}>
+                <Row style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
                     <T style={{ color: '#FAFAF9', fontSize: 18, fontWeight: '700' }}>{job.vehicle} · Route Map</T>
-                    <T style={{ color: '#A8A29E', fontSize: 12 }}>{job.origin} → {job.destination}</T>
+                    <T style={{ color: '#A8A29E', fontSize: 12 }} numberOfLines={1}>{job.origin} → {job.destination}</T>
                   </View>
                   <Action label="Close" run={() => setFullMap(false)} />
                 </Row>
@@ -201,15 +201,26 @@ export function DeliveryScreen({ client, name, logout,modeLabel }: { modeLabel:s
                     const lats = [o.lat, d.lat, p.lat];
                     const px = (v: number) => 12 + (76 * (v - Math.min(...lons))) / (Math.max(...lons) - Math.min(...lons) || 1);
                     const py = (v: number) => 12 + (76 * (Math.max(...lats) - v)) / (Math.max(...lats) - Math.min(...lats) || 1);
+                    const seg = (a: typeof o, b: typeof o, n: number) =>
+                      Array.from({ length: n }, (_, idx) => {
+                        const t = (idx + 1) / (n + 1);
+                        return { lon: a.lon + (b.lon - a.lon) * t, lat: a.lat + (b.lat - a.lat) * t };
+                      });
                     return (
                       <View style={{ flex: 1 }}>
-                        <View style={{ position: 'absolute', left: `${px(o.lon)}%`, top: `${py(o.lat)}%`, padding: 8, borderRadius: 10, backgroundColor: '#292524' }}>
+                        {seg(o, p, 6).map((pt, idx) => (
+                          <View key={`g${idx}`} style={{ position: 'absolute', left: `${px(pt.lon)}%`, top: `${py(pt.lat)}%`, width: 6, height: 6, borderRadius: 3, backgroundColor: '#22C55E', opacity: 0.7 }} />
+                        ))}
+                        {seg(p, d, 8).map((pt, idx) => (
+                          <View key={`b${idx}`} style={{ position: 'absolute', left: `${px(pt.lon)}%`, top: `${py(pt.lat)}%`, width: 6, height: 6, borderRadius: 3, backgroundColor: '#3B82F6', opacity: 0.7 }} />
+                        ))}
+                        <View style={{ position: 'absolute', left: `${px(o.lon)}%`, top: `${py(o.lat)}%`, marginLeft: -24, marginTop: -14, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 10, backgroundColor: '#292524' }}>
                           <T style={{ color: '#FAFAF9', fontSize: 11, fontWeight: '700' }}>Origin</T>
                         </View>
-                        <View style={{ position: 'absolute', left: `${px(d.lon)}%`, top: `${py(d.lat)}%`, padding: 8, borderRadius: 10, backgroundColor: '#EA580C' }}>
+                        <View style={{ position: 'absolute', left: `${px(d.lon)}%`, top: `${py(d.lat)}%`, marginLeft: -36, marginTop: -14, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 10, backgroundColor: '#EA580C' }}>
                           <T style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '700' }}>Destination</T>
                         </View>
-                        <View style={{ position: 'absolute', left: `${px(p.lon)}%`, top: `${py(p.lat)}%`, padding: 9, borderRadius: 999, backgroundColor: job.held ? '#DC2626' : '#22C55E', borderWidth: 2, borderColor: '#FFFFFF' }}>
+                        <View style={{ position: 'absolute', left: `${px(p.lon)}%`, top: `${py(p.lat)}%`, marginLeft: -28, marginTop: -16, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: job.held ? '#DC2626' : '#22C55E', borderWidth: 2, borderColor: '#FFFFFF' }}>
                           <T style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '800' }}>{job.vehicle}</T>
                         </View>
                       </View>
