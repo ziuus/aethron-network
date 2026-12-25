@@ -5,6 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import { demoSnapshot, runCycle } from '@sc/domain';
 import { createPgStore, type PgStore } from '../apps/api/src/pg-store';
 import { buildServer } from '../apps/api/src/server';
+import { H, receiptSeed, testBatch, testRequirement } from './fixtures';
 
 const NOW = '2026-11-12T08:00:00.000Z';
 const PORT = 55432;
@@ -137,5 +138,54 @@ describe('postgres ledger', () => {
     expect(after.shipments[0].qualityHold).toBe(true);
     expect(after.plans.some((p) => p.status === 'superseded')).toBe(true);
     expect(after.claims.every((c) => c.status === 'released')).toBe(true);
+  });
+
+  it('receives against verified time, preserves early stock, rejects expired/restricted cargo', async () => {
+    const headers = { 'x-actor-id': 'fixture-warehouse', 'x-actor-role': 'buyer' };
+    const receive = () => app.inject({ method: 'POST', url: '/api/v1/shipments/receipt-fixture/receive', headers });
+    await store.sandbox('reset', receiptSeed(H(15), H(6), H(14)));
+    expect((await receive()).statusCode).toBe(200);
+    let s = await store.loadSnapshot();
+    expect(s.requirements[0]).toMatchObject({ servedQty: 0, lateServedQty: 100, historicalMissQty: 100, backlogQty: 0 });
+    expect(s.shipments[0].cargo[0].verifiedQty).toBe(100);
+    expect(s.shipments[0].arrivedAt).toBe(H(7));
+    expect((await receive()).statusCode).toBe(409);
+
+    await store.sandbox('reset', receiptSeed(H(8), H(9), H(14)));
+    const early = await receive();
+    expect(early.statusCode).toBe(200);
+    expect(early.json()).toMatchObject({ verifiedQty: 100, requirementUpdates: 0 });
+    s = await store.loadSnapshot();
+    expect(s.requirements[0]).toMatchObject({ servedQty: 0, lateServedQty: 0, status: 'open' });
+    expect(s.shipments[0].cargo[0].verifiedQty).toBe(100);
+    expect(s.holdings).toMatchObject([{ batchId: 'b1', locationId: 'B', onHand: 100 }]);
+    expect((await receive()).statusCode).toBe(409);
+    expect((await store.loadSnapshot()).holdings[0].onHand).toBe(100);
+
+    const partial = receiptSeed(H(8), H(6), H(14));
+    partial.requirements[0].qtyRequested = 60;
+    partial.requirements.push(testRequirement({ id: 'future', earliestAt: H(9), latestAt: H(15), qtyRequested: 40 }));
+    await store.sandbox('reset', partial);
+    expect((await receive()).json()).toMatchObject({ verifiedQty: 100, requirementUpdates: 1 });
+    s = await store.loadSnapshot();
+    expect(s.requirements.find((r) => r.id === 'R1')?.servedQty).toBe(60);
+    expect(s.requirements.find((r) => r.id === 'future')?.servedQty).toBe(0);
+    expect(s.holdings).toMatchObject([{ batchId: 'b1', locationId: 'B', onHand: 40 }]);
+
+    await store.sandbox('reset', receiptSeed(H(14), H(6), H(14)));
+    expect((await receive()).statusCode).toBe(200);
+    expect((await store.loadSnapshot()).requirements[0]).toMatchObject({ servedQty: 100, lateServedQty: 0 });
+
+    for (const batch of [
+      testBatch({ id: 'b1', expiresAt: H(8) }),
+      testBatch({ id: 'b1', state: 'quarantined' }),
+    ]) {
+      const seed = receiptSeed(H(8), H(6), H(14));
+      seed.batches = [batch];
+      await store.sandbox('reset', seed);
+      const before = await store.loadSnapshot();
+      expect((await receive()).statusCode).toBe(409);
+      expect(await store.loadSnapshot()).toEqual(before);
+    }
   });
 });

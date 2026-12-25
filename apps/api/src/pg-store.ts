@@ -1,4 +1,5 @@
 import {applyRecord} from './onboard.js';
+import { allocateVerifiedReceipt } from './receipt.js';
 import pg from 'pg';
 import {Team} from './team.js';
 import type {
@@ -24,7 +25,6 @@ import type {
 } from '@sc/contracts';
 import type { CycleResult } from '@sc/domain';
 import {
-  applyService,
   keralaSimulationSnapshot,
   authorizePlan,
   buildDispatchSequence,
@@ -241,29 +241,22 @@ export class PgStore implements ApiStore {
           "SELECT * FROM requirements WHERE location_id=$1 AND product_id=$2 AND status NOT IN ('fulfilled','cancelled') ORDER BY latest_at FOR UPDATE",
           [row.destination_location_id, line.product_id],
         );
-        for (const rr of reqRows) {
-          if (left <= 0) break;
-          const req = mapRequirement(rr);
-          if(Date.parse(now)<Date.parse(req.earliestAt))continue;
-          const needed = Math.max(0, req.qtyRequested - req.servedQty - req.lateServedQty);
-          const take = Math.min(left, needed);
-          if (take > 0) {
-            applyService(req, take, now);
-            left -= take;
-            requirementUpdates += 1;
-            await client.query(
-              'UPDATE requirements SET served_qty=$2, late_served_qty=$3, historical_miss_qty=$4, backlog_qty=$5, status=$6 WHERE id=$1',
-              [req.id, req.servedQty, req.lateServedQty, req.historicalMissQty, req.backlogQty, req.status],
-            );
-            await this.appendEvent(client, {
-              id: `evt:receipt:${shipmentId}:${req.id}:${Date.now()}`,
-              type: 'requirement.updated',
-              aggregate: { type: 'requirement', id: req.id },
-              version: 1,
-              occurredAt: now,
-              payload: { requirementId: req.id, servedQty: req.servedQty, status: req.status },
-            } as unknown as DomainEvent);
-          }
+        const allocation = allocateVerifiedReceipt(reqRows.map(mapRequirement), left, now);
+        left = allocation.remaining;
+        for (const req of allocation.updated) {
+          requirementUpdates += 1;
+          await client.query(
+            'UPDATE requirements SET served_qty=$2, late_served_qty=$3, historical_miss_qty=$4, backlog_qty=$5, status=$6 WHERE id=$1',
+            [req.id, req.servedQty, req.lateServedQty, req.historicalMissQty, req.backlogQty, req.status],
+          );
+          await this.appendEvent(client, {
+            id: `evt:receipt:${shipmentId}:${req.id}:${Date.now()}`,
+            type: 'requirement.updated',
+            aggregate: { type: 'requirement', id: req.id },
+            version: 1,
+            occurredAt: now,
+            payload: { requirementId: req.id, servedQty: req.servedQty, status: req.status },
+          } as unknown as DomainEvent);
         }
         if (left > 0) {
           await client.query(

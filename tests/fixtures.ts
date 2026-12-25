@@ -148,3 +148,14 @@ export function testSnapshot(overrides: Partial<NetworkSnapshot> = {}): NetworkS
     ...overrides,
   };
 }
+
+
+// Cargo is already in transport custody, not duplicated at the origin.
+export function receiptSeed(now: string, earliestAt = H(8), latestAt = H(14)): NetworkSnapshot {
+  return testSnapshot({
+    now,
+    holdings: [],
+    shipments: [testShipment({ id: 'receipt-fixture', status: 'arrived', arrivedAt: H(7) })],
+    requirements: [testRequirement({ id: 'R1', earliestAt, latestAt, qtyRequested: 100 })],
+  });
+}
