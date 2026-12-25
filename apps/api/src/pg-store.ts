@@ -325,10 +325,7 @@ export class PgStore implements ApiStore {
         }
         await client.query("UPDATE shipments SET status='in_transit', depart_at=$2 WHERE id=$1", [shipmentId, now]);
         await this.advanceRevision(client);
-        await client.query(
-          'INSERT INTO audit_log (at, actor, role, action, subject, detail, prev_hash, hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
-          [now, driverId, 'driver', 'driver.started', shipmentId, JSON.stringify(note ? { note } : {}), '0', stableHash({ shipmentId, action, now })],
-        );
+        await this.auditWith(client, { id: driverId, role: 'driver', permissions: ['delivery:own'] }, 'driver.started', shipmentId, note ? { note } : {}, now);
         await this.appendEvent(client, {
           id: `evt:driver:${shipmentId}:start:${Date.now()}`,
           type: 'shipment.started',
@@ -353,10 +350,7 @@ export class PgStore implements ApiStore {
         now,
       ]);
       await this.advanceRevision(client);
-      await client.query(
-        'INSERT INTO audit_log (at, actor, role, action, subject, detail, prev_hash, hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
-        [now, driverId, 'driver', 'driver.arrived', shipmentId, JSON.stringify(note ? { note } : {}), '0', stableHash({ shipmentId, action, now })],
-      );
+      await this.auditWith(client, { id: driverId, role: 'driver', permissions: ['delivery:own'] }, 'driver.arrived', shipmentId, note ? { note } : {}, now);
       await this.appendEvent(client, {
         id: `evt:driver:${shipmentId}:arrived:${Date.now()}`,
         type: 'shipment.arrived',
@@ -835,11 +829,11 @@ export class PgStore implements ApiStore {
     action: string,
     subject: string,
     detail: Record<string, unknown>,
+    at = new Date().toISOString(),
   ): Promise<void> {
     await client.query('LOCK TABLE audit_log IN EXCLUSIVE MODE');
     const last = await this.q(client, 'SELECT hash FROM audit_log ORDER BY id DESC LIMIT 1');
     const prevHash = (last[0]?.hash as string) ?? 'GENESIS';
-    const at = new Date().toISOString();
     const body = { at, actor: actor.id, role: actor.role, action, subject, detail, prevHash };
     const hash = stableHash(body);
     await client.query(
