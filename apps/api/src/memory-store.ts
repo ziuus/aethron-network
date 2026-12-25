@@ -1,4 +1,5 @@
 import {applyRecord} from './onboard.js';
+import { allocateVerifiedReceipt } from './receipt.js';
 import type {
   AuthorizationResult,
   DeliveryStatusAction,
@@ -12,7 +13,6 @@ import type {
 } from '@sc/contracts';
 import type { CycleResult } from '@sc/domain';
 import {
-  applyService,
   authorizePlan,
   buildDispatchSequence,
   detectAll,
@@ -149,27 +149,28 @@ export class MemoryStore implements ApiStore {
     if (!sh) return { ok: false, status: 404, error: 'Shipment not found' };
     if (sh.qualityHold) return { ok: false, status: 409, error: 'Cargo is on quality hold — supervisor clearance required' };
     if (sh.status !== 'arrived') return { ok: false, status: 409, error: 'Shipment must arrive at dock before receipt verification' };
+    // Match the persistent receiving transaction: verify at the current
+    // operational/simulation clock, never backdate service to driver arrival.
+    const at = this.snapshot.now;
+    const verifiedTime = Date.parse(at);
+    if (!Number.isFinite(verifiedTime) || sh.cargo.some((line) => {
+      const batch = this.snapshot.batches.find((b) => b.id === line.batchId);
+      return !batch || batch.state !== 'available' || !Number.isFinite(Date.parse(batch.expiresAt)) ||
+        Date.parse(batch.expiresAt) <= verifiedTime;
+    })) return { ok: false, status: 409, error: 'Expired or restricted cargo' };
     let verifiedQty = 0;
     let requirementUpdates = 0;
-    const at = sh.arrivedAt ?? this.snapshot.now;
     for (const line of sh.cargo) {
       let left = Math.max(0, line.qty - line.verifiedQty);
       if (left <= 0) continue;
       line.verifiedQty = line.qty;
       verifiedQty += left;
-      const targets = this.snapshot.requirements
-        .filter((r) => r.locationId === sh.destinationLocationId && r.productId === line.productId && !['fulfilled', 'cancelled'].includes(r.status))
-        .sort((a, b) => a.latestAt.localeCompare(b.latestAt));
-      for (const req of targets) {
-        if (left <= 0) break;
-        const needed = Math.max(0, req.qtyRequested - req.servedQty - req.lateServedQty);
-        const take = Math.min(left, needed);
-        if (take > 0) {
-          applyService(req, take, at);
-          left -= take;
-          requirementUpdates += 1;
-        }
-      }
+      const targets = this.snapshot.requirements.filter(
+        (r) => r.locationId === sh.destinationLocationId && r.productId === line.productId,
+      );
+      const allocation = allocateVerifiedReceipt(targets, left, at);
+      left = allocation.remaining;
+      requirementUpdates += allocation.updated.length;
       if (left > 0) {
         const existing = this.snapshot.holdings.find((h) => h.batchId === line.batchId && h.locationId === sh.destinationLocationId);
         if (existing) existing.onHand += left;
