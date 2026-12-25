@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import EmbeddedPostgres from 'embedded-postgres';
 import type { FastifyInstance } from 'fastify';
-import { demoSnapshot, runCycle } from '@sc/domain';
+import { demoSnapshot, runCycle, stableHash } from '@sc/domain';
 import { createPgStore, type PgStore } from '../apps/api/src/pg-store';
 import { buildServer } from '../apps/api/src/server';
 import { H, receiptSeed, testBatch, testRequirement } from './fixtures';
@@ -188,4 +188,37 @@ describe('postgres ledger', () => {
       expect(await store.loadSnapshot()).toEqual(before);
     }
   });
+  it('links driver transitions into the persistent audit chain without recording rejected attempts as success', async () => {
+    const seed = receiptSeed(H(8), H(6), H(14));
+    seed.shipments[0] = { ...seed.shipments[0], status: 'planned', arrivedAt: undefined };
+    await store.sandbox('reset', seed);
+    const admin = { 'x-actor-id': 'fixture-supervisor', 'x-actor-role': 'supervisor' };
+    const driver = { 'x-actor-id': 'Dana', 'x-actor-role': 'driver' };
+    const log = async () => (await app.inject({ method: 'GET', url: '/api/v1/audit', headers: admin })).json().entries;
+    const transition = (action: string, headers = driver) => app.inject({
+      method: 'POST', url: '/api/v1/delivery/status', headers,
+      payload: { shipmentId: 'receipt-fixture', action, note: 'synthetic fixture' },
+    });
+    expect((await app.inject({ method: 'POST', url: '/api/v1/cycle', headers: admin })).statusCode).toBe(200);
+    const before = await log();
+    expect((await transition('start_trip', { ...driver, 'x-actor-id': 'other-driver' })).statusCode).toBe(404);
+    expect(await log()).toEqual(before);
+    expect((await transition('start_trip')).statusCode).toBe(200);
+    expect((await transition('start_trip')).statusCode).toBe(409);
+    expect((await transition('mark_arrived')).statusCode).toBe(200);
+    expect((await transition('mark_arrived')).statusCode).toBe(409);
+    const after = await log();
+    const priorIndex = after.findIndex((item: { hash: string }) => item.hash === before[0].hash);
+    expect(priorIndex).toBeGreaterThanOrEqual(2);
+    const entries = after.slice(0, priorIndex);
+    const transitions = entries.filter((item: { action: string }) => item.action.startsWith('driver.'));
+    expect(transitions.map((item: { action: string }) => item.action)).toEqual(['driver.arrived', 'driver.started']);
+    for (let i = 0; i < entries.length; i++) {
+      const { hash, ...body } = entries[i];
+      expect(body.prevHash).toBe(after[i + 1].hash);
+      expect(stableHash(body)).toBe(hash);
+    }
+    expect(transitions.every((item: { at: string }) => item.at === H(8))).toBe(true);
+  });
+
 });
