@@ -23,6 +23,21 @@ bash scripts/environments.sh
 
 Stop each foreground launcher with Ctrl+C. Use `docker compose stop` to stop local dependencies without removing volumes. Keep .sentinel private. The paired launcher provisions local credentials. Production must configure explicit credentials, services and environment bindings. This is a demonstration stack.
 
+## Scenario CLI
+
+The simulator exercises the recovery gates through HTTP in Simulation only. To target the API of the local pair (not the BFF), run this in a private terminal from the repository root. It sets the matching sandbox credentials without printing them:
+
+```bash
+API_URL=http://127.0.0.1:4600 \
+  API_SERVICE_KEY="$(cat .sentinel/simulation-api)" \
+  TELEMETRY_API_KEY="$(cat .sentinel/simulation-telemetry)" \
+  npm run simulate -- --no-dispatch
+```
+
+Replace `--no-dispatch` with `--stall` for the stationary telemetry case.
+
+Both flags are planning-only; they intentionally stop before validation, reservation, authorization, dispatch or execution. Running without either flag expects a complete simulated execution. No selected or executable plan, missing dispatch intents or reports, or partial/failed/unknown outcomes return a nonzero exit code. Inspect the sandbox's recorded state before retrying an uncertain attempt. Completed action reports are not proof that all demand was served; inspect verified service and outstanding demand separately.
+
 ## Verify
 
 ```bash

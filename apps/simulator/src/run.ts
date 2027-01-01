@@ -18,7 +18,9 @@ const flag = (name: string): string | undefined => {
 const api = flag('--api') ?? process.env.API_URL ?? 'http://127.0.0.1:4400';
 if (process.env.API_URL && new URL(api).origin !== new URL(process.env.API_URL).origin)
   throw new Error('Set API_URL for a different API origin');
-if((await (await fetch(api+'/health')).json() as {mode?:string}).mode!=='simulation')throw new Error('Simulator requires sandbox');
+const health = await fetch(api + '/health');
+if (!health.ok) throw new Error(`Simulator health check failed: HTTP ${health.status}`);
+if ((await health.json() as { mode?: string }).mode !== 'simulation') throw new Error('Simulator requires sandbox');
 const stall = args.includes('--stall');
 const autoDispatch = !stall && !args.includes('--no-dispatch');
 const actor = { 'x-actor-role': 'dispatcher', 'x-actor-id': 'scenario-driver' };
@@ -84,10 +86,11 @@ console.log(
 );
 
 if (!autoDispatch) {
-  console.log('[scenario] --no-dispatch set; stopping before the gate pipeline');
+  console.log(`[scenario] planning-only (${stall ? '--stall' : '--no-dispatch'}); stopping before the gate pipeline`);
   process.exit(0);
 }
 
+let executionOutcomes: string[] | null = null;
 for (const selected of cycle.selected) {
   const planId = selected.id;
   const validate = await call<{
@@ -121,16 +124,46 @@ for (const selected of cycle.selected) {
   );
   if (authorize.authorization?.decision !== 'authorized') continue;
 
-  const dispatch = await call<{ intents?: unknown[] }>(`/api/v1/plans/${planId}/dispatch`, { method: 'POST' });
-  const execution = await call<{ reports: { outcome: string }[] }>(`/api/v1/plans/${planId}/execute`, {
+  const dispatch = await call<{
+    planId?: string;
+    intents?: { actionId?: string; status?: string }[];
+  }>(`/api/v1/plans/${planId}/dispatch`, { method: 'POST' });
+  if (dispatch.planId !== planId || !Array.isArray(dispatch.intents) || dispatch.intents.length === 0) {
+    throw new Error('No dispatch intents recorded for the selected plan; inspect sandbox state before retrying.');
+  }
+  const actionIds = dispatch.intents.map((intent) => intent?.actionId ?? '');
+  if (
+    actionIds.some((id) => typeof id !== 'string' || !id) ||
+    new Set(actionIds).size !== actionIds.length ||
+    dispatch.intents.some((intent) => intent?.status !== 'sent' && intent?.status !== 'acknowledged')
+  ) {
+    throw new Error('Dispatch intents are incomplete or uncertain; inspect sandbox state before retrying.');
+  }
+  console.log(`[scenario] dispatch ${planId.slice(-10)}: ${actionIds.length} intents`);
+
+  const execution = await call<{
+    planId?: string;
+    reports?: { planId?: string; actionId?: string; outcome?: string }[];
+  }>(`/api/v1/plans/${planId}/execute`, {
     method: 'POST',
     body: '{}',
   });
-  console.log(
-    '[scenario] simulated outcomes',
-    execution.reports.map((r) => r.outcome),
-  );
-  console.log(`[scenario] dispatch ${planId.slice(-10)}: ${dispatch.intents?.length ?? 0} intents`);
+  if (execution.planId !== planId || !Array.isArray(execution.reports) || execution.reports.length === 0) {
+    throw new Error('No execution reports recorded for the selected plan; inspect sandbox state before retrying.');
+  }
+  const reportIds = execution.reports.map((report) => report?.actionId);
+  const outcomes = execution.reports.map((report) => report?.outcome ?? '');
+  if (
+    reportIds.length !== actionIds.length ||
+    new Set(reportIds).size !== actionIds.length ||
+    actionIds.some((id) => !reportIds.includes(id)) ||
+    execution.reports.some((report) => report?.planId !== planId) ||
+    outcomes.some((outcome) => !['completed', 'partial', 'failed', 'unknown'].includes(outcome))
+  ) {
+    throw new Error('Execution reports do not match the dispatched actions; inspect sandbox state before retrying.');
+  }
+  executionOutcomes = outcomes;
+  console.log('[scenario] simulated outcomes', outcomes);
   const revised = await call<{ selected: unknown[] }>('/api/v1/cycle', { method: 'POST' });
   console.log(`[scenario] recomputed after execution: ${revised.selected.length} recommendations pending review`);
   break;
@@ -138,5 +171,15 @@ for (const selected of cycle.selected) {
 
 const after = await call<SnapshotSummary>('/api/v1/network');
 console.log(
-  `[scenario] done · v${after.version} · ${after.plans.length} plans · ${after.incidents.filter((i) => i.status !== 'resolved').length} open incidents`,
+  `[scenario] final snapshot · v${after.version} · ${after.plans.length} plans · ${after.incidents.filter((i) => i.status !== 'resolved').length} open incidents`,
 );
+
+if (!executionOutcomes) {
+  console.error('[scenario] No selected recovery plan reached execution. Use --no-dispatch for planning-only runs.');
+  process.exitCode = 1;
+} else if (executionOutcomes.some((outcome) => outcome !== 'completed')) {
+  console.error('[scenario] Execution recorded, but not all simulated actions completed. Review the revised state before retrying.');
+  process.exitCode = 1;
+} else {
+  console.log(`[scenario] ${executionOutcomes.length} simulated action(s) completed; inspect verified service separately.`);
+}
