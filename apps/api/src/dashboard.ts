@@ -8,8 +8,20 @@ import type {
 } from '@sc/contracts';
 import { classifyShortfalls, projectNetwork, stableHash } from '@sc/domain';
 
-function alertFor(incident: Incident, plans: RecoveryPlan[]): AlertView {
-  const plan = plans.find((p) => p.incidentId === incident.id && ['validated', 'reserved', 'authorized', 'dispatched'].includes(p.status));
+function alertFor(incident: Incident, plans: RecoveryPlan[], version: number): AlertView {
+  // A past plan may still be validated (or dispatched) in the history, but it
+  // must not be advertised as the alert's current recovery option.
+  const eligible = plans.filter(
+    (p) =>
+      p.incidentId === incident.id &&
+      p.snapshotVersion === version &&
+      p.validation?.passed &&
+      !p.validation.gates.some((gate) => !gate.passed) &&
+      !p.actions.some((action) => action.kind === 'acquire') &&
+      !p.reports?.length &&
+      ['validated', 'reserved', 'authorized', 'dispatched'].includes(p.status),
+  );
+  const plan = eligible.find((p) => p.recommended) ?? eligible[0];
   return {
     id: `alert:${incident.id}`,
     incidentId: incident.id,
@@ -56,7 +68,7 @@ export function buildDashboard(snapshot: NetworkSnapshot): DashboardSnapshot {
     shipments: snapshot.shipments,
     alerts: snapshot.incidents
       .filter((i) => i.status !== 'resolved' && i.status !== 'closed_unverified')
-      .map((i) => alertFor(i, plans))
+      .map((i) => alertFor(i, plans, snapshot.version))
       .sort((a, b) => a.at.localeCompare(b.at)),
     plans,
     holdings: snapshot.holdings,
